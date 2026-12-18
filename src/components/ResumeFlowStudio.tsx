@@ -55,6 +55,10 @@ import {
 import { useServerFn } from '@tanstack/react-start';
 import { runResumeAi } from '@/lib/resume-ai.functions';
 import { RESUME_AI_MAX_PROMPT_CHARS } from '@/lib/resume-ai';
+import { usePagedLayout } from '@/lib/resume-pagination';
+
+const PAGE_GAP_PX = 32;
+const MM_TO_PX = 96 / 25.4;
 
 // ============================================================================
 // CONSTANTS & DEFAULT DATA
@@ -1067,6 +1071,72 @@ function ResumePreview({ resume, zoom = 1 }) {
   const isDarkBanner = variant === 'banner-dark' || c.colors.applyTo === 'header';
   const isSoftBanner = variant === 'banner-soft';
 
+  // PAGES: content that passes the end of a page moves to the next sheet
+  const isLetter = c.document.pageFormat === 'Letter';
+  const hasFooter = !isSidebarLayout && Boolean(c.footer.showPageNumbers || c.footer.customText);
+  const sheetRef = useRef(null);
+  const pageCount = usePagedLayout(
+    sheetRef,
+    {
+      pageHeight: (isLetter ? 279.4 : 297) * MM_TO_PX,
+      gap: PAGE_GAP_PX,
+      marginTop: Math.max(6, c.spacing.marginY) * MM_TO_PX,
+      marginBottom: Math.max(hasFooter ? 14 : 6, c.spacing.marginY) * MM_TO_PX,
+    }
+  );
+  const sheetMinH = `calc(${pageCount} * ${pageMinH} + ${pageCount - 1} * var(--pb-gap))`;
+  const sheetStyle = {
+    '--pb-gap': `${PAGE_GAP_PX}px`,
+    '--pb-pages': pageCount,
+    '--pb-page-h': pageMinH,
+    minHeight: sheetMinH,
+    marginBottom: `calc((${sheetMinH}) * ${zoom - 1})`,
+    marginLeft: `calc(${pageW} * ${(zoom - 1) / 2})`,
+    marginRight: `calc(${pageW} * ${(zoom - 1) / 2})`,
+    flexShrink: 0,
+    isolation: 'isolate',
+  };
+  const renderPageChrome = (borderTopPx = 0, renderFooter = null) =>
+    Array.from({ length: pageCount }, (_, k) => {
+      const top = `calc(${k} * (${pageMinH} + var(--pb-gap)) - ${borderTopPx}px)`;
+      return (
+        <React.Fragment key={k}>
+          <div
+            className="pb-sheet"
+            style={{
+              position: 'absolute',
+              left: 0,
+              right: 0,
+              top: k === 0 ? 0 : top,
+              height: k === 0 ? `calc(${pageMinH} - ${borderTopPx}px)` : pageMinH,
+              backgroundColor: '#ffffff',
+              zIndex: -1,
+            }}
+          />
+          {k > 0 && (
+            <div
+              className="no-print"
+              data-testid="page-gap"
+              style={{
+                position: 'absolute',
+                left: '-28px',
+                right: '-28px',
+                top: `calc(${k} * ${pageMinH} + ${k - 1} * var(--pb-gap) - ${borderTopPx}px)`,
+                height: 'var(--pb-gap)',
+                backgroundColor: '#F3EFEA',
+                zIndex: 10,
+              }}
+            />
+          )}
+          {renderFooter && (
+            <div style={{ position: 'absolute', left: 0, right: 0, top, height: pageMinH, pointerEvents: 'none' }}>
+              {renderFooter(k)}
+            </div>
+          )}
+        </React.Fragment>
+      );
+    });
+
   const contactMeta = {
     email: { value: personal.email, href: `mailto:${personal.email}`, icon: Mail },
     phone: { value: personal.phone, href: `tel:${personal.phone}`, icon: Phone },
@@ -1212,7 +1282,7 @@ function ResumePreview({ resume, zoom = 1 }) {
           const content = isBullet ? trimmed.replace(/^[-•▪–▸*]\s+/, '') : trimmed;
           if (isBullet) {
             return (
-              <div key={i} className={`flex items-start gap-1.5 ${inverted ? 'text-white/90' : ''}`}>
+              <div key={i} data-pb="" className={`flex items-start gap-1.5 ${inverted ? 'text-white/90' : ''}`}>
                 <span className="shrink-0 select-none" style={{ color: inverted ? '#ffffff' : secondaryColor }}>
                   {c.sections.bulletStyle}
                 </span>
@@ -1221,7 +1291,7 @@ function ResumePreview({ resume, zoom = 1 }) {
             );
           }
           return (
-            <p key={i} className={inverted ? 'text-white/90' : ''}>
+            <p key={i} data-pb="" className={inverted ? 'text-white/90' : ''}>
               {renderInlineRichText(content)}
             </p>
           );
@@ -1234,17 +1304,17 @@ function ResumePreview({ resume, zoom = 1 }) {
     if (!sec.visible) return null;
 
     return (
-      <section key={sec.id} style={{ marginBottom: `${c.spacing.elementGap * 1.3}px` }} className="break-inside-avoid-page">
-        {renderHeading(sec, inverted)}
+      <section key={sec.id} data-pb-scope="" style={{ marginBottom: `${c.spacing.elementGap * 1.3}px` }}>
+        {React.cloneElement(renderHeading(sec, inverted), { 'data-pb': 'keep' })}
 
         {sec.type === 'summary' && (
-          <p className={inverted ? 'text-white/90' : 'text-slate-800'}>{renderInlineRichText(sec.summaryText)}</p>
+          <p data-pb="" className={inverted ? 'text-white/90' : 'text-slate-800'}>{renderInlineRichText(sec.summaryText)}</p>
         )}
 
         {sec.type === 'skills' && (
           <div>
             {c.sections.skillsFormat === 'pills' ? (
-              <div className="flex flex-wrap gap-1.5">
+              <div data-pb="" className="flex flex-wrap gap-1.5">
                 {(sec.skills || [])
                   .flatMap((g) => (g.items || '').split(',').map((s) => s.trim()).filter(Boolean))
                   .map((skill, i) => (
@@ -1263,7 +1333,7 @@ function ResumePreview({ resume, zoom = 1 }) {
             ) : c.sections.skillsFormat === 'grid' ? (
               <div className="grid grid-cols-2 gap-x-4 gap-y-1.5">
                 {(sec.skills || []).map((g) => (
-                  <div key={g.id}>
+                  <div key={g.id} data-pb="">
                     {g.group && <div className={`font-bold ${inverted ? 'text-white' : 'text-slate-900'}`}>{g.group}</div>}
                     <div className={inverted ? 'text-white/80' : 'text-slate-700'}>{g.items}</div>
                   </div>
@@ -1272,7 +1342,7 @@ function ResumePreview({ resume, zoom = 1 }) {
             ) : (
               <div className="space-y-1">
                 {(sec.skills || []).map((g) => (
-                  <div key={g.id}>
+                  <div key={g.id} data-pb="">
                     {g.group && <span className={`font-bold ${inverted ? 'text-white' : 'text-slate-900'}`}>{g.group}: </span>}
                     <span className={inverted ? 'text-white/85' : 'text-slate-800'}>{g.items}</span>
                   </div>
@@ -1290,7 +1360,7 @@ function ResumePreview({ resume, zoom = 1 }) {
 
               if (c.entries.structure === 'columns' && !inverted) {
                 return (
-                  <div key={item.id} className="grid grid-cols-12 gap-3 break-inside-avoid">
+                  <div key={item.id} data-pb="keep" data-pb-scope="" className="grid grid-cols-12 gap-3">
                     <div className="col-span-3 text-[0.9em] text-slate-600 pt-0.5">
                       <div>{dateText}</div>
                       {item.location && <div className="text-slate-500">{item.location}</div>}
@@ -1312,8 +1382,9 @@ function ResumePreview({ resume, zoom = 1 }) {
               }
 
               return (
-                <div key={item.id} className="break-inside-avoid">
+                <div key={item.id} data-pb-scope="">
                   <div
+                    data-pb="keep"
                     className={
                       c.entries.datePos === 'below' || inverted
                         ? 'flex flex-col'
@@ -1367,10 +1438,11 @@ function ResumePreview({ resume, zoom = 1 }) {
     return (
       <div
         id="resume-print-area"
-        className="bg-white shadow-xl transition-all duration-150 origin-top flex"
+        ref={sheetRef}
+        className="transition-all duration-150 origin-top flex"
         style={{
+          ...sheetStyle,
           width: pageW,
-          minHeight: pageMinH,
           transform: `scale(${zoom})`,
           fontFamily: bodyFont,
           fontSize: `${basePt}pt`,
@@ -1379,6 +1451,7 @@ function ResumePreview({ resume, zoom = 1 }) {
           position: 'relative',
         }}
       >
+        {renderPageChrome()}
         <aside
           style={{
             width: '34%',
@@ -1421,7 +1494,7 @@ function ResumePreview({ resume, zoom = 1 }) {
               {activeContacts.map((item) => {
                 const IconComp = item.icon;
                 return (
-                  <div key={item.key} className="flex items-start gap-2 break-all">
+                  <div key={item.key} data-pb="" className="flex items-start gap-2 break-all">
                     <IconComp className="w-3.5 h-3.5 shrink-0 mt-0.5 opacity-80" />
                     <span>{item.value}</span>
                   </div>
@@ -1464,10 +1537,11 @@ function ResumePreview({ resume, zoom = 1 }) {
   return (
     <div
       id="resume-print-area"
-      className="bg-white shadow-xl transition-all duration-150 origin-top"
+      ref={sheetRef}
+      className="transition-all duration-150 origin-top"
       style={{
+        ...sheetStyle,
         width: pageW,
-        minHeight: pageMinH,
         transform: `scale(${zoom})`,
         fontFamily: bodyFont,
         fontSize: `${basePt}pt`,
@@ -1613,20 +1687,25 @@ function ResumePreview({ resume, zoom = 1 }) {
         )}
       </div>
 
-      {(c.footer.showPageNumbers || c.footer.customText) && (
-        <footer
-          style={{
-            position: 'absolute',
-            bottom: '6mm',
-            left: `${c.spacing.marginX}mm`,
-            right: `${c.spacing.marginX}mm`,
-            fontSize: `${Math.max(7.5, basePt - 1.5)}pt`,
-          }}
-          className="flex items-center justify-between text-slate-400 border-t border-slate-100 pt-1.5"
-        >
-          <span>{c.footer.customText}</span>
-          {c.footer.showPageNumbers && <span>Page 1</span>}
-        </footer>
+      {renderPageChrome(
+        isBorderAccent ? 6 : 0,
+        hasFooter
+          ? (pageIndex) => (
+              <footer
+                style={{
+                  position: 'absolute',
+                  bottom: '6mm',
+                  left: `${c.spacing.marginX}mm`,
+                  right: `${c.spacing.marginX}mm`,
+                  fontSize: `${Math.max(7.5, basePt - 1.5)}pt`,
+                }}
+                className="flex items-center justify-between text-slate-400 border-t border-slate-100 pt-1.5"
+              >
+                <span>{c.footer.customText}</span>
+                {c.footer.showPageNumbers && <span>Page {pageIndex + 1}</span>}
+              </footer>
+            )
+          : null
       )}
     </div>
   );
@@ -2251,13 +2330,16 @@ function ResumeFlowStudio() {
     <div className="min-h-screen bg-[#FBF8F6] text-[#18152B] flex flex-col font-sans">
       <style>{`
 
+        [data-pb-push] { margin-top: var(--pb-push) !important; }
+        .pb-sheet { box-shadow: 0 12px 32px -14px rgba(24, 21, 43, 0.28), 0 1px 4px rgba(24, 21, 43, 0.06); }
+        @media print { .pb-sheet { box-shadow: none !important; } }
         .thin-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
         .thin-scroll::-webkit-scrollbar-track { background: transparent; }
         .thin-scroll::-webkit-scrollbar-thumb { background: #d6d3d1; border-radius: 999px; }
         .thin-scroll::-webkit-scrollbar-thumb:hover { background: #a8a29e; }
 
         @media print {
-          @page { margin: 0; size: auto; }
+          @page { margin: 0; size: ${activeResume?.customize?.document?.pageFormat === 'Letter' ? 'letter' : 'A4'}; }
           html, body { background: #ffffff !important; margin: 0 !important; padding: 0 !important; }
           .no-print { display: none !important; }
           #print-container {
@@ -2271,8 +2353,10 @@ function ResumeFlowStudio() {
             transform: none !important;
             box-shadow: none !important;
             margin: 0 !important;
-            width: 100% !important;
-            min-height: auto !important;
+            --pb-gap: 0px !important;
+            min-height: 0 !important;
+            height: calc(var(--pb-pages) * var(--pb-page-h) - 0.5mm) !important;
+            overflow: hidden !important;
           }
           * {
             -webkit-print-color-adjust: exact !important;
@@ -2551,7 +2635,7 @@ function ResumeFlowStudio() {
 
       {/* WORKSPACE VIEWS: CONTENT / CUSTOMIZE / AI + STICKY LIVE PREVIEW */}
       {view !== 'overview' && (
-        <div className="flex-1 flex flex-col lg:flex-row h-[calc(100vh-4rem)] overflow-hidden">
+        <div className="flex-1 flex flex-col lg:flex-row h-[calc(100vh-4rem)] overflow-hidden print:block print:h-auto print:overflow-visible">
           {/* CONTENT PANEL */}
           {view === 'content' && (
             <aside className="no-print w-full lg:w-[460px] xl:w-[500px] shrink-0 h-1/2 lg:h-full overflow-y-auto thin-scroll p-4 sm:p-5 relative">
@@ -3882,7 +3966,7 @@ function ResumeFlowStudio() {
                 Fit
               </button>
             </div>
-            <div className="pb-20 flex justify-center w-full">
+            <div className="pb-20 flex justify-center w-full print:block print:pb-0">
               <ResumePreview resume={activeResume} zoom={zoom} />
             </div>
           </main>
