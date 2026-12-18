@@ -351,8 +351,19 @@ export function useResumeAccount(options: Options) {
     // A conflicted resume the person deleted here is settled: nothing of theirs is left to keep.
     const gone = conflictsRef.current.filter((c) => !resumes.some((r) => r.id === c.id));
     if (gone.length > 0) {
+      // The account's version was never chosen against, so it comes back instead of being deleted.
+      const kept = gone.flatMap((conflict) => (conflict.theirs ? [conflict.theirs] : []));
       for (const conflict of gone) setAccountCopy(conflict.id, conflict.theirs);
+      remember();
       writeConflicts(conflictsRef.current.filter((c) => !gone.includes(c)));
+      if (kept.length > 0) {
+        optionsRef.current.setResumes((prev) => [
+          ...kept.map((entry) => entry.resume).filter((r) => !prev.some((p) => p.id === r.id)),
+          ...prev,
+        ]);
+        optionsRef.current.notify("A resume you deleted was changed on another device, so it was kept.");
+        return;
+      }
     }
     const plan = updatePending();
     if (plan.upserts.length === 0 && plan.deletes.length === 0) return;
