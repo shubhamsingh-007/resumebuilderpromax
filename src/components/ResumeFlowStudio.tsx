@@ -64,7 +64,7 @@ import { runResumeAi } from '@/lib/resume-ai.functions';
 import { RESUME_AI_MAX_PROMPT_CHARS } from '@/lib/resume-ai';
 import { usePagedLayout } from '@/lib/resume-pagination';
 import { AddContentDialog, SectionIcon, StartScreen } from '@/components/ResumeStart';
-import { blankPersonal, buildSection, isUntouchedBlank, johnDoeContent } from '@/lib/resume-starters';
+import { blankPersonal, buildSection, isEmptyResume, isUntouchedBlank, johnDoeContent } from '@/lib/resume-starters';
 import { IMPORT_ACCEPT, ResumeImportError, extractResumeText, importedToContent } from '@/lib/resume-import';
 import {
   isSectionVisible,
@@ -1952,6 +1952,7 @@ function ResumeFlowStudio() {
       const strip = (x) => JSON.stringify({ ...x, updatedAt: null });
       return isUntouchedBlank(r) || strip(deepMergeResume(r)) === strip(deepMergeResume(createSampleResume(r.id, r.name)));
     },
+    isPlaceholder: (r) => isUntouchedBlank(r),
     makeDefault: () => createBlankResume(),
     onReplaced: () => {
       setHistory({ past: [], future: [] });
@@ -1966,21 +1967,24 @@ function ResumeFlowStudio() {
   const [importing, setImporting] = useState(false);
   const importInputRef = useRef(null);
   const importIntoActiveRef = useRef(false);
+  const resumesRef = useRef(resumes);
+  resumesRef.current = resumes;
   const onlyPlaceholder = resumes.length === 1 && isUntouchedBlank(resumes[0]);
   const startShown = startOpen || (onlyPlaceholder && account.status !== 'loading');
 
   // Puts a resume the person just made at the front, replacing the first-visit placeholder.
+  // Works from the list as it is now, so resumes loaded or edited meanwhile are kept.
   const addOwnResume = (make) => {
     const id = `resume-${Date.now()}`;
-    const kept = resumes.filter((r) => !isUntouchedBlank(r));
-    const created = make(id, `Resume ${kept.length + 1}`);
-    setResumes([created, ...kept]);
+    setResumes((prev) => {
+      const kept = prev.filter((r) => !(r.id === 'resume-new' && isUntouchedBlank(r)));
+      return [make(id, `Resume ${kept.length + 1}`), ...kept];
+    });
     setActiveId(id);
     setHistory({ past: [], future: [] });
     setView('content');
     setEditingSectionId(null);
     setStartOpen(false);
-    return created;
   };
 
   const startFromTemplate = (template) => {
@@ -1997,6 +2001,7 @@ function ResumeFlowStudio() {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file || importing) return;
+    const fillId = importIntoActiveRef.current ? activeResume.id : null;
     setImporting(true);
     try {
       const text = await extractResumeText(file);
@@ -2007,15 +2012,26 @@ function ResumeFlowStudio() {
         throw new ResumeImportError('No resume content was found in this file.');
       }
       // An empty resume is filled in place; one with content is never overwritten.
-      if (importIntoActiveRef.current && activeResume.sections.length === 0 && !onlyPlaceholder) {
-        updateActiveResume((r) => ({ ...r, personal: { ...content.personal, photo: r.personal.photo }, sections: content.sections }));
-        setAddSectionOpen(false);
+      // Decided against the resume as it is now, not as it was when the file was picked.
+      const target = fillId ? resumesRef.current.find((r) => r.id === fillId) : null;
+      const fileName = file.name.replace(/\.[^.]+$/, '').trim().slice(0, 60);
+      const asNew = (id, name) => ({ ...createBlankResume(id, fileName || name, true), ...content });
+      if (target && target.started === true && isEmptyResume(target)) {
+        const newId = `resume-${Date.now()}`;
+        setResumes((prev) => {
+          const current = prev.find((r) => r.id === fillId);
+          if (!current || !isEmptyResume(current)) return [asNew(newId, `Resume ${prev.length + 1}`), ...prev];
+          return prev.map((r) =>
+            r.id === fillId
+              ? { ...r, personal: { ...content.personal, photo: r.personal.photo }, sections: content.sections, updatedAt: new Date().toISOString() }
+              : r
+          );
+        });
         setEditingSectionId(null);
       } else {
-        const fileName = file.name.replace(/\.[^.]+$/, '').trim().slice(0, 60);
-        addOwnResume((id, name) => ({ ...createBlankResume(id, fileName || name, true), ...content }));
-        setAddSectionOpen(false);
+        addOwnResume(asNew);
       }
+      setAddSectionOpen(false);
       showToast('Resume imported. Check the details and fix anything that was read wrongly.');
     } catch (error) {
       console.error('resume import failed', error);

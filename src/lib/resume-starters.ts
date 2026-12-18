@@ -118,6 +118,13 @@ export function isUntouchedBlank(resume: BlankCheck): boolean {
   );
 }
 
+/** True while a resume holds nothing the person wrote: no sections and no personal details (a photo aside). */
+export function isEmptyResume(resume: BlankCheck): boolean {
+  if ((resume.sections ?? []).length > 0) return false;
+  const personal = resume.personal ?? {};
+  return ["fullName", "title", "email", "phone", "location", "linkedin", "website"].every((key) => !personal[key]);
+}
+
 /** The made-up person every template preview is filled with. */
 export function johnDoeContent() {
   const entry = (

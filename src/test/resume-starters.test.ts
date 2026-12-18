@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { docxXmlToText, importedToContent } from "@/lib/resume-import";
-import { ADD_CONTENT_OPTIONS, blankPersonal, buildSection, isUntouchedBlank, johnDoeContent } from "@/lib/resume-starters";
+import { ADD_CONTENT_OPTIONS, blankPersonal, buildSection, isEmptyResume, isUntouchedBlank, johnDoeContent } from "@/lib/resume-starters";
 
 const option = (id: string) => {
   const found = ADD_CONTENT_OPTIONS.find((o) => o.id === id);
@@ -35,6 +35,12 @@ describe("blank resume", () => {
     expect(isUntouchedBlank({ ...placeholder, started: true })).toBe(false);
     expect(isUntouchedBlank({ personal: { ...blankPersonal(), fullName: "A" }, sections: [] })).toBe(false);
     expect(isUntouchedBlank({ personal: blankPersonal(), sections: [{}] })).toBe(false);
+  });
+
+  it("import only fills a resume that holds nothing the person wrote", () => {
+    expect(isEmptyResume({ started: true, personal: { ...blankPersonal(), photo: "data:x" }, sections: [] })).toBe(true);
+    expect(isEmptyResume({ started: true, personal: { ...blankPersonal(), email: "a@b.c" }, sections: [] })).toBe(false);
+    expect(isEmptyResume({ started: true, personal: blankPersonal(), sections: [{}] })).toBe(false);
   });
 
   it("template previews are filled with John Doe", () => {

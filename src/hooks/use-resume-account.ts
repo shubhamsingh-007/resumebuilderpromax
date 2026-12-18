@@ -45,6 +45,8 @@ type Options = {
   setResumes: (next: ResumeUpdate) => void;
   normalize: (resume: StoredResume) => StoredResume;
   isPristine: (resume: StoredResume) => boolean;
+  /** The empty resume a first-time visitor holds before making one; it is never saved to the account. */
+  isPlaceholder: (resume: StoredResume) => boolean;
   makeDefault: () => StoredResume;
   /** Called after resumes were swapped for other versions, so the editor can drop its undo steps. */
   onReplaced: () => void;
@@ -114,7 +116,7 @@ export function useResumeAccount(options: Options) {
   const currentPlan = () =>
     planSync(
       synced.current,
-      optionsRef.current.resumes,
+      optionsRef.current.resumes.filter((r) => !optionsRef.current.isPlaceholder(r)),
       new Set(conflictsRef.current.map((c) => c.id)),
     );
 
