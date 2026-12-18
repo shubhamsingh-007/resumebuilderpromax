@@ -15,6 +15,13 @@
       "when": 1797622084477,
       "tag": "0001_create_profiles",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797622678171,
+      "tag": "0002_add_resume_revision",
+      "breakpoints": true
     }
   ]
 }

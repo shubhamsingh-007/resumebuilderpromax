@@ -42,6 +42,7 @@ export type Database = {
           data: NonNullable<Json>
           id: string
           name: string
+          revision: number
           updated_at: string
           user_id: string
         }
@@ -51,6 +52,7 @@ export type Database = {
           data: NonNullable<Json>
           id: string
           name?: string
+          revision?: number
           updated_at?: string
           user_id?: string
         }
@@ -59,6 +61,7 @@ export type Database = {
           data?: NonNullable<Json>
           id?: string
           name?: string
+          revision?: number
           updated_at?: string
           user_id?: string
         }

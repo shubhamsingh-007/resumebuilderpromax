@@ -59,6 +59,7 @@ import {
 import { useServerFn } from '@tanstack/react-start';
 import { useResumeAccount } from '@/hooks/use-resume-account';
 import { AccountButton, AccountDialog, ACCOUNT_STATUS_TEXT } from '@/components/ResumeAccount';
+import { ConflictDialog, ResumeSyncBadge, SyncStatus } from '@/components/ResumeSync';
 import { runResumeAi } from '@/lib/resume-ai.functions';
 import { RESUME_AI_MAX_PROMPT_CHARS } from '@/lib/resume-ai';
 import { usePagedLayout } from '@/lib/resume-pagination';
@@ -1921,6 +1922,54 @@ function ResumeFlowStudio() {
     notify: showToast,
   });
 
+  // Conflict review opens by itself when a resume turns out to be changed on two devices.
+  const [conflictOpen, setConflictOpen] = useState(false);
+  const conflictCount = account.conflicts.length;
+  useEffect(() => {
+    setConflictOpen(conflictCount > 0);
+  }, [conflictCount]);
+
+  // Plain-language facts about a resume, so two versions can be compared side by side.
+  const describeResume = (r) => {
+    const plain = (text) => parseInlineMarks(String(text || '')).map((run) => run.text).join('').replace(/\s+/g, ' ').trim();
+    const short = (text) => (text.length > 160 ? `${text.slice(0, 160)}…` : text);
+    const p = r.personal || {};
+    const facts = [
+      { id: 'name', label: 'Resume name', value: r.name || '', key: r.name || '' },
+      {
+        id: 'personal',
+        label: 'Personal details',
+        value: [p.fullName, p.title, p.email, p.phone, p.location].filter(Boolean).join(' · '),
+        key: JSON.stringify(p),
+      },
+    ];
+    (r.sections || []).forEach((s) => {
+      let value = '';
+      if (s.type === 'summary') value = short(plain(s.summaryText));
+      else if (Array.isArray(s.skills)) value = s.skills.map((g) => g.group).filter(Boolean).join(' · ');
+      else if (Array.isArray(s.items)) {
+        value = s.items
+          .map((i) => [i.role, i.title, i.name, i.degree, i.org, i.school, i.issuer].filter(Boolean).slice(0, 2).join(', '))
+          .filter(Boolean)
+          .join(' · ');
+      }
+      const count = (s.items || s.skills || []).length;
+      facts.push({
+        id: s.id,
+        label: s.title || 'Section',
+        value: value || (count ? `${count} entries` : 'Empty'),
+        key: JSON.stringify(s),
+      });
+    });
+    facts.push({
+      id: 'design',
+      label: 'Design and layout',
+      value: 'Template, fonts, colours or spacing',
+      key: JSON.stringify(r.customize || {}),
+    });
+    return facts;
+  };
+
   const updateActiveResume = useCallback(
     (updater, recordHistory = true) => {
       setResumes((prev) =>
@@ -2459,6 +2508,7 @@ function ResumeFlowStudio() {
               setView('overview');
               setEditingSectionId(null);
             }}
+            aria-label="Overview"
             className={`px-3.5 py-2 rounded-xl text-sm font-semibold border transition flex items-center gap-2 ${
               view === 'overview'
                 ? 'bg-[#FFF0F5] border-[#F43F7A]/30 text-[#F43F7A]'
@@ -2466,7 +2516,7 @@ function ResumeFlowStudio() {
             }`}
           >
             <LayoutGrid className="w-4 h-4" />
-            <span className="hidden sm:inline">Overview</span>
+            <span className="hidden lg:inline">Overview</span>
           </button>
 
           <div className="h-5 w-[1px] bg-slate-200 hidden sm:block" />
@@ -2502,14 +2552,14 @@ function ResumeFlowStudio() {
           </button>
         </div>
 
-        <div className="flex items-center gap-2 sm:gap-2.5">
-          <div className="relative">
+        <div className="flex items-center justify-end gap-2 sm:gap-2.5 min-w-0 flex-1">
+          <div className="relative min-w-[88px]">
             <button
               onClick={() => {
                 setResumeMenuOpen((o) => !o);
                 setMoreMenuOpen(false);
               }}
-              className="px-3.5 py-2 rounded-xl bg-[#F3F2F7] hover:bg-[#EAE8F2] text-sm font-medium text-[#18152B] flex items-center gap-2 max-w-[170px] sm:max-w-[210px] transition"
+              className="px-3.5 py-2 rounded-xl bg-[#F3F2F7] hover:bg-[#EAE8F2] text-sm font-medium text-[#18152B] flex items-center gap-2 w-full max-w-[170px] sm:max-w-[210px] transition"
             >
               <span className="truncate">{activeResume.name}</span>
               <ChevronDown className="w-4 h-4 shrink-0 text-slate-500" />
@@ -2565,7 +2615,7 @@ function ResumeFlowStudio() {
             onClick={() => window.print()}
             className="px-4 py-2 rounded-xl bg-[#18152B] hover:bg-[#272245] text-white text-sm font-semibold flex items-center gap-2 shadow-sm transition"
           >
-            <span className="hidden sm:inline">Download</span>
+            <span className="hidden lg:inline">Download</span>
             <Download className="w-4 h-4" />
           </button>
 
@@ -2611,6 +2661,8 @@ function ResumeFlowStudio() {
             )}
           </div>
 
+          <SyncStatus status={account.status} onReview={() => setConflictOpen(true)} />
+
           <AccountButton
             user={account.user}
             status={account.status}
@@ -2620,6 +2672,14 @@ function ResumeFlowStudio() {
         </div>
       </header>
       <AccountDialog open={accountOpen} onOpenChange={setAccountOpen} />
+      <ConflictDialog
+        open={conflictOpen}
+        onOpenChange={setConflictOpen}
+        conflicts={account.conflicts}
+        resumes={resumes}
+        describe={describeResume}
+        onResolve={account.resolveConflict}
+      />
 
       {/* VIEW 1: OVERVIEW DASHBOARD */}
       {view === 'overview' && (
@@ -2689,6 +2749,19 @@ function ResumeFlowStudio() {
                     <p className="text-xs text-slate-400 mt-0.5">
                       Updated {formatRelativeTime(r.updatedAt)} · {r.customize.document.pageFormat}
                     </p>
+                    {account.user && account.status !== 'loading' && (
+                      <p className="mt-1">
+                        <ResumeSyncBadge
+                          state={
+                            account.conflicts.some((c) => c.id === r.id)
+                              ? 'conflict'
+                              : account.waitingIds.has(r.id) || account.status === 'error'
+                                ? 'waiting'
+                                : 'saved'
+                          }
+                        />
+                      </p>
+                    )}
                   </div>
                   <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between gap-1">
                     <button
@@ -4265,7 +4338,7 @@ function ResumeFlowStudio() {
               onChange={(e) => setRenameDraft(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && renameDraft.trim()) {
-                  setResumes((prev) => prev.map((r) => (r.id === renamingId ? { ...r, name: renameDraft.trim() } : r)));
+                  setResumes((prev) => prev.map((r) => (r.id === renamingId ? { ...r, name: renameDraft.trim(), updatedAt: new Date().toISOString() } : r)));
                   setRenamingId(null);
                   showToast('Resume renamed');
                 }
@@ -4277,7 +4350,7 @@ function ResumeFlowStudio() {
               <button
                 onClick={() => {
                   if (!renameDraft.trim()) return;
-                  setResumes((prev) => prev.map((r) => (r.id === renamingId ? { ...r, name: renameDraft.trim() } : r)));
+                  setResumes((prev) => prev.map((r) => (r.id === renamingId ? { ...r, name: renameDraft.trim(), updatedAt: new Date().toISOString() } : r)));
                   setRenamingId(null);
                   showToast('Resume renamed');
                 }}

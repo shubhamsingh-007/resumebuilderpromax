@@ -7,127 +7,267 @@ export type StoredResume = { id: string; name?: string; updatedAt?: string; [key
 /** Whose resumes the browser currently holds: nobody signed in yet, this account, or a different account. */
 export type LocalOwner = "guest" | "same" | "other";
 
-export type SyncPlan = {
-  upserts: StoredResume[];
-  deletes: string[];
-  next: Map<string, string>;
-};
+/** A resume as the account holds it. The revision goes up by one on every save. */
+export type AccountResume = { resume: StoredResume; revision: number };
 
-/** Compares what the account last received with the current list. */
-export function planSync(synced: Map<string, string>, resumes: StoredResume[]): SyncPlan {
-  const next = new Map<string, string>();
-  const upserts: StoredResume[] = [];
-  for (const resume of resumes) {
-    const snapshot = JSON.stringify(resume);
-    next.set(resume.id, snapshot);
-    if (synced.get(resume.id) !== snapshot) upserts.push(resume);
-  }
-  const deletes = [...synced.keys()].filter((id) => !next.has(id));
-  return { upserts, deletes, next };
+/** What this browser believes the account holds for one resume. */
+export type SyncedEntry = { revision: number; snapshot: string; hash: string };
+
+/** The part of a SyncedEntry that survives a reload. */
+export type KnownEntry = { revision: number; hash: string };
+
+/** The same resume changed here and in the account; `theirs` is null when it was deleted there. */
+export type ResumeConflict = { id: string; theirs: AccountResume | null };
+
+export type ConflictChoice = "mine" | "theirs" | "both";
+
+export type SyncPlan = { upserts: StoredResume[]; deletes: string[] };
+
+export function hashText(text: string): string {
+  let hash = 5381;
+  for (let i = 0; i < text.length; i += 1) hash = ((hash << 5) + hash + text.charCodeAt(i)) | 0;
+  return `${text.length}:${hash}`;
 }
 
-function time(resume: StoredResume): number {
-  const parsed = Date.parse(resume.updatedAt ?? "");
-  return Number.isNaN(parsed) ? 0 : parsed;
+export function syncedEntry(
+  resume: StoredResume,
+  revision: number,
+  fingerprint: (resume: StoredResume) => string,
+): SyncedEntry {
+  return { revision, snapshot: JSON.stringify(resume), hash: fingerprint(resume) };
+}
+
+/** What still has to reach the account. Resumes waiting for a conflict decision are held back. */
+export function planSync(
+  synced: ReadonlyMap<string, SyncedEntry>,
+  resumes: StoredResume[],
+  held: ReadonlySet<string> = new Set(),
+): SyncPlan {
+  const present = new Set<string>();
+  const upserts: StoredResume[] = [];
+  for (const resume of resumes) {
+    present.add(resume.id);
+    if (held.has(resume.id)) continue;
+    if (synced.get(resume.id)?.snapshot !== JSON.stringify(resume)) upserts.push(resume);
+  }
+  const deletes = [...synced.keys()].filter((id) => !present.has(id) && !held.has(id));
+  return { upserts, deletes };
 }
 
 export type ReconcileInput = {
-  cloud: StoredResume[];
+  cloud: AccountResume[];
   local: StoredResume[];
   localOwner: LocalOwner;
   /** True for a resume nobody has edited since it was created from the sample. */
   isPristine: (resume: StoredResume) => boolean;
   /** Makes a renamed copy's id unique. */
   suffix: string;
-  /** Ids this browser knows reached the account; one missing from the account was deleted elsewhere. */
-  syncedIds?: string[];
+  /** What this browser last saw the account hold, by resume id. */
+  known?: Record<string, KnownEntry>;
+  fingerprint?: (resume: StoredResume) => string;
 };
 
 export type ReconcileResult = {
   /** The list to show after signing in. */
   resumes: StoredResume[];
-  /** Resumes shown exactly as the account holds them; everything else still needs saving. */
-  unchanged: StoredResume[];
+  /** What the account holds for each resume shown; anything that differs still needs saving. */
+  synced: Map<string, SyncedEntry>;
+  /** Resumes changed both here and in the account, for the person to decide. */
+  conflicts: ResumeConflict[];
 };
 
 /**
  * Decides what a person sees right after signing in.
  * - Another account's leftovers in this browser are never shown or uploaded.
- * - This account's own browser copy keeps an edit that is newer than the saved one.
  * - Work done before signing in is added to the account; an untouched sample is not
  *   added to an account that already has resumes, and nothing saved is overwritten.
+ * - On this account's own browser copy: an unsaved edit is kept and saved, a change made
+ *   on another device is taken, and a resume changed in both places becomes a conflict.
  */
 export function reconcileResumes(input: ReconcileInput): ReconcileResult {
   const { cloud, local, localOwner, isPristine, suffix } = input;
-  if (localOwner === "other") return { resumes: cloud, unchanged: cloud };
+  const fingerprint = input.fingerprint ?? ((resume: StoredResume) => hashText(JSON.stringify(resume)));
+  const known = input.known ?? {};
+  const synced = new Map(
+    cloud.map((entry) => [entry.resume.id, syncedEntry(entry.resume, entry.revision, fingerprint)]),
+  );
+  const saved = cloud.map((entry) => entry.resume);
+  if (localOwner === "other") return { resumes: saved, synced, conflicts: [] };
 
-  const cloudById = new Map(cloud.map((resume) => [resume.id, resume]));
+  const cloudById = new Map(cloud.map((entry) => [entry.resume.id, entry]));
 
   if (localOwner === "same") {
-    if (cloud.length === 0) return { resumes: local, unchanged: [] };
     const localById = new Map(local.map((resume) => [resume.id, resume]));
-    const unchanged: StoredResume[] = [];
-    const resumes = cloud.map((saved) => {
-      const mine = localById.get(saved.id);
-      if (mine && time(mine) > time(saved)) return mine;
-      unchanged.push(saved);
-      return saved;
+    const conflicts: ResumeConflict[] = [];
+    const resumes = cloud.map((entry) => {
+      const mine = localById.get(entry.resume.id);
+      if (!mine) return entry.resume;
+      const before = known[mine.id];
+      const mineHash = fingerprint(mine);
+      if (mineHash === fingerprint(entry.resume)) return entry.resume;
+      const changedHere = !before || before.hash !== mineHash;
+      if (!changedHere) return entry.resume;
+      const changedThere = !before || before.revision !== entry.revision;
+      if (!changedThere) return mine;
+      conflicts.push({ id: mine.id, theirs: entry });
+      return mine;
     });
-    // A resume made here that never reached the account is kept and saved now.
-    const known = new Set(input.syncedIds ?? []);
-    const unsaved = local.filter((resume) => !cloudById.has(resume.id) && !known.has(resume.id));
-    return { resumes: [...unsaved, ...resumes], unchanged };
+    const extra: StoredResume[] = [];
+    for (const mine of local) {
+      if (cloudById.has(mine.id)) continue;
+      const before = known[mine.id];
+      if (!before) {
+        extra.push(mine); // made here, never reached the account
+      } else if (before.hash !== fingerprint(mine)) {
+        extra.push(mine); // deleted on another device, but edited here since
+        conflicts.push({ id: mine.id, theirs: null });
+      }
+    }
+    return { resumes: [...extra, ...resumes], synced, conflicts };
   }
 
   const added: StoredResume[] = [];
   for (const resume of local) {
-    const saved = cloudById.get(resume.id);
-    if (!saved) {
+    const existing = cloudById.get(resume.id);
+    if (!existing) {
       if (cloud.length > 0 && isPristine(resume)) continue;
       added.push(resume);
       continue;
     }
-    if (isPristine(resume) || JSON.stringify(saved) === JSON.stringify(resume)) continue;
+    if (isPristine(resume) || fingerprint(existing.resume) === fingerprint(resume)) continue;
     added.push({
       ...resume,
       id: `${resume.id}-${suffix}`,
       name: `${resume.name ?? "Resume"} (from this device)`,
     });
   }
-  return { resumes: [...added, ...cloud], unchanged: cloud };
+  return { resumes: [...added, ...saved], synced, conflicts: [] };
 }
 
-export async function fetchAccountResumes(userId: string): Promise<StoredResume[]> {
+export type ResolveInput = {
+  resumes: StoredResume[];
+  conflict: ResumeConflict;
+  choice: ConflictChoice;
+  suffix: string;
+};
+
+export type ResolveResult = {
+  resumes: StoredResume[];
+  /** What the account is now known to hold for this id; null means nothing. */
+  account: AccountResume | null;
+};
+
+/** Applies the person's decision. Saving afterwards writes whatever differs from `account`. */
+export function resolveConflict({ resumes, conflict, choice, suffix }: ResolveInput): ResolveResult {
+  const { id, theirs } = conflict;
+  const mine = resumes.find((resume) => resume.id === id);
+  if (choice === "mine" || !mine) {
+    return { resumes: mine || !theirs ? resumes : [theirs.resume, ...resumes], account: theirs };
+  }
+  if (!theirs) {
+    // "theirs" of a resume deleted elsewhere: delete it here too.
+    return { resumes: resumes.filter((resume) => resume.id !== id), account: null };
+  }
+  if (choice === "theirs") {
+    return { resumes: resumes.map((r) => (r.id === id ? theirs.resume : r)), account: theirs };
+  }
+  const copy: StoredResume = {
+    ...mine,
+    id: `${id}-${suffix}`,
+    name: `${mine.name ?? "Resume"} (this device)`,
+  };
+  return {
+    resumes: resumes.flatMap((r) => (r.id === id ? [copy, theirs.resume] : [r])),
+    account: theirs,
+  };
+}
+
+// ---- Account reads and writes -------------------------------------------------------------
+
+type Row = { id: string; data: Json; revision: number };
+
+function fromRow(row: Row): AccountResume {
+  return { resume: { ...(row.data as Record<string, unknown>), id: row.id }, revision: row.revision };
+}
+
+export async function fetchAccountResumes(userId: string): Promise<AccountResume[]> {
   const { data, error } = await supabase
     .from("resumes")
-    .select("id, data")
+    .select("id, data, revision")
     .eq("user_id", userId)
     .order("updated_at", { ascending: false })
     .order("id", { ascending: true });
   if (error) throw error;
-  return (data ?? []).map((row) => ({ ...(row.data as Record<string, unknown>), id: row.id }));
+  return (data ?? []).map(fromRow);
 }
 
-export async function pushAccountChanges(userId: string, plan: SyncPlan): Promise<void> {
-  if (plan.upserts.length > 0) {
-    const { error } = await supabase.from("resumes").upsert(
-      plan.upserts.map((resume) => ({
-        user_id: userId,
-        id: resume.id,
-        name: typeof resume.name === "string" && resume.name ? resume.name : "Untitled resume",
-        data: resume as unknown as NonNullable<Json>,
-        updated_at: time(resume) ? new Date(time(resume)).toISOString() : new Date().toISOString(),
-      })),
-      { onConflict: "user_id,id" },
-    );
-    if (error) throw error;
-  }
-  if (plan.deletes.length > 0) {
+export async function fetchAccountResume(userId: string, id: string): Promise<AccountResume | null> {
+  const { data, error } = await supabase
+    .from("resumes")
+    .select("id, data, revision")
+    .eq("user_id", userId)
+    .eq("id", id)
+    .maybeSingle();
+  if (error) throw error;
+  return data ? fromRow(data) : null;
+}
+
+export async function fetchAccountRevisions(userId: string): Promise<Map<string, number>> {
+  const { data, error } = await supabase
+    .from("resumes")
+    .select("id, revision")
+    .eq("user_id", userId)
+    .order("id", { ascending: true });
+  if (error) throw error;
+  return new Map((data ?? []).map((row) => [row.id, row.revision]));
+}
+
+/**
+ * Saves one resume, but only on top of the revision this browser last saw.
+ * Returns the new revision, or null when the account's copy changed (or went away) meanwhile.
+ */
+export async function saveAccountResume(
+  userId: string,
+  resume: StoredResume,
+  baseRevision: number | null,
+): Promise<number | null> {
+  const fields = {
+    name: typeof resume.name === "string" && resume.name ? resume.name : "Untitled resume",
+    data: resume as unknown as NonNullable<Json>,
+    updated_at: new Date().toISOString(),
+  };
+  if (baseRevision === null) {
     const { error } = await supabase
       .from("resumes")
-      .delete()
-      .eq("user_id", userId)
-      .in("id", plan.deletes);
-    if (error) throw error;
+      .insert({ ...fields, user_id: userId, id: resume.id, revision: 1 });
+    if (!error) return 1;
+    if (error.code === "23505") return null;
+    throw error;
   }
+  const { data, error } = await supabase
+    .from("resumes")
+    .update({ ...fields, revision: baseRevision + 1 })
+    .eq("user_id", userId)
+    .eq("id", resume.id)
+    .eq("revision", baseRevision)
+    .select("id");
+  if (error) throw error;
+  return data && data.length > 0 ? baseRevision + 1 : null;
+}
+
+/** Deletes one resume unless it changed in the account since this browser last saw it. */
+export async function removeAccountResume(
+  userId: string,
+  id: string,
+  baseRevision: number,
+): Promise<boolean> {
+  const { data, error } = await supabase
+    .from("resumes")
+    .delete()
+    .eq("user_id", userId)
+    .eq("id", id)
+    .eq("revision", baseRevision)
+    .select("id");
+  if (error) throw error;
+  return Boolean(data && data.length > 0);
 }

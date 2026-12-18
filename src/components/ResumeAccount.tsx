@@ -27,9 +27,12 @@ type Mode = "login" | "signup" | "forgot";
 export const ACCOUNT_STATUS_TEXT: Record<AccountStatus, string> = {
   guest: "",
   loading: "Loading your resumes…",
+  pending: "Your latest changes are waiting to sync.",
   saving: "Saving…",
-  saved: "All changes saved to your account",
+  saved: "All changes saved to your account.",
+  offline: "You're offline. Changes will sync when you're back online.",
   error: "Couldn't save the latest changes. They stay in this browser and will be retried.",
+  conflict: "A resume was changed on another device and needs your review.",
 };
 
 const TITLES: Record<Mode, string> = {

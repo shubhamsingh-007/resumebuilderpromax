@@ -1,7 +1,6 @@
 # Current tasks
 
-- [x] Set up accounts and a place to keep each person's resumes.
-- [x] Email and password login, sign-up and password reset.
-- [x] Sign-up asks for a name and the top bar shows it.
-- [x] Overview shows the signed-in person's saved resumes; changes save to the account.
-- [ ] Check saving and Overview while signed in (needs a confirmed account; waits on a real sign-up).
+- [x] Email and password accounts with a name; resumes saved to the account and listed on Overview.
+- [x] Sync status in the editor's top bar and per-resume labels on Overview.
+- [x] Conflict review for resumes changed on more than one device.
+- [ ] Try login and saving with a real confirmed account (waits on the owner signing up with their own email).

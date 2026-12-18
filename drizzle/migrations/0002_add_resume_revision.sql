@@ -1,0 +1,1 @@
+ALTER TABLE public.resumes ADD COLUMN revision integer NOT NULL DEFAULT 1;
