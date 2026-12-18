@@ -6,6 +6,7 @@ import {
 } from "@lovable.dev/ai-gateway";
 
 import type { ResumeAiTask } from "./resume-ai";
+import { IMPORT_KINDS } from "./resume-import";
 
 type JsonSchema = { [key: string]: unknown };
 
@@ -96,6 +97,71 @@ const TASKS: Record<ResumeAiTask, TaskConfig> = {
   },
   polishBullets: {
     system: `Improve these resume bullets with strong action verbs and **bold** around key metrics. ${BULLETS_RULE}`,
+  },
+  importResume: {
+    system:
+      'You convert the plain text of a resume file into structured data. Copy the facts exactly as written; never invent, embellish or translate. Leave a field as an empty string when the resume does not state it. ' +
+      'The summary/profile paragraph goes in "summary", not in sections. Keep sections in the order they appear and keep each section\'s own title. ' +
+      'For kind use: experience (jobs and internships), education, skills, languages, interests, certifications, projects, courses, awards, organisations (memberships, volunteering), publications, references, declaration, or custom for anything else. ' +
+      'For skills, languages and interests fill "groups" (name = the group label or the section title, items = comma-separated list) and leave "entries" empty. For every other kind fill "entries" and leave "groups" empty. ' +
+      'In an entry, heading is the role, degree, certificate or project name; subheading is the employer, school or issuer. Dates are YYYY-MM, or YYYY when no month is given; set current to true and endDate to "" when the entry is ongoing. ' +
+      'Write description as the entry\'s bullet points, one per line, each starting with "• "; use a plain sentence when the resume has no bullets.',
+    schema: {
+      name: "imported_resume",
+      schema: {
+        type: "object",
+        properties: {
+          fullName: { type: "string" },
+          title: { type: "string" },
+          email: { type: "string" },
+          phone: { type: "string" },
+          location: { type: "string" },
+          linkedin: { type: "string" },
+          website: { type: "string" },
+          summary: { type: "string" },
+          sections: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                kind: { type: "string", enum: [...IMPORT_KINDS] },
+                title: { type: "string" },
+                entries: {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    properties: {
+                      heading: { type: "string" },
+                      subheading: { type: "string" },
+                      location: { type: "string" },
+                      startDate: { type: "string" },
+                      endDate: { type: "string" },
+                      current: { type: "boolean" },
+                      description: { type: "string" },
+                    },
+                    required: ["heading", "subheading", "location", "startDate", "endDate", "current", "description"],
+                    additionalProperties: false,
+                  },
+                },
+                groups: {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    properties: { name: { type: "string" }, items: { type: "string" } },
+                    required: ["name", "items"],
+                    additionalProperties: false,
+                  },
+                },
+              },
+              required: ["kind", "title", "entries", "groups"],
+              additionalProperties: false,
+            },
+          },
+        },
+        required: ["fullName", "title", "email", "phone", "location", "linkedin", "website", "summary", "sections"],
+        additionalProperties: false,
+      },
+    },
   },
 };
 

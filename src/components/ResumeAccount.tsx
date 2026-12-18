@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { LogOut, UserRound } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -44,11 +44,17 @@ const TITLES: Record<Mode, string> = {
 export function AccountDialog({
   open,
   onOpenChange,
+  initialMode = "login",
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Which form the window shows each time it opens. */
+  initialMode?: "login" | "signup";
 }) {
-  const [mode, setMode] = useState<Mode>("login");
+  const [mode, setMode] = useState<Mode>(initialMode);
+  useEffect(() => {
+    if (open) setMode(initialMode);
+  }, [open, initialMode]);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");

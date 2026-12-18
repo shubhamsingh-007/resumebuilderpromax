@@ -63,6 +63,9 @@ import { ConflictDialog, ResumeSyncBadge, SyncStatus } from '@/components/Resume
 import { runResumeAi } from '@/lib/resume-ai.functions';
 import { RESUME_AI_MAX_PROMPT_CHARS } from '@/lib/resume-ai';
 import { usePagedLayout } from '@/lib/resume-pagination';
+import { AddContentDialog, SectionIcon, StartScreen } from '@/components/ResumeStart';
+import { blankPersonal, buildSection, isUntouchedBlank, johnDoeContent } from '@/lib/resume-starters';
+import { IMPORT_ACCEPT, ResumeImportError, extractResumeText, importedToContent } from '@/lib/resume-import';
 import {
   isSectionVisible,
   isSubheadingVisible,
@@ -627,6 +630,41 @@ function createSampleResume(id = 'resume-ba-default', name = 'BA Resume') {
   };
 }
 
+function applyTemplatePatch(customize, patch) {
+  const merged = { ...customize, ...patch };
+  for (const key of ['layout', 'font', 'fontSize', 'spacing', 'colors', 'headings', 'entries', 'header', 'photo']) {
+    merged[key] = { ...customize[key], ...(patch[key] || {}) };
+  }
+  return merged;
+}
+
+// A resume with only the title block. `started` is false for the placeholder a
+// first-time visitor holds until they choose a template or import a file.
+function createBlankResume(id = 'resume-new', name = 'Resume 1', started = false, template = null) {
+  const customize = JSON.parse(JSON.stringify(DEFAULT_CUSTOMIZE));
+  return {
+    id,
+    name,
+    updatedAt: new Date().toISOString(),
+    ...(started ? { started: true } : {}),
+    personal: blankPersonal(),
+    sections: [],
+    customize: template ? applyTemplatePatch(customize, template.patch) : customize,
+  };
+}
+
+// Each template drawn with the made-up sample person, for the start screen.
+const templateSampleCache = new Map();
+function templateSample(template) {
+  if (!templateSampleCache.has(template.id)) {
+    templateSampleCache.set(template.id, {
+      ...createBlankResume(`sample-${template.id}`, template.name, true, template),
+      ...johnDoeContent(),
+    });
+  }
+  return templateSampleCache.get(template.id);
+}
+
 // ============================================================================
 // SAFE STORAGE MIGRATION & HELPER FUNCTIONS
 // ============================================================================
@@ -691,7 +729,7 @@ function getSectionIcon(type, className = 'w-4 h-4') {
     case 'projects':
       return <FolderKanban className={className} />;
     default:
-      return <FileText className={className} />;
+      return <SectionIcon kind={type} className={className} />;
   }
 }
 
@@ -1111,7 +1149,7 @@ function TemplateMiniPreview({ template }) {
 // RESUME CANVAS PREVIEW COMPONENT (A4 / US Letter, Exact mm Margins)
 // ============================================================================
 
-function ResumePreview({ resume, zoom = 1 }) {
+function ResumePreview({ resume, zoom = 1, printable = true }) {
   const { personal, sections, customize: c } = resume;
   const pageW = c.document.pageFormat === 'Letter' ? '215.9mm' : '210mm';
   const pageMinH = c.document.pageFormat === 'Letter' ? '279.4mm' : '297mm';
@@ -1241,7 +1279,7 @@ function ResumePreview({ resume, zoom = 1 }) {
             padding: c.headings.icons === 'filled' || inverted ? '2px' : '0px',
           }}
         >
-          {getSectionIcon(sec.type, 'w-3.5 h-3.5')}
+          {getSectionIcon(sec.kind || sec.type, 'w-3.5 h-3.5')}
         </span>
       ) : null;
 
@@ -1511,7 +1549,7 @@ function ResumePreview({ resume, zoom = 1 }) {
 
     return (
       <div
-        id="resume-print-area"
+        id={printable ? 'resume-print-area' : undefined}
         ref={sheetRef}
         className="transition-all duration-150 origin-top flex"
         style={{
@@ -1610,7 +1648,7 @@ function ResumePreview({ resume, zoom = 1 }) {
 
   return (
     <div
-      id="resume-print-area"
+      id={printable ? 'resume-print-area' : undefined}
       ref={sheetRef}
       className="transition-all duration-150 origin-top"
       style={{
@@ -1803,7 +1841,7 @@ function ResumeFlowStudio() {
     } catch (e) {
       console.warn('Failed to parse localStorage resumes, falling back to default:', e);
     }
-    return [createSampleResume()];
+    return [createBlankResume()];
   });
 
   const [activeId, setActiveId] = useState(() => resumes[0]?.id || 'resume-ba-default');
@@ -1901,7 +1939,7 @@ function ResumeFlowStudio() {
 
   const showToast = useCallback((msg) => {
     setToast(msg);
-    setTimeout(() => setToast((prev) => (prev === msg ? null : prev)), 2600);
+    setTimeout(() => setToast((prev) => (prev === msg ? null : prev)), Math.max(2600, msg.length * 70));
   }, []);
 
   // Account: while signed in, the resume list is saved to and loaded from the person's account.
@@ -1912,15 +1950,80 @@ function ResumeFlowStudio() {
     normalize: (r) => deepMergeResume(r),
     isPristine: (r) => {
       const strip = (x) => JSON.stringify({ ...x, updatedAt: null });
-      return strip(deepMergeResume(r)) === strip(deepMergeResume(createSampleResume(r.id, r.name)));
+      return isUntouchedBlank(r) || strip(deepMergeResume(r)) === strip(deepMergeResume(createSampleResume(r.id, r.name)));
     },
-    makeDefault: () => createSampleResume(),
+    makeDefault: () => createBlankResume(),
     onReplaced: () => {
       setHistory({ past: [], future: [] });
       setEditingSectionId(null);
     },
     notify: showToast,
   });
+
+  // Start screen: shown until a first-time visitor has a resume of their own, and when making a new one.
+  const [startOpen, setStartOpen] = useState(false);
+  const [accountMode, setAccountMode] = useState('login');
+  const [importing, setImporting] = useState(false);
+  const importInputRef = useRef(null);
+  const importIntoActiveRef = useRef(false);
+  const onlyPlaceholder = resumes.length === 1 && isUntouchedBlank(resumes[0]);
+  const startShown = startOpen || (onlyPlaceholder && account.status !== 'loading');
+
+  // Puts a resume the person just made at the front, replacing the first-visit placeholder.
+  const addOwnResume = (make) => {
+    const id = `resume-${Date.now()}`;
+    const kept = resumes.filter((r) => !isUntouchedBlank(r));
+    const created = make(id, `Resume ${kept.length + 1}`);
+    setResumes([created, ...kept]);
+    setActiveId(id);
+    setHistory({ past: [], future: [] });
+    setView('content');
+    setEditingSectionId(null);
+    setStartOpen(false);
+    return created;
+  };
+
+  const startFromTemplate = (template) => {
+    addOwnResume((id, name) => createBlankResume(id, name, true, template));
+    showToast(`Started a blank resume with ${template.name}`);
+  };
+
+  const pickImportFile = (intoActive) => {
+    importIntoActiveRef.current = intoActive;
+    importInputRef.current?.click();
+  };
+
+  const handleImportResume = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || importing) return;
+    setImporting(true);
+    try {
+      const text = await extractResumeText(file);
+      const result = await runBuiltInAi({ data: { task: 'importResume', prompt: text.slice(0, RESUME_AI_MAX_PROMPT_CHARS) } });
+      if (result.error) throw new ResumeImportError(result.error);
+      const content = importedToContent(JSON.parse(result.text), Date.now().toString(36));
+      if (!content.personal.fullName && content.sections.length === 0) {
+        throw new ResumeImportError('No resume content was found in this file.');
+      }
+      // An empty resume is filled in place; one with content is never overwritten.
+      if (importIntoActiveRef.current && activeResume.sections.length === 0 && !onlyPlaceholder) {
+        updateActiveResume((r) => ({ ...r, personal: { ...content.personal, photo: r.personal.photo }, sections: content.sections }));
+        setAddSectionOpen(false);
+        setEditingSectionId(null);
+      } else {
+        const fileName = file.name.replace(/\.[^.]+$/, '').trim().slice(0, 60);
+        addOwnResume((id, name) => ({ ...createBlankResume(id, fileName || name, true), ...content }));
+        setAddSectionOpen(false);
+      }
+      showToast('Resume imported. Check the details and fix anything that was read wrongly.');
+    } catch (error) {
+      console.error('resume import failed', error);
+      showToast(error instanceof ResumeImportError ? error.message : 'This file could not be imported. Please try again.');
+    } finally {
+      setImporting(false);
+    }
+  };
 
   // Conflict review opens by itself when a resume turns out to be changed on two devices.
   const [conflictOpen, setConflictOpen] = useState(false);
@@ -2057,15 +2160,9 @@ function ResumeFlowStudio() {
   };
 
   // Multi-resume operations
+  // A new resume starts on the start screen: pick a template or import a file.
   const createNewResume = () => {
-    const newId = `resume-${Date.now()}`;
-    const newRes = createSampleResume(newId, `Resume ${resumes.length + 1}`);
-    setResumes((prev) => [newRes, ...prev]);
-    setActiveId(newId);
-    setHistory({ past: [], future: [] });
-    setView('content');
-    setEditingSectionId(null);
-    showToast('Created new resume');
+    setStartOpen(true);
   };
 
   const duplicateResume = (targetId = activeResume.id) => {
@@ -2163,27 +2260,12 @@ function ResumeFlowStudio() {
     });
   };
 
-  const addNewSection = (type, title) => {
-    const newSec = {
-      id: `sec-${Date.now()}`,
-      type,
-      title,
-      visible: true,
-      column: 'main',
-      ...(type === 'summary'
-        ? { summaryText: '', summaryVisible: true }
-        : type === 'skills'
-        ? { skills: [{ id: `sk-${Date.now()}`, group: 'Core Skills', items: '', visible: true }] }
-        : {
-            items: [
-              { id: `item-${Date.now()}`, role: '', org: '', location: '', startDate: '', endDate: '', present: false, description: '', visible: true },
-            ],
-          }),
-    };
+  const addNewSection = (option) => {
+    const newSec = buildSection(option, Date.now().toString());
     updateActiveResume((r) => ({ ...r, sections: [...r.sections, newSec] }));
     setAddSectionOpen(false);
     setEditingSectionId(newSec.id);
-    showToast(`Added ${title} section`);
+    showToast(`Added ${newSec.title} section`);
   };
 
   const handlePhotoUpload = (e) => {
@@ -2499,6 +2581,22 @@ function ResumeFlowStudio() {
 
       <input ref={fileInputRef} type="file" accept=".json" onChange={handleImportJSON} className="hidden" />
       <input ref={photoInputRef} type="file" accept="image/*" onChange={handlePhotoUpload} className="hidden" />
+      <input ref={importInputRef} type="file" accept={IMPORT_ACCEPT} onChange={handleImportResume} className="hidden" data-testid="import-resume-input" />
+
+      {startShown && (
+        <StartScreen
+          templates={DESIGN_TEMPLATES}
+          renderPreview={(tpl) => <ResumePreview resume={templateSample(tpl)} printable={false} />}
+          onPick={startFromTemplate}
+          onImport={() => pickImportFile(false)}
+          importing={importing}
+          userName={account.user ? account.user.name || account.user.email : null}
+          onLogin={() => { setAccountMode('login'); setAccountOpen(true); }}
+          onSignup={() => { setAccountMode('signup'); setAccountOpen(true); }}
+          onLogout={account.signOut}
+          onClose={onlyPlaceholder ? undefined : () => setStartOpen(false)}
+        />
+      )}
 
       {/* TOP NAVIGATION BAR */}
       <header className="no-print sticky top-0 z-40 h-16 bg-white/95 backdrop-blur border-b border-[#ECE7E4] px-4 sm:px-6 flex items-center justify-between gap-3">
@@ -2666,12 +2764,12 @@ function ResumeFlowStudio() {
           <AccountButton
             user={account.user}
             status={account.status}
-            onLogin={() => setAccountOpen(true)}
+            onLogin={() => { setAccountMode('login'); setAccountOpen(true); }}
             onLogout={account.signOut}
           />
         </div>
       </header>
-      <AccountDialog open={accountOpen} onOpenChange={setAccountOpen} />
+      <AccountDialog open={accountOpen} onOpenChange={setAccountOpen} initialMode={accountMode} />
       <ConflictDialog
         open={conflictOpen}
         onOpenChange={setConflictOpen}
@@ -2822,7 +2920,7 @@ function ResumeFlowStudio() {
                   >
                     <div className="flex items-center justify-between">
                       <div>
-                        <h2 className="text-lg font-bold text-[#18152B]">{activeResume.personal.fullName || 'Your Name'}</h2>
+                        <h2 className={`text-lg font-bold ${activeResume.personal.fullName ? 'text-[#18152B]' : 'text-slate-400'}`}>{activeResume.personal.fullName || 'Your name'}</h2>
                         <p className="text-xs text-slate-500 mt-0.5">{activeResume.personal.title || 'Add professional title'}</p>
                       </div>
                       <span className="px-3 py-1.5 rounded-xl bg-[#F3F2F7] group-hover:bg-[#FFF0F5] group-hover:text-[#F43F7A] text-xs font-semibold text-slate-700 transition flex items-center gap-1.5">
@@ -2830,9 +2928,15 @@ function ResumeFlowStudio() {
                       </span>
                     </div>
                     <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500">
-                      {activeResume.personal.email && <span>{activeResume.personal.email}</span>}
-                      {activeResume.personal.phone && <span>{activeResume.personal.phone}</span>}
-                      {activeResume.personal.location && <span>{activeResume.personal.location}</span>}
+                      {[
+                        { key: 'email', icon: Mail, empty: 'Email' },
+                        { key: 'phone', icon: Phone, empty: 'Phone' },
+                        { key: 'location', icon: MapPin, empty: 'Address' },
+                      ].map(({ key, icon: Icon, empty }) => (
+                        <span key={key} className={`flex items-center gap-1.5 ${activeResume.personal[key] ? '' : 'text-slate-400'}`}>
+                          <Icon className="w-3.5 h-3.5" /> {activeResume.personal[key] || empty}
+                        </span>
+                      ))}
                     </div>
                   </div>
 
@@ -2843,7 +2947,7 @@ function ResumeFlowStudio() {
                       className="w-full bg-white rounded-2xl border border-[#ECE7E4] shadow-xs px-4 py-3.5 flex items-center gap-3 text-left group hover:border-[#5B45FF]/40 transition"
                     >
                       <div className="w-9 h-9 rounded-xl bg-[#F3F2F7] text-[#18152B] flex items-center justify-center shrink-0 group-hover:bg-[#F3F0FF] group-hover:text-[#5B45FF] transition">
-                        {getSectionIcon(sec.type, 'w-4 h-4')}
+                        {getSectionIcon(sec.kind || sec.type, 'w-4 h-4')}
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="font-bold text-sm text-[#18152B] truncate">{sec.title}</div>
@@ -2861,9 +2965,13 @@ function ResumeFlowStudio() {
 
                   <button
                     onClick={() => setAddSectionOpen(true)}
-                    className="w-full py-3 rounded-2xl border-2 border-dashed border-slate-300 hover:border-[#5B45FF] hover:text-[#5B45FF] text-slate-600 text-sm font-semibold flex items-center justify-center gap-2 transition bg-white/60"
+                    className={
+                      activeResume.sections.length === 0
+                        ? 'mx-auto mt-4 px-10 py-3.5 rounded-2xl bg-linear-to-r from-[#F0149A] to-[#FF6A5B] hover:brightness-105 text-white text-base font-bold flex items-center justify-center gap-2 shadow-md transition'
+                        : 'w-full py-3 rounded-2xl border-2 border-dashed border-slate-300 hover:border-[#5B45FF] hover:text-[#5B45FF] text-slate-600 text-sm font-semibold flex items-center justify-center gap-2 transition bg-white/60'
+                    }
                   >
-                    <Plus className="w-4 h-4" /> Add Section
+                    <Plus className="w-4 h-4" /> Add Content
                   </button>
                 </div>
               ) : editingSectionId === 'personal' ? (
@@ -3322,7 +3430,7 @@ function ResumeFlowStudio() {
                         <div className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-4 sm:p-5 space-y-4">
                           <div className="flex flex-wrap items-center gap-3">
                             <div className="w-10 h-10 rounded-xl bg-[#F3F2F7] text-[#18152B] flex items-center justify-center shrink-0">
-                              {getSectionIcon(sec.type, 'w-5 h-5')}
+                              {getSectionIcon(sec.kind || sec.type, 'w-5 h-5')}
                             </div>
                             <h2 className="min-w-0 flex-1 text-lg font-extrabold text-[#18152B] wrap-break-word">{sec.title}</h2>
                             <button
@@ -4299,32 +4407,14 @@ function ResumeFlowStudio() {
         </div>
       )}
 
-      {/* ADD SECTION MODAL */}
-      {addSectionOpen && (
-        <div className="no-print fixed inset-0 z-50 bg-[#18152B]/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-xl border border-[#ECE7E4] max-w-md w-full p-6">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-extrabold text-[#18152B]">Add Section</h3>
-              <button onClick={() => setAddSectionOpen(false)} className="p-1 text-slate-400 hover:text-slate-700"><X className="w-5 h-5" /></button>
-            </div>
-            <div className="grid grid-cols-2 gap-2.5">
-              {[
-                { type: 'projects', title: 'Projects' },
-                { type: 'awards', title: 'Awards' },
-                { type: 'certifications', title: 'Certifications' },
-                { type: 'internship', title: 'Internship' },
-                { type: 'skills', title: 'Skills' },
-                { type: 'custom', title: 'Custom Section' },
-              ].map((opt) => (
-                <button key={opt.title} onClick={() => addNewSection(opt.type, opt.title)} className="p-3 rounded-xl border border-slate-200 hover:border-[#5B45FF] hover:bg-[#F3F0FF]/50 text-left flex items-center gap-2.5 transition">
-                  <div className="w-8 h-8 rounded-lg bg-[#F3F2F7] text-[#5B45FF] flex items-center justify-center">{getSectionIcon(opt.type, 'w-4 h-4')}</div>
-                  <span className="text-xs font-bold text-[#18152B]">{opt.title}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
+      {/* ADD CONTENT WINDOW */}
+      <AddContentDialog
+        open={addSectionOpen}
+        onOpenChange={setAddSectionOpen}
+        onAdd={addNewSection}
+        onImport={() => pickImportFile(true)}
+        importing={importing}
+      />
 
       {/* RENAME MODAL */}
       {renamingId && (
@@ -4379,7 +4469,7 @@ function ResumeFlowStudio() {
 
       {/* TOAST */}
       {toast && (
-        <div className="no-print fixed bottom-5 right-5 z-50 bg-[#18152B] text-white text-xs font-semibold px-4 py-2.5 rounded-xl shadow-lg">
+        <div role="status" className="no-print fixed bottom-5 right-5 z-[60] max-w-sm bg-[#18152B] text-white text-xs font-semibold px-4 py-2.5 rounded-xl shadow-lg">
           {toast}
         </div>
       )}

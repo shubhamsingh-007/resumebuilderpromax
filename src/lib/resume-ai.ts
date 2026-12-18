@@ -8,6 +8,7 @@ export const RESUME_AI_TASKS = [
   "coverShort",
   "polishSummary",
   "polishBullets",
+  "importResume",
 ] as const;
 
 export type ResumeAiTask = (typeof RESUME_AI_TASKS)[number];
