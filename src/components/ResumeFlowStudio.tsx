@@ -53,11 +53,24 @@ import {
   Layers,
   Palette,
   Columns,
+  ChevronLeft,
+  GripVertical,
 } from 'lucide-react';
 import { useServerFn } from '@tanstack/react-start';
 import { runResumeAi } from '@/lib/resume-ai.functions';
 import { RESUME_AI_MAX_PROMPT_CHARS } from '@/lib/resume-ai';
 import { usePagedLayout } from '@/lib/resume-pagination';
+import {
+  isSectionVisible,
+  isSubheadingVisible,
+  normalizeSectionVisibility,
+  reorderSectionSubheadings,
+  SUMMARY_SUBHEADING_ID,
+  updateSubheadingVisibility,
+} from '@/lib/resume-content';
+import { DndContext, PointerSensor, closestCenter, useSensor, useSensors } from '@dnd-kit/core';
+import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
 
 const PAGE_GAP_PX = 32;
 const MM_TO_PX = 96 / 25.4;
@@ -628,7 +641,7 @@ function deepMergeResume(raw) {
         ? raw.personal.contactOrder
         : base.personal.contactOrder,
     },
-    sections: Array.isArray(raw?.sections) ? raw.sections : base.sections,
+    sections: (Array.isArray(raw?.sections) ? raw.sections : base.sections).map(normalizeSectionVisibility),
     customize: {
       ...DEFAULT_CUSTOMIZE,
       ...rc,
@@ -731,20 +744,68 @@ function renderInlineRichText(text) {
   return renderRuns(runs);
 }
 
+function SortableSubheadingRow({ id, label, description = '', visible, sortable = true, onToggle, onOpen, onMove }) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id, disabled: !sortable });
+  const visibilityLabel = `${visible ? 'Hide' : 'Show'} ${label}`;
+
+  return (
+    <div
+      ref={setNodeRef}
+      style={{ transform: CSS.Transform.toString(transform), transition }}
+      className={`grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 px-3 py-3 rounded-xl border bg-white ${
+        isDragging ? 'z-10 relative border-[#5B45FF] shadow-lg' : visible ? 'border-slate-200/80' : 'border-slate-200/80 opacity-60'
+      }`}
+    >
+      <button
+        type="button"
+        {...attributes}
+        {...listeners}
+        disabled={!sortable}
+        aria-label={`Reorder ${label}`}
+        aria-keyshortcuts="ArrowUp ArrowDown"
+        title={sortable ? 'Hold and drag, or use arrow keys to reorder' : 'Summary has one subheading'}
+        onKeyDown={(event) => {
+          if (!sortable || !onMove) return;
+          if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+            event.preventDefault();
+            onMove(event.key === 'ArrowUp' ? -1 : 1);
+          }
+        }}
+        className="p-1.5 -ml-1 text-slate-400 cursor-grab active:cursor-grabbing touch-none hover:text-[#5B45FF] disabled:cursor-default disabled:opacity-40"
+      >
+        <GripVertical className="w-4 h-4" />
+      </button>
+      <button type="button" onClick={onOpen} aria-label={`Edit ${label}`} className="min-w-0 text-left py-1 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-[#5B45FF]">
+        <span className="block text-sm font-semibold text-[#18152B] wrap-break-word">{label}</span>
+        {description && <span className="text-xs text-slate-500 mt-1 line-clamp-2 wrap-break-word">{description}</span>}
+      </button>
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-label={visibilityLabel}
+        title={visibilityLabel}
+        className="p-2 rounded-lg text-slate-500 hover:bg-[#F3F0FF] hover:text-[#5B45FF]"
+      >
+        {visible ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
+      </button>
+    </div>
+  );
+}
+
 function serializeResumeForAI(resume) {
   const lines = [];
   lines.push(`Name: ${resume.personal.fullName}`);
   lines.push(`Title: ${resume.personal.title}`);
   lines.push(`Location: ${resume.personal.location}`);
   resume.sections.forEach((sec) => {
-    if (!sec.visible) return;
+    if (!isSectionVisible(sec)) return;
     lines.push(`\n## ${sec.title}`);
     if (sec.type === 'summary') lines.push(parseInlineMarks(sec.summaryText || '').map((run) => run.text).join(''));
     if (sec.type === 'skills') {
-      (sec.skills || []).forEach((g) => lines.push(`${g.group}: ${g.items}`));
+      (sec.skills || []).filter(isSubheadingVisible).forEach((g) => lines.push(`${g.group}: ${g.items}`));
     }
     if (sec.items) {
-      sec.items.forEach((it) => {
+      sec.items.filter(isSubheadingVisible).forEach((it) => {
         lines.push(`- ${it.role} at ${it.org} (${it.startDate} to ${it.present ? 'Present' : it.endDate})`);
         if (it.description) lines.push(parseInlineMarks(it.description).map((run) => run.text).join(''));
       });
@@ -1310,7 +1371,7 @@ function ResumePreview({ resume, zoom = 1 }) {
   };
 
   const renderSection = (sec, inverted = false) => {
-    if (!sec.visible) return null;
+    if (!isSectionVisible(sec)) return null;
 
     return (
       <section key={sec.id} data-pb-scope="" style={{ marginBottom: `${c.spacing.elementGap * 1.3}px` }}>
@@ -1325,6 +1386,7 @@ function ResumePreview({ resume, zoom = 1 }) {
             {c.sections.skillsFormat === 'pills' ? (
               <div data-pb="" className="flex flex-wrap gap-1.5">
                 {(sec.skills || [])
+                  .filter(isSubheadingVisible)
                   .flatMap((g) => (g.items || '').split(',').map((s) => s.trim()).filter(Boolean))
                   .map((skill, i) => (
                     <span
@@ -1341,7 +1403,7 @@ function ResumePreview({ resume, zoom = 1 }) {
               </div>
             ) : c.sections.skillsFormat === 'grid' ? (
               <div className="grid grid-cols-2 gap-x-4 gap-y-1.5">
-                {(sec.skills || []).map((g) => (
+                {(sec.skills || []).filter(isSubheadingVisible).map((g) => (
                   <div key={g.id} data-pb="">
                     {g.group && <div className={`font-bold ${inverted ? 'text-white' : 'text-slate-900'}`}>{g.group}</div>}
                     <div className={inverted ? 'text-white/80' : 'text-slate-700'}>{g.items}</div>
@@ -1350,7 +1412,7 @@ function ResumePreview({ resume, zoom = 1 }) {
               </div>
             ) : (
               <div className="space-y-1">
-                {(sec.skills || []).map((g) => (
+                {(sec.skills || []).filter(isSubheadingVisible).map((g) => (
                   <div key={g.id} data-pb="">
                     {g.group && <span className={`font-bold ${inverted ? 'text-white' : 'text-slate-900'}`}>{g.group}: </span>}
                     <span className={inverted ? 'text-white/85' : 'text-slate-800'}>{g.items}</span>
@@ -1363,7 +1425,7 @@ function ResumePreview({ resume, zoom = 1 }) {
 
         {sec.items && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: `${c.spacing.elementGap * 0.85}px` }}>
-            {sec.items.map((item) => {
+            {sec.items.filter(isSubheadingVisible).map((item) => {
               const dateText = formatDateRange(item.startDate, item.endDate, item.present, c.document.dateFormat);
               const metaRight = [dateText, item.location].filter(Boolean).join(c.entries.separator || ' | ');
 
@@ -1434,7 +1496,7 @@ function ResumePreview({ resume, zoom = 1 }) {
   const isBorderAccent = c.colors.applyTo === 'border';
   const photoRadius = c.photo.shape === 'circle' ? '9999px' : c.photo.shape === 'rounded' ? '12px' : '2px';
 
-  const visibleSections = sections.filter((s) => s.visible);
+  const visibleSections = sections.filter(isSectionVisible);
   const mainSections = visibleSections.filter((s) => s.column !== 'sidebar');
   const sidebarSections = visibleSections.filter((s) => s.column === 'sidebar');
 
@@ -1744,7 +1806,15 @@ function ResumeFlowStudio() {
   const [activeId, setActiveId] = useState(() => resumes[0]?.id || 'resume-ba-default');
   const [view, setView] = useState('customize');
   const [editingSectionId, setEditingSectionId] = useState(null);
+  const [editingSubheadingId, setEditingSubheadingId] = useState(null);
+  const [headingEditorOpen, setHeadingEditorOpen] = useState(false);
   const [activeCustomizeNav, setActiveCustomizeNav] = useState('document');
+  const subheadingSensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
+
+  useEffect(() => {
+    setEditingSubheadingId(null);
+    setHeadingEditorOpen(false);
+  }, [editingSectionId]);
   const [zoom, setZoom] = useState(0.76);
 
   // AI Tools & Local BYOK State
@@ -1881,8 +1951,8 @@ function ResumeFlowStudio() {
   const experienceEntries = useMemo(() => {
     const list = [];
     activeResume.sections.forEach((sec) => {
-      if ((sec.type === 'experience' || sec.type === 'internship') && sec.items) {
-        sec.items.forEach((it) => {
+      if ((sec.type === 'experience' || sec.type === 'internship') && isSectionVisible(sec) && sec.items) {
+        sec.items.filter(isSubheadingVisible).forEach((it) => {
           list.push({
             key: `${sec.id}::${it.id}`,
             secId: sec.id,
@@ -1983,6 +2053,7 @@ function ResumeFlowStudio() {
         setResumes((prev) => [imported, ...prev]);
         setActiveId(imported.id);
         setView('content');
+        setEditingSectionId(null);
         showToast(`Imported "${imported.name}"`);
       } catch {
         showToast('Could not parse JSON file');
@@ -2031,12 +2102,12 @@ function ResumeFlowStudio() {
       visible: true,
       column: 'main',
       ...(type === 'summary'
-        ? { summaryText: '' }
+        ? { summaryText: '', summaryVisible: true }
         : type === 'skills'
-        ? { skills: [{ id: `sk-${Date.now()}`, group: 'Core Skills', items: '' }] }
+        ? { skills: [{ id: `sk-${Date.now()}`, group: 'Core Skills', items: '', visible: true }] }
         : {
             items: [
-              { id: `item-${Date.now()}`, role: '', org: '', location: '', startDate: '', endDate: '', present: false, description: '' },
+              { id: `item-${Date.now()}`, role: '', org: '', location: '', startDate: '', endDate: '', present: false, description: '', visible: true },
             ],
           }),
     };
@@ -2113,7 +2184,7 @@ function ResumeFlowStudio() {
           ...r,
           sections: [
             ...r.sections,
-            { id: `sec-skills-${Date.now()}`, type: 'skills', title: 'Skills', visible: true, column: 'sidebar', skills: [{ id: `sk-${Date.now()}`, group: 'Core Skills', items: keyword }] },
+            { id: `sec-skills-${Date.now()}`, type: 'skills', title: 'Skills', visible: true, column: 'sidebar', skills: [{ id: `sk-${Date.now()}`, group: 'Core Skills', items: keyword, visible: true }] },
           ],
         };
       }
@@ -2121,11 +2192,11 @@ function ResumeFlowStudio() {
         ...r,
         sections: r.sections.map((s) => {
           if (s.type !== 'skills') return s;
-          const groups = s.skills && s.skills.length > 0 ? [...s.skills] : [{ id: `sk-${Date.now()}`, group: 'Core Skills', items: '' }];
+          const groups = s.skills && s.skills.length > 0 ? [...s.skills] : [{ id: `sk-${Date.now()}`, group: 'Core Skills', items: '', visible: true }];
           const existing = (groups[0].items || '').split(',').map((x) => x.trim()).filter(Boolean);
           if (!existing.some((x) => x.toLowerCase() === keyword.toLowerCase())) existing.push(keyword);
-          groups[0] = { ...groups[0], items: existing.join(', ') };
-          return { ...s, skills: groups };
+          groups[0] = { ...groups[0], items: existing.join(', '), visible: true };
+          return { ...s, visible: true, skills: groups };
         }),
       };
     });
@@ -2206,10 +2277,10 @@ function ResumeFlowStudio() {
       if (!hasSummary) {
         return {
           ...r,
-          sections: [{ id: `sec-summary-${Date.now()}`, type: 'summary', title: 'Summary', visible: true, column: 'main', summaryText: text }, ...r.sections],
+          sections: [{ id: `sec-summary-${Date.now()}`, type: 'summary', title: 'Summary', visible: true, column: 'main', summaryText: text, summaryVisible: true }, ...r.sections],
         };
       }
-      return { ...r, sections: r.sections.map((s) => (s.type === 'summary' ? { ...s, summaryText: text, visible: true } : s)) };
+      return { ...r, sections: r.sections.map((s) => (s.type === 'summary' ? { ...s, summaryText: text, visible: true, summaryVisible: true } : s)) };
     });
     showToast('Summary updated on resume');
   };
@@ -2298,7 +2369,7 @@ function ResumeFlowStudio() {
         ...r,
         sections: r.sections.map((s) => {
           if (s.id !== secId) return s;
-          if (isSummary) return { ...s, summaryText: polished.trim() };
+          if (isSummary) return { ...s, summaryText: polished.trim(), visible: true, summaryVisible: true };
           return { ...s, items: s.items.map((it) => (it.id === itemId ? { ...it, description: polished.trim() } : it)) };
         }),
       }));
@@ -2648,47 +2719,27 @@ function ResumeFlowStudio() {
                     </div>
                   </div>
 
-                  {activeResume.sections.map((sec, idx) => (
-                    <div key={sec.id} className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs px-4 py-3.5 flex items-center justify-between gap-2">
-                      <button onClick={() => setEditingSectionId(sec.id)} className="flex items-center gap-3 flex-1 min-w-0 text-left group">
-                        <div className="w-9 h-9 rounded-xl bg-[#F3F2F7] text-[#18152B] flex items-center justify-center shrink-0 group-hover:bg-[#F3F0FF] group-hover:text-[#5B45FF] transition">
-                          {getSectionIcon(sec.type, 'w-4 h-4')}
-                        </div>
-                        <div className="min-w-0">
-                          <div className="font-bold text-sm text-[#18152B] truncate">{sec.title}</div>
-                          <div className="text-[11px] text-slate-400">
-                            {sec.type === 'summary'
-                              ? 'Professional profile'
-                              : sec.type === 'skills'
-                              ? `${sec.skills?.length || 0} skill groups`
-                              : `${sec.items?.length || 0} entries`}
-                          </div>
-                        </div>
-                      </button>
-
-                      <div className="flex items-center gap-1">
-                        <button onClick={() => moveSection(idx, -1)} disabled={idx === 0} className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-30">
-                          <ChevronUp className="w-4 h-4" />
-                        </button>
-                        <button onClick={() => moveSection(idx, 1)} disabled={idx === activeResume.sections.length - 1} className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-30">
-                          <ChevronDown className="w-4 h-4" />
-                        </button>
-                        <button
-                          onClick={() =>
-                            updateActiveResume((r) => ({
-                              ...r,
-                              sections: r.sections.map((s) => (s.id === sec.id ? { ...s, visible: !s.visible } : s)),
-                            }))
-                          }
-                          className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-                        >
-                          {sec.visible ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
-                        </button>
-                        <button onClick={() => setEditingSectionId(sec.id)} className="p-1.5 rounded-lg text-slate-400 hover:bg-[#F3F0FF] hover:text-[#5B45FF]">
-                          <ChevronRight className="w-4 h-4" />
-                        </button>
+                  {activeResume.sections.map((sec) => (
+                    <button
+                      key={sec.id}
+                      onClick={() => setEditingSectionId(sec.id)}
+                      className="w-full bg-white rounded-2xl border border-[#ECE7E4] shadow-xs px-4 py-3.5 flex items-center gap-3 text-left group hover:border-[#5B45FF]/40 transition"
+                    >
+                      <div className="w-9 h-9 rounded-xl bg-[#F3F2F7] text-[#18152B] flex items-center justify-center shrink-0 group-hover:bg-[#F3F0FF] group-hover:text-[#5B45FF] transition">
+                        {getSectionIcon(sec.type, 'w-4 h-4')}
                       </div>
-                    </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="font-bold text-sm text-[#18152B] truncate">{sec.title}</div>
+                        <div className="text-[11px] text-slate-400">
+                          {sec.type === 'summary'
+                            ? 'Professional profile'
+                            : sec.type === 'skills'
+                            ? `${sec.skills?.length || 0} skill groups`
+                            : `${sec.items?.length || 0} entries`}
+                        </div>
+                      </div>
+                      <ChevronRight className="w-4 h-4 shrink-0 text-slate-400 group-hover:text-[#5B45FF]" />
+                    </button>
                   ))}
 
                   <button
@@ -2797,31 +2848,117 @@ function ResumeFlowStudio() {
                 (() => {
                   const sec = activeResume.sections.find((s) => s.id === editingSectionId);
                   if (!sec) return null;
+                  const subheadings = sec.type === 'summary'
+                    ? [{ id: SUMMARY_SUBHEADING_ID }]
+                    : sec.type === 'skills'
+                    ? (sec.skills || [])
+                    : (sec.items || []);
+                  const item = sec.items?.find((entry) => entry.id === editingSubheadingId);
+                  const g = sec.skills?.find((group) => group.id === editingSubheadingId);
+
+                  const rowContent = (child, index) => {
+                    if (sec.type === 'summary') {
+                      return {
+                        label: 'Professional Summary',
+                        description: parseInlineMarks(sec.summaryText || '').map((run) => run.text).join('') || 'Add your professional summary',
+                      };
+                    }
+                    if (sec.type === 'skills') {
+                      return {
+                        label: child.group || `Skill Group #${index + 1}`,
+                        description: child.items || 'Add comma-separated skills',
+                      };
+                    }
+                    return {
+                      label: [child.role, child.org].filter(Boolean).join(', ') || `Entry #${index + 1}`,
+                      description: '',
+                    };
+                  };
+
+                  const addEntry = () => {
+                    const id = `item-${Date.now()}`;
+                    updateActiveResume((r) => ({
+                      ...r,
+                      sections: r.sections.map((s) =>
+                        s.id === sec.id
+                          ? {
+                              ...s,
+                              visible: true,
+                              items: [...(s.items || []), { id, role: '', org: '', location: '', startDate: '', endDate: '', present: false, description: '', visible: true }],
+                            }
+                          : s
+                      ),
+                    }));
+                    setEditingSubheadingId(id);
+                  };
+
+                  const addSkillGroup = () => {
+                    const id = `sk-${Date.now()}`;
+                    updateActiveResume((r) => ({
+                      ...r,
+                      sections: r.sections.map((s) =>
+                        s.id === sec.id
+                          ? { ...s, visible: true, skills: [...(s.skills || []), { id, group: '', items: '', visible: true }] }
+                          : s
+                      ),
+                    }));
+                    setEditingSubheadingId(id);
+                  };
+
                   return (
-                    <div className="bg-white rounded-2xl border border-[#ECE7E4] shadow-sm p-5 pb-20 space-y-4">
-                      <div className="flex items-center justify-between gap-2">
-                        <input
-                          type="text"
-                          value={sec.title}
-                          onChange={(e) =>
-                            updateActiveResume((r) => ({
-                              ...r,
-                              sections: r.sections.map((s) => (s.id === sec.id ? { ...s, title: e.target.value } : s)),
-                            }))
-                          }
-                          className="text-lg font-extrabold text-[#18152B] bg-transparent border-b border-transparent focus:border-[#5B45FF] focus:outline-none flex-1"
-                        />
-                        <button
-                          onClick={() => {
-                            updateActiveResume((r) => ({ ...r, sections: r.sections.filter((s) => s.id !== sec.id) }));
-                            setEditingSectionId(null);
-                            showToast(`Removed ${sec.title}`);
-                          }}
-                          className="p-2 rounded-xl text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
+                    <div className="space-y-4 pb-20">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (headingEditorOpen) setHeadingEditorOpen(false);
+                          else if (editingSubheadingId) setEditingSubheadingId(null);
+                          else setEditingSectionId(null);
+                        }}
+                        className="flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-[#5B45FF]"
+                      >
+                        <ChevronLeft className="w-4 h-4" />
+                        {headingEditorOpen || editingSubheadingId ? `Back to ${sec.title}` : 'Back to Content'}
+                      </button>
+
+                      {headingEditorOpen ? (
+                        <div className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-5">
+                          <div>
+                            <h2 className="text-lg font-extrabold text-[#18152B]">Edit Heading</h2>
+                            <p className="text-xs text-slate-500 mt-1">Change the main heading shown on your resume.</p>
+                          </div>
+                          <div>
+                            <label htmlFor="section-heading-editor" className="block text-xs font-bold text-[#18152B] mb-1.5">Section heading</label>
+                            <input
+                              id="section-heading-editor"
+                              type="text"
+                              value={sec.title}
+                              onChange={(e) =>
+                                updateActiveResume((r) => ({
+                                  ...r,
+                                  sections: r.sections.map((s) => (s.id === sec.id ? { ...s, title: e.target.value } : s)),
+                                }))
+                              }
+                              className="w-full px-3.5 py-2.5 rounded-xl bg-[#F3F2F7] text-sm font-semibold focus:outline-hidden focus:ring-2 focus:ring-[#5B45FF]"
+                            />
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              updateActiveResume((r) => ({ ...r, sections: r.sections.filter((s) => s.id !== sec.id) }));
+                              setEditingSectionId(null);
+                              showToast(`Removed ${sec.title}`);
+                            }}
+                            className="px-3 py-2 rounded-xl text-rose-600 bg-rose-50 hover:bg-rose-100 text-xs font-semibold flex items-center gap-2"
+                          >
+                            <Trash2 className="w-4 h-4" /> Delete Section
+                          </button>
+                        </div>
+                      ) : editingSubheadingId ? (
+                        <div className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-4">
+                          <div>
+                            <h2 className="text-lg font-extrabold text-[#18152B]">{sec.title}</h2>
+                            <p className="text-xs text-slate-500 mt-1">Edit this subheading only.</p>
+                          </div>
 
                       {sec.type === 'summary' && (
                         <RichTextField
@@ -2849,41 +2986,46 @@ function ResumeFlowStudio() {
                         />
                       )}
 
-                      {sec.type === 'skills' && (
-                        <div className="space-y-3">
-                          {(sec.skills || []).map((g, gIdx) => (
-                            <div key={g.id} className="p-3.5 rounded-xl bg-[#F8F7FA] border border-slate-200/70 space-y-2">
+                          {g && (
+                            <div className="space-y-3">
                               <div className="flex items-center justify-between gap-2">
-                                <input
-                                  type="text"
-                                  value={g.group}
-                                  placeholder="Category (e.g. Technical Skills)"
-                                  onChange={(e) =>
-                                    updateActiveResume((r) => ({
-                                      ...r,
-                                      sections: r.sections.map((s) =>
-                                        s.id === sec.id
-                                          ? { ...s, skills: s.skills.map((sk) => (sk.id === g.id ? { ...sk, group: e.target.value } : sk)) }
-                                          : s
-                                      ),
-                                    }))
-                                  }
-                                  className="flex-1 px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-bold focus:outline-none focus:border-[#5B45FF]"
-                                />
+                                <h3 className="text-sm font-bold text-[#18152B]">Skill Group</h3>
                                 <button
-                                  onClick={() =>
+                                  type="button"
+                                  aria-label="Delete skill group"
+                                  title="Delete skill group"
+                                  onClick={() => {
                                     updateActiveResume((r) => ({
                                       ...r,
-                                      sections: r.sections.map((s) => (s.id === sec.id ? { ...s, skills: s.skills.filter((_, i) => i !== gIdx) } : s)),
-                                    }))
-                                  }
-                                  className="p-1.5 text-slate-400 hover:text-rose-600"
+                                      sections: r.sections.map((s) => (s.id === sec.id ? { ...s, skills: s.skills.filter((group) => group.id !== g.id) } : s)),
+                                    }));
+                                    setEditingSubheadingId(null);
+                                  }}
+                                  className="p-2 rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600"
                                 >
-                                  <Trash2 className="w-3.5 h-3.5" />
+                                  <Trash2 className="w-4 h-4" />
                                 </button>
                               </div>
+                              <input
+                                type="text"
+                                aria-label="Skill group name"
+                                value={g.group}
+                                placeholder="Category (e.g. Technical Skills)"
+                                onChange={(e) =>
+                                  updateActiveResume((r) => ({
+                                    ...r,
+                                    sections: r.sections.map((s) =>
+                                      s.id === sec.id
+                                        ? { ...s, skills: s.skills.map((sk) => (sk.id === g.id ? { ...sk, group: e.target.value } : sk)) }
+                                        : s
+                                    ),
+                                  }))
+                                }
+                                className="w-full px-3 py-2.5 rounded-xl bg-[#F8F7FA] border border-slate-200 text-sm font-bold focus:outline-hidden focus:border-[#5B45FF]"
+                              />
                               <textarea
-                                rows={2}
+                                rows={5}
+                                aria-label="Skills"
                                 value={g.items}
                                 placeholder="Comma-separated skills..."
                                 onChange={(e) =>
@@ -2896,81 +3038,32 @@ function ResumeFlowStudio() {
                                     ),
                                   }))
                                 }
-                                className="w-full px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-xs focus:outline-none focus:border-[#5B45FF]"
+                                className="w-full px-3 py-2.5 rounded-xl bg-[#F8F7FA] border border-slate-200 text-sm focus:outline-hidden focus:border-[#5B45FF]"
                               />
                             </div>
-                          ))}
-                          <button
-                            onClick={() =>
-                              updateActiveResume((r) => ({
-                                ...r,
-                                sections: r.sections.map((s) =>
-                                  s.id === sec.id ? { ...s, skills: [...(s.skills || []), { id: `sk-${Date.now()}`, group: '', items: '' }] } : s
-                                ),
-                              }))
-                            }
-                            className="w-full py-2.5 rounded-xl border border-dashed border-[#5B45FF]/50 text-[#5B45FF] text-xs font-semibold hover:bg-[#F3F0FF] transition"
-                          >
-                            + Add Skill Group
-                          </button>
-                        </div>
-                      )}
+                          )}
 
-                      {sec.items && (
-                        <div className="space-y-4">
-                          {sec.items.map((item, iIdx) => (
-                            <div key={item.id} className="p-4 rounded-xl bg-[#F8F7FA] border border-slate-200/80 space-y-3">
+                          {item && (
+                            <div className="space-y-4">
                               <div className="flex items-center justify-between gap-2">
-                                <span className="text-xs font-bold text-[#18152B] truncate">{item.role || `Entry #${iIdx + 1}`}</span>
-                                <div className="flex items-center gap-1">
-                                  <button
-                                    disabled={iIdx === 0}
-                                    onClick={() =>
-                                      updateActiveResume((r) => ({
-                                        ...r,
-                                        sections: r.sections.map((s) => {
-                                          if (s.id !== sec.id) return s;
-                                          const arr = [...s.items];
-                                          [arr[iIdx - 1], arr[iIdx]] = [arr[iIdx], arr[iIdx - 1]];
-                                          return { ...s, items: arr };
-                                        }),
-                                      }))
-                                    }
-                                    className="p-1 text-slate-400 hover:text-slate-700 disabled:opacity-30"
-                                  >
-                                    <ChevronUp className="w-3.5 h-3.5" />
-                                  </button>
-                                  <button
-                                    disabled={iIdx === sec.items.length - 1}
-                                    onClick={() =>
-                                      updateActiveResume((r) => ({
-                                        ...r,
-                                        sections: r.sections.map((s) => {
-                                          if (s.id !== sec.id) return s;
-                                          const arr = [...s.items];
-                                          [arr[iIdx + 1], arr[iIdx]] = [arr[iIdx], arr[iIdx + 1]];
-                                          return { ...s, items: arr };
-                                        }),
-                                      }))
-                                    }
-                                    className="p-1 text-slate-400 hover:text-slate-700 disabled:opacity-30"
-                                  >
-                                    <ChevronDown className="w-3.5 h-3.5" />
-                                  </button>
-                                  <button
-                                    onClick={() =>
-                                      updateActiveResume((r) => ({
-                                        ...r,
-                                        sections: r.sections.map((s) =>
-                                          s.id === sec.id ? { ...s, items: s.items.filter((it) => it.id !== item.id) } : s
-                                        ),
-                                      }))
-                                    }
-                                    className="p-1 text-slate-400 hover:text-rose-600"
-                                  >
-                                    <Trash2 className="w-3.5 h-3.5" />
-                                  </button>
-                                </div>
+                                <h3 className="text-sm font-bold text-[#18152B] truncate">{item.role || 'Edit Entry'}</h3>
+                                <button
+                                  type="button"
+                                  aria-label="Delete entry"
+                                  title="Delete entry"
+                                  onClick={() => {
+                                    updateActiveResume((r) => ({
+                                      ...r,
+                                      sections: r.sections.map((s) =>
+                                        s.id === sec.id ? { ...s, items: s.items.filter((entry) => entry.id !== item.id) } : s
+                                      ),
+                                    }));
+                                    setEditingSubheadingId(null);
+                                  }}
+                                  className="p-2 rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </button>
                               </div>
 
                               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -3106,25 +3199,85 @@ function ResumeFlowStudio() {
                                 }
                               />
                             </div>
-                          ))}
-                          <button
-                            onClick={() =>
+                          )}
+                        </div>
+                      ) : (
+                        <div className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-4 sm:p-5 space-y-4">
+                          <div className="flex flex-wrap items-center gap-3">
+                            <div className="w-10 h-10 rounded-xl bg-[#F3F2F7] text-[#18152B] flex items-center justify-center shrink-0">
+                              {getSectionIcon(sec.type, 'w-5 h-5')}
+                            </div>
+                            <h2 className="min-w-0 flex-1 text-lg font-extrabold text-[#18152B] wrap-break-word">{sec.title}</h2>
+                            <button
+                              type="button"
+                              onClick={() => setHeadingEditorOpen(true)}
+                              className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:border-[#5B45FF] hover:text-[#5B45FF] flex items-center gap-1.5"
+                            >
+                              <Edit3 className="w-3.5 h-3.5" /> Edit Heading
+                            </button>
+                          </div>
+
+                          <DndContext
+                            sensors={subheadingSensors}
+                            collisionDetection={closestCenter}
+                            onDragEnd={({ active, over }) => {
+                              if (!over) return;
                               updateActiveResume((r) => ({
                                 ...r,
                                 sections: r.sections.map((s) =>
-                                  s.id === sec.id
-                                    ? {
-                                        ...s,
-                                        items: [...s.items, { id: `item-${Date.now()}`, role: '', org: '', location: '', startDate: '', endDate: '', present: false, description: '' }],
-                                      }
-                                    : s
+                                  s.id === sec.id ? reorderSectionSubheadings(s, String(active.id), String(over.id)) : s
                                 ),
-                              }))
-                            }
-                            className="w-full py-2.5 rounded-xl border border-dashed border-[#5B45FF]/50 text-[#5B45FF] text-xs font-semibold hover:bg-[#F3F0FF] transition"
+                              }));
+                            }}
                           >
-                            + Add Entry
-                          </button>
+                            <SortableContext items={subheadings.map((child) => child.id)} strategy={verticalListSortingStrategy}>
+                              <div className="space-y-2.5">
+                                {subheadings.map((child, index) => {
+                                  const content = rowContent(child, index);
+                                  const childVisible = sec.type === 'summary' ? sec.summaryVisible !== false : child.visible !== false;
+                                  return (
+                                    <SortableSubheadingRow
+                                      key={child.id}
+                                      id={child.id}
+                                      label={content.label}
+                                      description={content.description}
+                                      visible={childVisible}
+                                      sortable={sec.type !== 'summary' && subheadings.length > 1}
+                                      onOpen={() => setEditingSubheadingId(child.id)}
+                                      onMove={(direction) => {
+                                        const target = subheadings[index + direction];
+                                        if (!target) return;
+                                        updateActiveResume((r) => ({
+                                          ...r,
+                                          sections: r.sections.map((s) =>
+                                            s.id === sec.id ? reorderSectionSubheadings(s, child.id, target.id) : s
+                                          ),
+                                        }));
+                                      }}
+                                      onToggle={() =>
+                                        updateActiveResume((r) => ({
+                                          ...r,
+                                          sections: r.sections.map((s) =>
+                                            s.id === sec.id ? updateSubheadingVisibility(s, child.id, !childVisible) : s
+                                          ),
+                                        }))
+                                      }
+                                    />
+                                  );
+                                })}
+                              </div>
+                            </SortableContext>
+                          </DndContext>
+
+                          {sec.type !== 'summary' && (
+                            <button
+                              type="button"
+                              onClick={sec.type === 'skills' ? addSkillGroup : addEntry}
+                              className="w-full py-2.5 rounded-xl border border-dashed border-[#5B45FF]/50 text-[#5B45FF] text-xs font-semibold hover:bg-[#F3F0FF] transition"
+                            >
+                              {sec.type === 'skills' ? '+ Add Skill Group' : '+ Add Entry'}
+                            </button>
+                          )}
                         </div>
                       )}
                     </div>
@@ -3135,7 +3288,11 @@ function ResumeFlowStudio() {
               {editingSectionId !== null && (
                 <div className="sticky bottom-3 left-0 right-0 flex justify-center pt-3 pointer-events-none">
                   <button
-                    onClick={() => setEditingSectionId(null)}
+                    onClick={() => {
+                      if (headingEditorOpen) setHeadingEditorOpen(false);
+                      else if (editingSubheadingId) setEditingSubheadingId(null);
+                      else setEditingSectionId(null);
+                    }}
                     className="pointer-events-auto px-12 py-3 rounded-2xl bg-linear-to-r from-[#F43F7A] to-[#FF5E7E] hover:brightness-105 text-white font-bold text-sm shadow-lg shadow-[#F43F7A]/30 flex items-center gap-2 transition active:scale-[0.98]"
                   >
                     <Check className="w-4 h-4 stroke-[2.5]" /> Done
