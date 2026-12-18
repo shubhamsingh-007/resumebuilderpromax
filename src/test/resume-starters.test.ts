@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { docxXmlToText, importedToContent } from "@/lib/resume-import";
-import { ADD_CONTENT_OPTIONS, blankPersonal, buildSection, isEmptyResume, isUntouchedBlank, johnDoeContent } from "@/lib/resume-starters";
+import { ADD_CONTENT_OPTIONS, blankPersonal, buildSection, deleteResumeFromList, isEmptyResume, isUntouchedBlank, johnDoeContent } from "@/lib/resume-starters";
 
 const option = (id: string) => {
   const found = ADD_CONTENT_OPTIONS.find((o) => o.id === id);
@@ -29,6 +29,17 @@ describe("add content options", () => {
 });
 
 describe("blank resume", () => {
+  it("allows deleting every resume, including the last, leaving only the start-screen placeholder", () => {
+    const placeholder = () => ({ id: "resume-new", personal: blankPersonal(), sections: [] });
+    const first = { ...placeholder(), id: "first", started: true };
+    const second = { ...placeholder(), id: "second", started: true };
+    const afterFirst = deleteResumeFromList([first, second], "first", placeholder);
+    expect(afterFirst).toEqual([second]);
+    const afterLast = deleteResumeFromList(afterFirst, "second", placeholder);
+    expect(afterLast.map((r) => r.id)).toEqual(["resume-new"]);
+    expect(isUntouchedBlank(afterLast[0]!)).toBe(true);
+  });
+
   it("a resume made from a template has only the title block and stays the person's own", () => {
     const placeholder = { personal: blankPersonal(), sections: [] };
     expect(isUntouchedBlank(placeholder)).toBe(true);

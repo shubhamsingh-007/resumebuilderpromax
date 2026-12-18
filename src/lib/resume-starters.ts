@@ -85,6 +85,16 @@ export function buildSection(option: AddContentOption, stamp: string): StarterSe
 
 export const CONTACT_ORDER = ["email", "phone", "location", "linkedin", "website"];
 
+/** Keep an editor-only placeholder when the person deletes their last resume. */
+export function deleteResumeFromList<T extends { id: string }>(
+  resumes: T[],
+  targetId: string,
+  makePlaceholder: () => T,
+): T[] {
+  const remaining = resumes.filter((resume) => resume.id !== targetId);
+  return remaining.length > 0 ? remaining : [makePlaceholder()];
+}
+
 export function blankPersonal() {
   return {
     fullName: "",

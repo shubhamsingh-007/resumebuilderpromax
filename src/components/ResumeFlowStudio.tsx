@@ -64,7 +64,7 @@ import { runResumeAi } from '@/lib/resume-ai.functions';
 import { RESUME_AI_MAX_PROMPT_CHARS } from '@/lib/resume-ai';
 import { usePagedLayout } from '@/lib/resume-pagination';
 import { AddContentDialog, SectionIcon, StartScreen } from '@/components/ResumeStart';
-import { blankPersonal, buildSection, isEmptyResume, isUntouchedBlank, johnDoeContent } from '@/lib/resume-starters';
+import { blankPersonal, buildSection, deleteResumeFromList, isEmptyResume, isUntouchedBlank, johnDoeContent } from '@/lib/resume-starters';
 import { IMPORT_ACCEPT, ResumeImportError, extractResumeText, importedToContent } from '@/lib/resume-import';
 import {
   isSectionVisible,
@@ -2195,17 +2195,15 @@ function ResumeFlowStudio() {
   };
 
   const deleteResume = (targetId) => {
-    if (resumes.length <= 1) {
-      showToast('At least one resume is required');
-      return;
-    }
     setConfirmState({
       title: 'Delete Resume?',
       message: account.user ? 'This will permanently remove this resume from your account.' : 'This will permanently remove this resume from your browser storage.',
       onConfirm: () => {
-        const remaining = resumes.filter((r) => r.id !== targetId);
+        const remaining = deleteResumeFromList(resumesRef.current, targetId, () => createBlankResume());
         setResumes(remaining);
         if (activeId === targetId) setActiveId(remaining[0].id);
+        setHistory({ past: [], future: [] });
+        setEditingSectionId(null);
         setConfirmState(null);
         showToast('Resume deleted');
       },
