@@ -28,3 +28,9 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project rules
+
+- The resume studio UI is one migrated, untyped file (`src/components/ResumeFlowStudio.tsx`, `@ts-nocheck`) rendered inside `<ClientOnly>` on `/`. Why: it reads browser storage during first render; put new typed logic in separate modules rather than removing the wrapper.
+- Resumes are stored per visitor in browser storage and moved with the in-app JSON export/import; there are no accounts or database. Why: this matches the source app.
+- Built-in AI goes through the task-based server function in `src/lib/resume-ai.functions.ts`; instructions and output schemas for each tool live in `resume-ai.server.ts`, and the browser sends only a task name and text. Why: keeps the server from being a general-purpose AI proxy. The direct-to-Gemini call in the component is only for a visitor's own key.
