@@ -1,5 +1,7 @@
 // @ts-nocheck -- migrated as-is from an untyped single-file source; type new code in separate modules.
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import { RichTextField } from '@/components/RichTextField';
+import { parseInlineMarks } from '@/lib/rich-text';
 import {
   LayoutGrid,
   FileText,
@@ -714,23 +716,11 @@ function formatRelativeTime(iso) {
 
 function renderInlineRichText(text) {
   if (!text) return null;
-  const tokens = String(text).split(/(\*\*[^*]+\*\*|\*[^*]+\*)/g);
-  return tokens.map((tok, idx) => {
-    if (tok.startsWith('**') && tok.endsWith('**') && tok.length > 4) {
-      return (
-        <strong key={idx} className="font-bold">
-          {tok.slice(2, -2)}
-        </strong>
-      );
-    }
-    if (tok.startsWith('*') && tok.endsWith('*') && tok.length > 2) {
-      return (
-        <em key={idx} className="italic">
-          {tok.slice(1, -1)}
-        </em>
-      );
-    }
-    return <React.Fragment key={idx}>{tok}</React.Fragment>;
+  return parseInlineMarks(String(text)).map((run, idx) => {
+    let node = run.text;
+    if (run.italic) node = <em className="italic">{node}</em>;
+    if (run.bold) node = <strong className="font-bold">{node}</strong>;
+    return <React.Fragment key={idx}>{node}</React.Fragment>;
   });
 }
 
@@ -1859,7 +1849,7 @@ function ResumeFlowStudio() {
   useEffect(() => {
     const onKeyDown = (e) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
-        if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+        if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.isContentEditable) return;
         e.preventDefault();
         if (e.shiftKey) handleRedo();
         else handleUndo();
@@ -2047,30 +2037,6 @@ function ResumeFlowStudio() {
     };
     reader.readAsDataURL(file);
     e.target.value = '';
-  };
-
-  const applyFormatToEntry = (secId, itemId, field, wrapper) => {
-    const el = document.getElementById(`ta-${itemId}-${field}`);
-    if (!el) return;
-    const start = el.selectionStart;
-    const end = el.selectionEnd;
-    const val = el.value;
-    let nextVal;
-    if (wrapper === 'bullet') {
-      const prefix = start === 0 || val[start - 1] === '\n' ? '• ' : '\n• ';
-      nextVal = val.slice(0, start) + prefix + val.slice(end);
-    } else {
-      const selected = val.slice(start, end) || 'text';
-      nextVal = val.slice(0, start) + wrapper + selected + wrapper + val.slice(end);
-    }
-    updateActiveResume((r) => ({
-      ...r,
-      sections: r.sections.map((s) => {
-        if (s.id !== secId) return s;
-        if (itemId === 'summary') return { ...s, summaryText: nextVal };
-        return { ...s, items: s.items.map((it) => (it.id === itemId ? { ...it, [field]: nextVal } : it)) };
-      }),
-    }));
   };
 
   // AI Actions
@@ -2333,6 +2299,7 @@ function ResumeFlowStudio() {
         [data-pb-push] { margin-top: var(--pb-push) !important; }
         .pb-sheet { box-shadow: 0 12px 32px -14px rgba(24, 21, 43, 0.28), 0 1px 4px rgba(24, 21, 43, 0.06); }
         @media print { .pb-sheet { box-shadow: none !important; } }
+        .editor-panel { zoom: 1.12; }
         .thin-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
         .thin-scroll::-webkit-scrollbar-track { background: transparent; }
         .thin-scroll::-webkit-scrollbar-thumb { background: #d6d3d1; border-radius: 999px; }
@@ -2635,10 +2602,10 @@ function ResumeFlowStudio() {
 
       {/* WORKSPACE VIEWS: CONTENT / CUSTOMIZE / AI + STICKY LIVE PREVIEW */}
       {view !== 'overview' && (
-        <div className="flex-1 flex flex-col lg:flex-row h-[calc(100vh-4rem)] overflow-hidden print:block print:h-auto print:overflow-visible">
+        <div className="shrink-0 flex flex-col lg:flex-row h-[calc(100dvh-4rem)] min-h-0 overflow-hidden print:block print:h-auto print:overflow-visible">
           {/* CONTENT PANEL */}
           {view === 'content' && (
-            <aside className="no-print w-full lg:w-[460px] xl:w-[500px] shrink-0 h-1/2 lg:h-full overflow-y-auto thin-scroll p-4 sm:p-5 relative">
+            <aside className="editor-panel no-print w-full lg:w-[460px] xl:w-[500px] shrink-0 h-1/2 lg:h-full overflow-y-auto overscroll-contain thin-scroll p-4 sm:p-5 relative">
               {editingSectionId === null ? (
                 <div className="space-y-3 pb-10">
                   <div
@@ -2837,16 +2804,18 @@ function ResumeFlowStudio() {
                       </div>
 
                       {sec.type === 'summary' && (
-                        <div className="space-y-2">
-                          <div className="flex items-center justify-between gap-2 flex-wrap">
-                            <div className="flex items-center gap-1.5">
-                              <button type="button" onClick={() => applyFormatToEntry(sec.id, 'summary', 'summaryText', '**')} className="px-2.5 py-1 rounded-lg bg-[#F3F2F7] hover:bg-slate-200 text-xs font-bold flex items-center gap-1">
-                                <Bold className="w-3.5 h-3.5" /> Bold
-                              </button>
-                              <button type="button" onClick={() => applyFormatToEntry(sec.id, 'summary', 'summaryText', '*')} className="px-2.5 py-1 rounded-lg bg-[#F3F2F7] hover:bg-slate-200 text-xs font-semibold flex items-center gap-1">
-                                <Italic className="w-3.5 h-3.5" /> Italic
-                              </button>
-                            </div>
+                        <RichTextField
+                          label="Professional summary"
+                          value={sec.summaryText || ''}
+                          minHeight={150}
+                          placeholder="Write a concise professional summary. Select text and press B to make key numbers bold."
+                          onChange={(next) =>
+                            updateActiveResume((r) => ({
+                              ...r,
+                              sections: r.sections.map((s) => (s.id === sec.id ? { ...s, summaryText: next } : s)),
+                            }))
+                          }
+                          toolbarEnd={
                             <button
                               type="button"
                               disabled={inlineAiLoadingId === `${sec.id}-summary`}
@@ -2856,21 +2825,8 @@ function ResumeFlowStudio() {
                               {inlineAiLoadingId === `${sec.id}-summary` ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
                               <span>Polish with AI</span>
                             </button>
-                          </div>
-                          <textarea
-                            id="ta-summary-summaryText"
-                            rows={6}
-                            value={sec.summaryText || ''}
-                            onChange={(e) =>
-                              updateActiveResume((r) => ({
-                                ...r,
-                                sections: r.sections.map((s) => (s.id === sec.id ? { ...s, summaryText: e.target.value } : s)),
-                              }))
-                            }
-                            placeholder="Write a concise professional summary... Use **bold** for key metrics."
-                            className="w-full px-3.5 py-2.5 rounded-xl bg-[#F3F2F7] text-sm focus:outline-none focus:ring-2 focus:ring-[#5B45FF]"
-                          />
-                        </div>
+                          }
+                        />
                       )}
 
                       {sec.type === 'skills' && (
@@ -3100,20 +3056,23 @@ function ResumeFlowStudio() {
                                 className="w-full px-3 py-2 rounded-lg bg-white border border-slate-200 text-xs focus:outline-none focus:border-[#5B45FF]"
                               />
 
-                              <div className="space-y-1.5">
-                                <div className="flex items-center justify-between gap-2 flex-wrap">
-                                  <div className="flex items-center gap-1.5">
-                                    <button type="button" onClick={() => applyFormatToEntry(sec.id, item.id, 'description', '**')} className="px-2 py-1 rounded bg-white border border-slate-200 hover:bg-slate-50 text-[11px] font-bold flex items-center gap-1">
-                                      <Bold className="w-3 h-3" /> Bold
-                                    </button>
-                                    <button type="button" onClick={() => applyFormatToEntry(sec.id, item.id, 'description', '*')} className="px-2 py-1 rounded bg-white border border-slate-200 hover:bg-slate-50 text-[11px] font-medium flex items-center gap-1">
-                                      <Italic className="w-3 h-3" /> Italic
-                                    </button>
-                                    <button type="button" onClick={() => applyFormatToEntry(sec.id, item.id, 'description', 'bullet')} className="px-2 py-1 rounded bg-white border border-slate-200 hover:bg-slate-50 text-[11px] font-medium flex items-center gap-1">
-                                      <List className="w-3 h-3" /> Bullet
-                                    </button>
-                                  </div>
-                                  {(sec.type === 'experience' || sec.type === 'internship') && (
+                              <RichTextField
+                                label="Description"
+                                value={item.description || ''}
+                                showBullet
+                                placeholder="• Quantified achievements. Select a number and press B to make it bold."
+                                onChange={(next) =>
+                                  updateActiveResume((r) => ({
+                                    ...r,
+                                    sections: r.sections.map((s) =>
+                                      s.id === sec.id
+                                        ? { ...s, items: s.items.map((it) => (it.id === item.id ? { ...it, description: next } : it)) }
+                                        : s
+                                    ),
+                                  }))
+                                }
+                                toolbarEnd={
+                                  (sec.type === 'experience' || sec.type === 'internship') ? (
                                     <button
                                       type="button"
                                       disabled={inlineAiLoadingId === `${sec.id}-${item.id}`}
@@ -3123,26 +3082,9 @@ function ResumeFlowStudio() {
                                       {inlineAiLoadingId === `${sec.id}-${item.id}` ? <Loader2 className="w-3 h-3 animate-spin" /> : <Sparkles className="w-3 h-3" />}
                                       <span>Polish with AI</span>
                                     </button>
-                                  )}
-                                </div>
-                                <textarea
-                                  id={`ta-${item.id}-description`}
-                                  rows={4}
-                                  placeholder="• Quantified achievements (use **bold** for metrics)..."
-                                  value={item.description}
-                                  onChange={(e) =>
-                                    updateActiveResume((r) => ({
-                                      ...r,
-                                      sections: r.sections.map((s) =>
-                                        s.id === sec.id
-                                          ? { ...s, items: s.items.map((it) => (it.id === item.id ? { ...it, description: e.target.value } : it)) }
-                                          : s
-                                      ),
-                                    }))
-                                  }
-                                  className="w-full px-3 py-2 rounded-lg bg-white border border-slate-200 text-xs leading-relaxed focus:outline-none focus:border-[#5B45FF]"
-                                />
-                              </div>
+                                  ) : null
+                                }
+                              />
                             </div>
                           ))}
                           <button
@@ -3185,8 +3127,8 @@ function ResumeFlowStudio() {
 
           {/* CUSTOMIZE PANEL (14-ITEM RAIL + CARDS) */}
           {view === 'customize' && (
-            <div className="no-print flex w-full lg:w-[540px] xl:w-[580px] shrink-0 h-1/2 lg:h-full overflow-hidden">
-              <nav className="w-32 sm:w-36 shrink-0 py-4 pl-2 pr-1 overflow-y-auto thin-scroll border-r border-[#ECE7E4]/70">
+            <div className="editor-panel no-print flex w-full lg:w-[540px] xl:w-[580px] shrink-0 h-1/2 lg:h-full overflow-hidden">
+              <nav className="w-32 sm:w-36 shrink-0 py-4 pl-2 pr-1 overflow-y-auto overscroll-contain thin-scroll border-r border-[#ECE7E4]/70">
                 <ul className="space-y-0.5">
                   {CUSTOMIZE_NAV.map((item) => {
                     const isActive = activeCustomizeNav === item.id;
@@ -3208,7 +3150,7 @@ function ResumeFlowStudio() {
                 </ul>
               </nav>
 
-              <div className="flex-1 overflow-y-auto thin-scroll p-4 space-y-4 relative pb-20">
+              <div className="flex-1 overflow-y-auto overscroll-contain thin-scroll p-4 space-y-4 relative pb-20">
                 {/* 1. DOCUMENT */}
                 <div id="cust-document" className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-4">
                   <h2 className="text-lg font-extrabold text-[#18152B]">Document Settings</h2>
@@ -3632,7 +3574,7 @@ function ResumeFlowStudio() {
 
           {/* AI TOOLS PANEL */}
           {view === 'ai' && (
-            <aside className="no-print w-full lg:w-[500px] xl:w-[540px] shrink-0 h-1/2 lg:h-full overflow-y-auto thin-scroll p-4 sm:p-5 space-y-4">
+            <aside className="editor-panel no-print w-full lg:w-[500px] xl:w-[540px] shrink-0 h-1/2 lg:h-full overflow-y-auto overscroll-contain thin-scroll p-4 sm:p-5 space-y-4">
               <div className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs overflow-hidden">
                 <button onClick={() => setByokOpen((o) => !o)} className="w-full px-4 py-3 flex items-center justify-between text-xs font-semibold text-[#18152B] hover:bg-slate-50 transition">
                   <span className="flex items-center gap-2">
@@ -3952,7 +3894,7 @@ function ResumeFlowStudio() {
           )}
 
           {/* STICKY LIVE RESUME PREVIEW */}
-          <main id="print-container" className="flex-1 bg-[#F3EFEA] overflow-auto thin-scroll p-4 sm:p-6 flex flex-col items-center relative">
+          <main id="print-container" className="flex-1 min-h-0 min-w-0 bg-[#F3EFEA] overflow-auto overscroll-contain thin-scroll p-4 sm:p-6 flex flex-col items-center relative">
             <div className="no-print sticky top-0 z-20 mb-4 bg-white/95 backdrop-blur border border-slate-200 shadow-xs rounded-full px-3 py-1.5 flex items-center gap-2 text-xs font-semibold text-slate-700">
               <button onClick={() => setZoom((z) => Math.max(0.4, +(z - 0.08).toFixed(2)))} className="p-1 rounded-full hover:bg-slate-100" title="Zoom Out">
                 <ZoomOut className="w-3.5 h-3.5" />
