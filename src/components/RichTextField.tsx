@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { Bold, Italic, List } from "lucide-react";
+import { Bold, Italic, Underline, List } from "lucide-react";
 import { domToMarkdown, domToRuns, markdownToHtml, runsToMarkdown } from "@/lib/rich-text";
 
 type Props = {
@@ -14,7 +14,7 @@ type Props = {
 
 /**
  * Text box that formats like a word processor: select text and press Bold or
- * Italic (or Ctrl/Cmd+B / I) to format it; with nothing selected the button
+ * Italic or Underline (or Ctrl/Cmd+B / I / U); with nothing selected the button
  * switches the style on for what is typed next.
  */
 export function RichTextField({
@@ -28,7 +28,7 @@ export function RichTextField({
 }: Props) {
   const editorRef = useRef<HTMLDivElement>(null);
   const lastValue = useRef<string | null>(null);
-  const [active, setActive] = useState({ bold: false, italic: false });
+  const [active, setActive] = useState({ bold: false, italic: false, underline: false });
   const [empty, setEmpty] = useState(value === "");
 
   // Redraw only when the text changed somewhere else (AI, undo, import), so typing keeps its cursor.
@@ -44,14 +44,15 @@ export function RichTextField({
     const el = editorRef.current;
     const sel = document.getSelection();
     if (!el || !sel || !sel.anchorNode || !el.contains(sel.anchorNode)) {
-      setActive((prev) => (prev.bold || prev.italic ? { bold: false, italic: false } : prev));
+      setActive((prev) => (prev.bold || prev.italic || prev.underline ? { bold: false, italic: false, underline: false } : prev));
       return;
     }
     const next = {
       bold: document.queryCommandState("bold"),
       italic: document.queryCommandState("italic"),
+      underline: document.queryCommandState("underline"),
     };
-    setActive((prev) => (prev.bold === next.bold && prev.italic === next.italic ? prev : next));
+    setActive((prev) => (prev.bold === next.bold && prev.italic === next.italic && prev.underline === next.underline ? prev : next));
   }, []);
 
   useEffect(() => {
@@ -69,7 +70,7 @@ export function RichTextField({
     onChange(next);
   }, [onChange]);
 
-  const run = (command: "bold" | "italic") => {
+  const run = (command: "bold" | "italic" | "underline") => {
     const el = editorRef.current;
     if (!el) return;
     if (document.activeElement !== el) el.focus();
@@ -126,6 +127,17 @@ export function RichTextField({
           >
             <Italic className="w-4 h-4" />
           </button>
+          <button
+            type="button"
+            aria-label="Underline"
+            aria-pressed={active.underline}
+            title="Underline (Ctrl/Cmd+U)"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => run("underline")}
+            className={buttonClass(active.underline)}
+          >
+            <Underline className="w-4 h-4" />
+          </button>
           {showBullet && (
             <button
               type="button"
@@ -162,8 +174,10 @@ export function RichTextField({
               document.execCommand("insertLineBreak");
               return;
             }
-            // Underline is not part of the resume text format.
-            if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "u") e.preventDefault();
+            if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "u") {
+              e.preventDefault();
+              run("underline");
+            }
           }}
           onPaste={(e) => {
             e.preventDefault();

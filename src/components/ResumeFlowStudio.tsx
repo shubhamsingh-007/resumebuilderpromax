@@ -720,6 +720,7 @@ function renderInlineRichText(text) {
     let node = run.text;
     if (run.italic) node = <em className="italic">{node}</em>;
     if (run.bold) node = <strong className="font-bold">{node}</strong>;
+    if (run.underline) node = <u>{node}</u>;
     return <React.Fragment key={idx}>{node}</React.Fragment>;
   });
 }

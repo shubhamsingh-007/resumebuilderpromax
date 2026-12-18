@@ -8,6 +8,20 @@ const fromHtml = (html: string) => {
 };
 
 describe("resume text formatting", () => {
+  it("stores selected underlined text and preserves it through reload with bold and italic", () => {
+    const text = "Led <u>***12 releases***</u> successfully";
+    expect(fromHtml('Led <u><b><i>12 releases</i></b></u> successfully')).toBe(text);
+    expect(fromHtml(markdownToHtml(text))).toBe(text);
+    expect(parseInlineMarks(text)[1]).toEqual({ text: "12 releases", bold: true, italic: true, underline: true });
+  });
+
+  it("keeps underline on for typed text until toggled off", () => {
+    expect(fromHtml('<u>first<span style="text-decoration-line: underline"> next</span></u> plain'))
+      .toBe("<u>first next</u> plain");
+    expect(fromHtml('<span style="text-decoration: underline">typed</span>'))
+      .toBe("<u>typed</u>");
+  });
+
   it("reads bold, italic and bold-italic markers", () => {
     expect(parseInlineMarks("a **b** *c* ***d***")).toEqual([
       { text: "a ", bold: false, italic: false },
