@@ -2400,6 +2400,11 @@ function ResumeFlowStudio() {
           @page { margin: 0; size: ${activeResume?.customize?.document?.pageFormat === 'Letter' ? 'letter' : 'A4'}; }
           html, body { background: #ffffff !important; margin: 0 !important; padding: 0 !important; }
           .no-print { display: none !important; }
+          /* Only the resume prints: hides the hosting badge and any other page overlay. */
+          body *:not(#resume-print-area):not(#resume-print-area *) { visibility: hidden !important; }
+          #resume-print-area { visibility: visible !important; }
+          #lovable-badge, [id*="lovable-badge"], [class*="lovable-badge"],
+          a[href*="lovable.dev"]:not(#resume-print-area *), a[href*="lovable.app"]:not(#resume-print-area *) { display: none !important; }
           #print-container {
             display: block !important;
             padding: 0 !important;
