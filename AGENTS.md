@@ -32,5 +32,5 @@ use the editor.
 ## Project rules
 
 - The resume studio UI is one migrated, untyped file (`src/components/ResumeFlowStudio.tsx`, `@ts-nocheck`) rendered inside `<ClientOnly>` on `/`. Why: it reads browser storage during first render; put new typed logic in separate modules rather than removing the wrapper.
-- Resumes are stored per visitor in browser storage and moved with the in-app JSON export/import; there are no accounts or database. Why: this matches the source app.
+- Signed-out visitors keep resumes in browser storage; signed-in people's resumes sync to the Cloud `resumes` table through `src/hooks/use-resume-account.ts`, with the sign-in merge and save rules as pure functions in `src/lib/resume-cloud.ts`. Why: the app must keep working without an account, and those rules decide what is uploaded or deleted, so they stay unit-tested.
 - Built-in AI goes through the task-based server function in `src/lib/resume-ai.functions.ts`; instructions and output schemas for each tool live in `resume-ai.server.ts`, and the browser sends only a task name and text. Why: keeps the server from being a general-purpose AI proxy. The direct-to-Gemini call in the component is only for a visitor's own key.

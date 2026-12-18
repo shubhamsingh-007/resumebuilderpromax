@@ -57,6 +57,8 @@ import {
   GripVertical,
 } from 'lucide-react';
 import { useServerFn } from '@tanstack/react-start';
+import { useResumeAccount } from '@/hooks/use-resume-account';
+import { AccountButton, AccountDialog, ACCOUNT_STATUS_TEXT } from '@/components/ResumeAccount';
 import { runResumeAi } from '@/lib/resume-ai.functions';
 import { RESUME_AI_MAX_PROMPT_CHARS } from '@/lib/resume-ai';
 import { usePagedLayout } from '@/lib/resume-pagination';
@@ -1901,6 +1903,24 @@ function ResumeFlowStudio() {
     setTimeout(() => setToast((prev) => (prev === msg ? null : prev)), 2600);
   }, []);
 
+  // Account: while signed in, the resume list is saved to and loaded from the person's account.
+  const [accountOpen, setAccountOpen] = useState(false);
+  const account = useResumeAccount({
+    resumes,
+    setResumes,
+    normalize: (r) => deepMergeResume(r),
+    isPristine: (r) => {
+      const strip = (x) => JSON.stringify({ ...x, updatedAt: null });
+      return strip(r) === strip(createSampleResume(r.id, r.name));
+    },
+    makeDefault: () => createSampleResume(),
+    onReplaced: () => {
+      setHistory({ past: [], future: [] });
+      setEditingSectionId(null);
+    },
+    notify: showToast,
+  });
+
   const updateActiveResume = useCallback(
     (updater, recordHistory = true) => {
       setResumes((prev) =>
@@ -2019,7 +2039,7 @@ function ResumeFlowStudio() {
     }
     setConfirmState({
       title: 'Delete Resume?',
-      message: 'This will permanently remove this resume from your browser storage.',
+      message: account.user ? 'This will permanently remove this resume from your account.' : 'This will permanently remove this resume from your browser storage.',
       onConfirm: () => {
         const remaining = resumes.filter((r) => r.id !== targetId);
         setResumes(remaining);
@@ -2590,8 +2610,16 @@ function ResumeFlowStudio() {
               </div>
             )}
           </div>
+
+          <AccountButton
+            user={account.user}
+            status={account.status}
+            onLogin={() => setAccountOpen(true)}
+            onLogout={account.signOut}
+          />
         </div>
       </header>
+      <AccountDialog open={accountOpen} onOpenChange={setAccountOpen} />
 
       {/* VIEW 1: OVERVIEW DASHBOARD */}
       {view === 'overview' && (
@@ -2599,7 +2627,18 @@ function ResumeFlowStudio() {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
             <div>
               <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#18152B]">My Resumes</h1>
-              <p className="text-sm text-slate-500 mt-1">All resumes are stored locally in your browser. Zero cloud lock-in.</p>
+              {account.user ? (
+                <p className="text-sm text-slate-500 mt-1" data-testid="account-note">
+                  Signed in as {account.user.name || account.user.email}. {ACCOUNT_STATUS_TEXT[account.status]}
+                </p>
+              ) : (
+                <p className="text-sm text-slate-500 mt-1" data-testid="account-note">
+                  These resumes are stored only in this browser.{' '}
+                  <button onClick={() => setAccountOpen(true)} className="font-semibold text-[#F43F7A] underline underline-offset-2">
+                    Log in to save them to your account
+                  </button>
+                </p>
+              )}
             </div>
             <div className="flex items-center gap-2.5">
               <button

@@ -1,6 +1,7 @@
 # Current tasks
 
-- [x] Replace Content section editing with heading, subheading-list and single-subheading editor views.
-- [x] Add drag ordering and per-subheading visibility with automatic main-heading visibility.
-- [x] Update preview, AI content selection and saved-data compatibility.
-- [x] Add focused tests and verify the complete flow in the browser.
+- [x] Set up accounts and a place to keep each person's resumes.
+- [x] Email and password login, sign-up and password reset.
+- [x] Sign-up asks for a name and the top bar shows it.
+- [x] Overview shows the signed-in person's saved resumes; changes save to the account.
+- [ ] Check saving and Overview while signed in (needs a confirmed account; waits on a real sign-up).
