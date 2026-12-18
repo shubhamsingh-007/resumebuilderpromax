@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { Bold, Italic, Underline, List } from "lucide-react";
-import { domToMarkdown, domToRuns, markdownToHtml, runsToMarkdown } from "@/lib/rich-text";
+import { Bold, Italic, Underline, List, AlignLeft, AlignCenter, AlignRight, Link } from "lucide-react";
+import { domToMarkdown, domToRuns, markdownToHtml, runsToMarkdown, safeLink } from "@/lib/rich-text";
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 
 type Props = {
   value: string;
@@ -30,6 +32,12 @@ export function RichTextField({
   const lastValue = useRef<string | null>(null);
   const [active, setActive] = useState({ bold: false, italic: false, underline: false });
   const [empty, setEmpty] = useState(value === "");
+  const [alignment, setAlignment] = useState("left");
+  const [linkOpen, setLinkOpen] = useState(false);
+  const [linkUrl, setLinkUrl] = useState("");
+  const [linkError, setLinkError] = useState("");
+  const [existingLink, setExistingLink] = useState(false);
+  const linkRange = useRef<Range | null>(null);
 
   // Redraw only when the text changed somewhere else (AI, undo, import), so typing keeps its cursor.
   useEffect(() => {
@@ -52,6 +60,7 @@ export function RichTextField({
       italic: document.queryCommandState("italic"),
       underline: document.queryCommandState("underline"),
     };
+    setAlignment(document.queryCommandState("justifyCenter") ? "center" : document.queryCommandState("justifyRight") ? "right" : "left");
     setActive((prev) => (prev.bold === next.bold && prev.italic === next.italic && prev.underline === next.underline ? prev : next));
   }, []);
 
@@ -70,13 +79,51 @@ export function RichTextField({
     onChange(next);
   }, [onChange]);
 
-  const run = (command: "bold" | "italic" | "underline") => {
+  const run = (command: "bold" | "italic" | "underline" | "justifyLeft" | "justifyCenter" | "justifyRight") => {
     const el = editorRef.current;
     if (!el) return;
     if (document.activeElement !== el) el.focus();
     document.execCommand("styleWithCSS", false, "false");
     document.execCommand(command);
     emit();
+    refreshActive();
+  };
+
+  const openLink = () => {
+    const el = editorRef.current;
+    const sel = document.getSelection();
+    if (!el || !sel || !sel.anchorNode || !el.contains(sel.anchorNode) || !sel.rangeCount) return;
+    const anchor = (sel.anchorNode instanceof HTMLElement ? sel.anchorNode : sel.anchorNode.parentElement)?.closest("a");
+    const range = sel.getRangeAt(0).cloneRange();
+    if (anchor && el.contains(anchor)) range.selectNodeContents(anchor);
+    if (range.collapsed) {
+      setLinkError("Select the text you want to link first.");
+      return;
+    }
+    linkRange.current = range;
+    setLinkUrl(anchor?.getAttribute("href") ?? "");
+    setExistingLink(!!anchor);
+    setLinkError("");
+    setLinkOpen(true);
+  };
+
+  const applyLink = (remove = false) => {
+    const href = safeLink(linkUrl);
+    if (!remove && !href) {
+      setLinkError("Enter a full https:// or http:// address, or a mailto: or tel: link.");
+      return;
+    }
+    const el = editorRef.current;
+    const range = linkRange.current;
+    if (!el || !range || !el.contains(range.startContainer) || !el.contains(range.endContainer)) return;
+    el.focus();
+    const sel = document.getSelection();
+    sel?.removeAllRanges();
+    sel?.addRange(range);
+    document.execCommand(remove ? "unlink" : "createLink", false, href ?? "");
+    el.querySelectorAll("a").forEach((a) => { a.target = "_blank"; a.rel = "noopener noreferrer"; });
+    emit();
+    setLinkOpen(false);
     refreshActive();
   };
 
@@ -104,7 +151,7 @@ export function RichTextField({
   return (
     <div className="rounded-xl bg-[#F3F2F7] border border-transparent focus-within:border-[#5B45FF] transition">
       <div className="flex items-center justify-between gap-2 flex-wrap px-2 py-1.5 border-b border-slate-200">
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1 flex-wrap">
           <button
             type="button"
             aria-label="Bold"
@@ -138,6 +185,21 @@ export function RichTextField({
           >
             <Underline className="w-4 h-4" />
           </button>
+          {([
+            ["left", "justifyLeft", AlignLeft],
+            ["center", "justifyCenter", AlignCenter],
+            ["right", "justifyRight", AlignRight],
+          ] as const).map(([align, command, Icon]) => (
+            <button key={align} type="button" aria-label={`Align ${align}`} title={`Align ${align}`}
+              aria-pressed={alignment === align} onMouseDown={(e) => e.preventDefault()}
+              onClick={() => run(command)} className={buttonClass(alignment === align)}>
+              <Icon className="w-4 h-4" />
+            </button>
+          ))}
+          <button type="button" aria-label="Insert or edit link" title="Insert or edit link (Ctrl/Cmd+K)"
+            onMouseDown={(e) => e.preventDefault()} onClick={openLink} className={buttonClass(false)}>
+            <Link className="w-4 h-4" />
+          </button>
           {showBullet && (
             <button
               type="button"
@@ -153,6 +215,24 @@ export function RichTextField({
         </div>
         {toolbarEnd}
       </div>
+      {linkError && !linkOpen && <p role="alert" className="px-3 text-sm text-red-700">{linkError}</p>}
+      <Dialog open={linkOpen} onOpenChange={setLinkOpen}>
+        <DialogContent onCloseAutoFocus={(e) => { e.preventDefault(); editorRef.current?.focus(); }}>
+          <DialogTitle>{existingLink ? "Edit link" : "Insert link"}</DialogTitle>
+          <DialogDescription>Add an address for your selected resume text.</DialogDescription>
+          <form onSubmit={(e) => { e.preventDefault(); applyLink(); }} className="space-y-4">
+            <label className="block text-sm font-medium">Link address
+              <Input aria-label="Link address" value={linkUrl} onChange={(e) => setLinkUrl(e.target.value)} placeholder="https://example.com" autoFocus />
+            </label>
+            {linkError && <p role="alert" className="text-sm text-red-700">{linkError}</p>}
+            <div className="flex justify-end gap-3">
+              {existingLink && <button type="button" onClick={() => applyLink(true)}>Remove link</button>}
+              <button type="button" onClick={() => setLinkOpen(false)}>Cancel</button>
+              <button type="submit" className="rounded-lg bg-[#5B45FF] text-white px-4 py-2">Apply link</button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
       <div className="relative">
         {empty && placeholder && (
           <div className="absolute inset-0 px-3.5 py-3 text-sm leading-relaxed text-slate-400 pointer-events-none whitespace-pre-wrap">
@@ -168,6 +248,7 @@ export function RichTextField({
           suppressContentEditableWarning
           spellCheck
           onInput={emit}
+          onClick={(e) => { if ((e.target as HTMLElement).closest("a")) e.preventDefault(); }}
           onKeyDown={(e) => {
             if (e.key === "Enter") {
               e.preventDefault();
@@ -177,6 +258,10 @@ export function RichTextField({
             if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "u") {
               e.preventDefault();
               run("underline");
+            }
+            if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+              e.preventDefault();
+              openLink();
             }
           }}
           onPaste={(e) => {

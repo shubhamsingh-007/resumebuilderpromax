@@ -1,11 +1,47 @@
 // Inline formatting for resume text. Text is stored with light markers
 // (**bold**, *italic*, ***both***, <u>underline</u>); the editor shows formatting, not markers.
 
-export type TextRun = { text: string; bold: boolean; italic: boolean; underline?: boolean };
+export type TextRun = { text: string; bold: boolean; italic: boolean; underline?: boolean; href?: string; align?: "left" | "center" | "right" };
+
+const RICH_PREFIX = "@resume-rich:";
+
+export function safeLink(value: string): string | null {
+  try {
+    const url = new URL(value.trim());
+    return ["https:", "http:", "mailto:", "tel:"].includes(url.protocol) ? url.href : null;
+  } catch { return null; }
+}
+
+export function textParagraphs(runs: TextRun[]): { align: "left" | "center" | "right"; runs: TextRun[] }[] {
+  const paragraphs: { align: "left" | "center" | "right"; runs: TextRun[] }[] = [{ align: "left", runs: [] }];
+  for (const run of runs) {
+    run.text.split("\n").forEach((text, index) => {
+      if (index > 0) paragraphs.push({ align: run.align ?? "left", runs: [] });
+      const paragraph = paragraphs[paragraphs.length - 1]!;
+      if (text) {
+        paragraph.align = run.align ?? paragraph.align;
+        paragraph.runs.push({ ...run, text });
+      }
+    });
+  }
+  return paragraphs;
+}
 
 const MARK_PATTERN = /(\*\*\*[^*]+\*\*\*|\*\*[^*]+\*\*|\*[^*]+\*)/g;
 
 export function parseInlineMarks(text: string): TextRun[] {
+  if (text.startsWith(RICH_PREFIX)) {
+    try {
+      const value: unknown = JSON.parse(text.slice(RICH_PREFIX.length));
+      if (Array.isArray(value)) return value.flatMap((run: unknown) => {
+        if (!run || typeof run !== "object" || !("text" in run) || typeof run.text !== "string") return [];
+        const r = run as Record<string, unknown>;
+        const href = typeof r["href"] === "string" ? safeLink(r["href"]) : null;
+        const align = r["align"] === "center" || r["align"] === "right" ? r["align"] : "left";
+        return [{ text: run.text, bold: r["bold"] === true, italic: r["italic"] === true, underline: r["underline"] === true, align, ...(href ? { href } : {}) }];
+      });
+    } catch { /* Malformed imports remain plain text. */ }
+  }
   if (text.includes("<u>")) {
     return text.split(/(<u>[\s\S]*?<\/u>)/g).flatMap((part) => {
       if (part.startsWith("<u>") && part.endsWith("</u>")) {
@@ -42,6 +78,9 @@ function markerFor(run: TextRun): string {
 }
 
 export function runsToMarkdown(runs: TextRun[]): string {
+  if (runs.some((run) => run.href || (run.align && run.align !== "left"))) {
+    return RICH_PREFIX + JSON.stringify(runs.filter((run) => run.text !== ""));
+  }
   const merged: TextRun[] = [];
   for (const run of runs) {
     if (run.text === "") continue;
@@ -77,17 +116,27 @@ function escapeHtml(text: string): string {
 }
 
 export function markdownToHtml(text: string): string {
+  const runs = parseInlineMarks(text);
+  if (runs.some((run) => run.href || (run.align && run.align !== "left"))) {
+    return textParagraphs(runs).map((paragraph) => `<div style="text-align:${paragraph.align}">${paragraph.runs.map(runHtml).join("") || "<br>"}</div>`).join("");
+  }
   let html = "";
-  for (const run of parseInlineMarks(text)) {
-    let piece = escapeHtml(run.text).replace(/\n/g, "<br>");
-    if (run.italic) piece = `<i>${piece}</i>`;
-    if (run.bold) piece = `<b>${piece}</b>`;
-    if (run.underline) piece = `<u>${piece}</u>`;
-    html += piece;
+  for (const run of runs) {
+    html += runHtml(run);
   }
   // A trailing line break needs a second one to show as an empty last line.
   if (text.endsWith("\n")) html += "<br>";
   return html;
+}
+
+function runHtml(run: TextRun): string {
+  let piece = escapeHtml(run.text).replace(/\n/g, "<br>");
+  if (run.italic) piece = `<i>${piece}</i>`;
+  if (run.bold) piece = `<b>${piece}</b>`;
+  if (run.underline) piece = `<u>${piece}</u>`;
+  const href = run.href ? safeLink(run.href) : null;
+  if (href) piece = `<a href="${escapeHtml(href).replace(/"/g, "&quot;")}" target="_blank" rel="noopener noreferrer" style="text-decoration:underline">${piece}</a>`;
+  return piece;
 }
 
 const BLOCK_TAGS = new Set(["DIV", "P", "LI"]);
@@ -112,11 +161,11 @@ export function domToRuns(root: Node): TextRun[] {
     const last = runs[runs.length - 1];
     return !last || last.text.endsWith("\n");
   };
-  const walk = (node: Node, bold: boolean, italic: boolean, underline: boolean) => {
+  const walk = (node: Node, bold: boolean, italic: boolean, underline: boolean, align: TextRun["align"], href?: string) => {
     node.childNodes.forEach((child) => {
       if (child.nodeType === Node.TEXT_NODE) {
         const text = (child.textContent ?? "").replace(/\u00a0/g, " ");
-        if (text) runs.push({ text, bold, italic, underline });
+        if (text) runs.push({ text, bold, italic, underline, ...(align ? { align } : {}), ...(href ? { href } : {}) });
         return;
       }
       if (!(child instanceof HTMLElement)) return;
@@ -126,15 +175,22 @@ export function domToRuns(root: Node): TextRun[] {
       }
       const block = BLOCK_TAGS.has(child.tagName);
       if (block && !endsWithBreak()) runs.push({ text: "\n", bold: false, italic: false });
-      walk(child, bold || isBold(child), italic || isItalic(child), underline || isUnderline(child));
+      const alignment = child.style.textAlign;
+      const nextAlign = alignment === "left" || alignment === "center" || alignment === "right" ? alignment : align;
+      const nextHref = child.tagName === "A" ? safeLink(child.getAttribute("href") ?? "") ?? undefined : href;
+      walk(child, bold || isBold(child), italic || isItalic(child), underline || isUnderline(child), nextAlign, nextHref);
+      if (block && !endsWithBreak()) runs.push({ text: "\n", bold: false, italic: false });
     });
   };
-  walk(root, false, false, false);
+  walk(root, false, false, false, undefined);
   return runs;
 }
 
 /** Editor contents as stored text; the browser's trailing placeholder break is dropped. */
 export function domToMarkdown(root: Node): string {
-  const text = runsToMarkdown(domToRuns(root));
-  return text.endsWith("\n") ? text.slice(0, -1) : text;
+  const runs = domToRuns(root);
+  const last = runs[runs.length - 1];
+  if (last?.text.endsWith("\n")) last.text = last.text.slice(0, -1);
+  const text = runsToMarkdown(runs);
+  return text;
 }

@@ -1,7 +1,7 @@
 // @ts-nocheck -- migrated as-is from an untyped single-file source; type new code in separate modules.
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { RichTextField } from '@/components/RichTextField';
-import { parseInlineMarks } from '@/lib/rich-text';
+import { parseInlineMarks, textParagraphs, runsToMarkdown } from '@/lib/rich-text';
 import {
   LayoutGrid,
   FileText,
@@ -716,13 +716,19 @@ function formatRelativeTime(iso) {
 
 function renderInlineRichText(text) {
   if (!text) return null;
-  return parseInlineMarks(String(text)).map((run, idx) => {
-    let node = run.text;
+  const runs = parseInlineMarks(String(text));
+  const renderRuns = (items) => items.map((run, idx) => {
+    let node = run.text.split('\n').map((line, i) => <React.Fragment key={i}>{i > 0 && <br />}{line}</React.Fragment>);
     if (run.italic) node = <em className="italic">{node}</em>;
     if (run.bold) node = <strong className="font-bold">{node}</strong>;
     if (run.underline) node = <u>{node}</u>;
+    if (run.href) node = <a href={run.href} target="_blank" rel="noopener noreferrer" className="underline">{node}</a>;
     return <React.Fragment key={idx}>{node}</React.Fragment>;
   });
+  if (runs.some((run) => run.align && run.align !== 'left')) {
+    return textParagraphs(runs).map((paragraph, idx) => <span key={idx} style={{ display: 'block', textAlign: paragraph.align }}>{renderRuns(paragraph.runs)}</span>);
+  }
+  return renderRuns(runs);
 }
 
 function serializeResumeForAI(resume) {
@@ -733,14 +739,14 @@ function serializeResumeForAI(resume) {
   resume.sections.forEach((sec) => {
     if (!sec.visible) return;
     lines.push(`\n## ${sec.title}`);
-    if (sec.type === 'summary') lines.push(sec.summaryText || '');
+    if (sec.type === 'summary') lines.push(parseInlineMarks(sec.summaryText || '').map((run) => run.text).join(''));
     if (sec.type === 'skills') {
       (sec.skills || []).forEach((g) => lines.push(`${g.group}: ${g.items}`));
     }
     if (sec.items) {
       sec.items.forEach((it) => {
         lines.push(`- ${it.role} at ${it.org} (${it.startDate} to ${it.present ? 'Present' : it.endDate})`);
-        if (it.description) lines.push(it.description);
+        if (it.description) lines.push(parseInlineMarks(it.description).map((run) => run.text).join(''));
       });
     }
   });
@@ -1264,6 +1270,18 @@ function ResumePreview({ resume, zoom = 1 }) {
 
   const renderDescription = (text, inverted = false) => {
     if (!text) return null;
+    if (String(text).startsWith('@resume-rich:')) {
+      return <div className="mt-1 space-y-0.5">{textParagraphs(parseInlineMarks(text)).map((paragraph, i) => {
+        const runs = paragraph.runs.map((run) => ({ ...run }));
+        const first = runs[0];
+        const isBullet = first && /^[-•▪–▸*]\s+/.test(first.text);
+        if (isBullet) first.text = first.text.replace(/^[-•▪–▸*]\s+/, '');
+        return <div key={i} data-pb="" style={{ textAlign: paragraph.align }} className={inverted ? 'text-white/90' : ''}>
+          {isBullet && <span style={{ color: inverted ? '#ffffff' : secondaryColor }}>{c.sections.bulletStyle} </span>}
+          {renderInlineRichText(runsToMarkdown(runs.map((run) => ({ ...run, align: 'left' }))))}
+        </div>;
+      })}</div>;
+    }
     const lines = String(text).split('\n').filter((l) => l.trim() !== '');
     return (
       <div className="mt-1 space-y-0.5">
@@ -2257,6 +2275,7 @@ function ResumeFlowStudio() {
   };
 
   const runInlinePolish = async (secId, itemId, currentText, contextLabel) => {
+    if (currentText?.startsWith('@resume-rich:')) currentText = parseInlineMarks(currentText).map((run) => run.text).join('');
     if (!currentText || !currentText.trim()) {
       showToast('Add some text first before polishing with AI');
       return;
