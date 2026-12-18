@@ -37,7 +37,7 @@ Pick a template, add only the sections you need, and watch the pages update as y
 | **Import an existing resume** | Upload a PDF or Word (.docx) file and its content is filled in for you. |
 | **Live paged preview** | The preview shows real, separate pages exactly as they will print, with zoom and fit controls. |
 | **Word-style editing** | Bold, italic, lists, paragraph alignment and editable links inside every text field. Reorder sections and drag entries into place, and hide any of them without deleting. |
-| **Deep design controls** | Layout and columns, font and font size, spacing, headings, colors, header, photo, links, footer and page format (A4 and more). |
+| **Deep design controls** | Layout and columns, font and font size, spacing, headings, colors, header, photo, links, footer and page format (A4 or US Letter). |
 | **AI tools** | Job description matcher with a score, bullet polisher, summary writer, resume audit and cover letter writer. Works out of the box, or with your own Gemini key. |
 | **Accounts and sync** | Works without an account. Log in with email and password to keep your resumes in your account and open them on any device. |
 | **Safe on several devices** | A status in the top bar shows whether each change is saved. If a resume was changed on two devices, you review both versions and choose which to keep. |
