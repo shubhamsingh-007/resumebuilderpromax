@@ -1911,7 +1911,7 @@ function ResumeFlowStudio() {
     normalize: (r) => deepMergeResume(r),
     isPristine: (r) => {
       const strip = (x) => JSON.stringify({ ...x, updatedAt: null });
-      return strip(r) === strip(createSampleResume(r.id, r.name));
+      return strip(deepMergeResume(r)) === strip(deepMergeResume(createSampleResume(r.id, r.name)));
     },
     makeDefault: () => createSampleResume(),
     onReplaced: () => {

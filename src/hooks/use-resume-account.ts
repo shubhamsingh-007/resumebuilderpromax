@@ -11,6 +11,16 @@ import {
 } from "@/lib/resume-cloud";
 
 const OWNER_KEY = "resumeflow_account_owner";
+const SYNCED_KEY = "resumeflow_account_synced";
+
+function readSyncedIds(): string[] {
+  try {
+    const parsed: unknown = JSON.parse(localStorage.getItem(SYNCED_KEY) ?? "[]");
+    return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === "string") : [];
+  } catch {
+    return [];
+  }
+}
 
 export type AccountUser = { id: string; email: string; name: string };
 export type AccountStatus = "guest" | "loading" | "saving" | "saved" | "error";
@@ -37,7 +47,31 @@ export function useResumeAccount(options: Options) {
   const userIdRef = useRef<string | null>(null);
   const readyRef = useRef(false);
   const synced = useRef(new Map<string, string>());
-  const queue = useRef<Promise<void>>(Promise.resolve());
+  const queue = useRef<Promise<boolean>>(Promise.resolve(true));
+
+  const rememberSynced = () => {
+    localStorage.setItem(SYNCED_KEY, JSON.stringify([...synced.current.keys()]));
+  };
+
+  /**
+   * Ends an account's hold on the list in this browser. The list is emptied only when
+   * everything in it is safely in the account; otherwise it stays here, still marked as theirs.
+   */
+  const release = (ownerId: string, everythingSaved: boolean) => {
+    const current = optionsRef.current;
+    if (!everythingSaved) {
+      if (localStorage.getItem(OWNER_KEY) !== null || synced.current.size > 0) {
+        localStorage.setItem(OWNER_KEY, ownerId);
+      }
+      current.notify("Some changes weren't saved to your account. They stay in this browser.");
+      return;
+    }
+    localStorage.removeItem(OWNER_KEY);
+    localStorage.removeItem(SYNCED_KEY);
+    synced.current = new Map();
+    current.setResumes([current.makeDefault()]);
+    current.onReplaced();
+  };
 
   const userId = user?.id ?? null;
 
@@ -53,6 +87,12 @@ export function useResumeAccount(options: Options) {
   }, []);
 
   useEffect(() => {
+    const previous = userIdRef.current;
+    if (!userId && previous) {
+      // Signed out from another tab or by an expired session.
+      const plan = planSync(synced.current, optionsRef.current.resumes);
+      release(previous, readyRef.current && plan.upserts.length === 0 && plan.deletes.length === 0);
+    }
     userIdRef.current = userId;
     readyRef.current = false;
     setReady(false);
@@ -85,9 +125,11 @@ export function useResumeAccount(options: Options) {
           localOwner,
           isPristine: current.isPristine,
           suffix: Date.now().toString(36),
+          syncedIds: readSyncedIds(),
         });
         synced.current = new Map(result.unchanged.map((r) => [r.id, JSON.stringify(r)]));
         localStorage.setItem(OWNER_KEY, userId);
+        rememberSynced();
         current.setResumes(result.resumes.length > 0 ? result.resumes : [current.makeDefault()]);
         current.onReplaced();
         readyRef.current = true;
@@ -108,17 +150,20 @@ export function useResumeAccount(options: Options) {
   const flush = useCallback(() => {
     queue.current = queue.current.then(async () => {
       const id = userIdRef.current;
-      if (!id || !readyRef.current) return;
+      if (!id || !readyRef.current) return false;
       const plan = planSync(synced.current, optionsRef.current.resumes);
-      if (plan.upserts.length === 0 && plan.deletes.length === 0) return;
+      if (plan.upserts.length === 0 && plan.deletes.length === 0) return true;
       setStatus("saving");
       try {
         await pushAccountChanges(id, plan);
         synced.current = plan.next;
+        rememberSynced();
         setStatus("saved");
+        return true;
       } catch (error) {
         console.error("Saving resumes failed", error);
         setStatus("error");
+        return false;
       }
     });
     return queue.current;
@@ -132,18 +177,16 @@ export function useResumeAccount(options: Options) {
   }, [resumes, userId, ready, flush]);
 
   const signOut = useCallback(async () => {
-    await flush();
+    const ownerId = userIdRef.current;
+    const everythingSaved = await flush();
     // Stop saving before the list is emptied, so the account's resumes are never removed.
     userIdRef.current = null;
     readyRef.current = false;
     const { error } = await supabase.auth.signOut();
     if (error) console.error("Sign-out failed", error);
-    localStorage.removeItem(OWNER_KEY);
-    const current = optionsRef.current;
     setUser(null);
-    current.setResumes([current.makeDefault()]);
-    current.onReplaced();
-    current.notify("Logged out");
+    if (ownerId) release(ownerId, everythingSaved);
+    if (everythingSaved) optionsRef.current.notify("Logged out");
   }, [flush]);
 
   return { user, status, signOut };

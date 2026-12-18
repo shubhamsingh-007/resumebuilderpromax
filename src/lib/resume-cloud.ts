@@ -39,6 +39,8 @@ export type ReconcileInput = {
   isPristine: (resume: StoredResume) => boolean;
   /** Makes a renamed copy's id unique. */
   suffix: string;
+  /** Ids this browser knows reached the account; one missing from the account was deleted elsewhere. */
+  syncedIds?: string[];
 };
 
 export type ReconcileResult = {
@@ -71,7 +73,10 @@ export function reconcileResumes(input: ReconcileInput): ReconcileResult {
       unchanged.push(saved);
       return saved;
     });
-    return { resumes, unchanged };
+    // A resume made here that never reached the account is kept and saved now.
+    const known = new Set(input.syncedIds ?? []);
+    const unsaved = local.filter((resume) => !cloudById.has(resume.id) && !known.has(resume.id));
+    return { resumes: [...unsaved, ...resumes], unchanged };
   }
 
   const added: StoredResume[] = [];

@@ -89,8 +89,22 @@ describe("signing in", () => {
       localOwner: "same",
       isPristine: never,
       suffix: "x",
+      syncedIds: ["r1", "r2", "gone"],
     });
     expect(result.resumes.map((r) => r.name)).toEqual(["Newer", "Other"]);
     expect(result.unchanged.map((r) => r.id)).toEqual(["r2"]);
+  });
+
+  it("keeps a resume made on this device that never reached the account", () => {
+    const result = reconcileResumes({
+      cloud: [resume("r1", "Saved")],
+      local: [resume("fresh", "Made offline"), resume("gone", "Deleted elsewhere")],
+      localOwner: "same",
+      isPristine: never,
+      suffix: "x",
+      syncedIds: ["r1", "gone"],
+    });
+    expect(result.resumes.map((r) => r.id)).toEqual(["fresh", "r1"]);
+    expect(result.unchanged.map((r) => r.id)).toEqual(["r1"]);
   });
 });
