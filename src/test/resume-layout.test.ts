@@ -67,6 +67,16 @@ describe("section order and page breaks", () => {
     ]);
   });
 
+  it("moves only the same column in a two-column layout, and both under a full-width first section", () => {
+    const list: LayoutSection[] = [
+      { id: "summary", column: "main", pageBreakAfter: true },
+      { id: "skills", column: "sidebar" },
+      { id: "work", column: "main" },
+    ];
+    expect(sectionsStartingNewPage(list, shown, true)).toEqual(["work"]);
+    expect(sectionsStartingNewPage(list, shown, true, true)).toEqual(["skills", "work"]);
+  });
+
   it("removes a page break", () => {
     const list = removePageBreak(addPageBreak(sections()), "skills");
     expect(sectionLayoutRows(list)).toHaveLength(3);

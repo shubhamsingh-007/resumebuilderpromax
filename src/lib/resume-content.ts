@@ -167,26 +167,40 @@ export function removePageBreak<T extends LayoutSection>(sections: T[], sectionI
 
 /**
  * Ids of the sections that start a new page: the next shown section after a page break.
- * With `splitColumns`, a break only affects sections in the same column as the one it sits under.
+ * With `splitColumns`, a break only affects sections in the same column as the one it sits under;
+ * with `firstSpansColumns`, the first shown section sits above both columns.
  */
 export function sectionsStartingNewPage<T extends LayoutSection>(
   sections: T[],
   isShown: (section: T) => boolean,
   splitColumns: boolean,
+  firstSpansColumns = false,
 ): string[] {
   const columnOf = (section: T) =>
     splitColumns && section.column === "sidebar" ? "sidebar" : "main";
   const pending = new Set<string>();
   const started = new Set<string>();
   const result: string[] = [];
+  let firstShown = true;
   for (const section of sections) {
     const column = columnOf(section);
+    const spansBoth = splitColumns && firstSpansColumns && firstShown && isShown(section);
     if (isShown(section)) {
       if (pending.has(column) && started.has(column)) result.push(section.id);
       pending.delete(column);
       started.add(column);
     }
-    if (section.pageBreakAfter) pending.add(column);
+    if (section.pageBreakAfter) {
+      pending.add(column);
+      // The mix layout's first section sits above both columns, so its break moves both.
+      if (spansBoth) {
+        pending.add("main");
+        pending.add("sidebar");
+        started.add("main");
+        started.add("sidebar");
+      }
+    }
+    if (isShown(section)) firstShown = false;
   }
   return result;
 }

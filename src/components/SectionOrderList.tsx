@@ -154,7 +154,9 @@ export function SectionOrderList<T extends OrderSection>({
         Add page break
       </button>
       <p className="text-[11px] text-slate-500 leading-snug">
-        Drag a page break under a section: everything after it starts on a new page.
+        {showColumn
+          ? "Drag a page break under a section: the next section in the same column (Main or Side) starts on a new page."
+          : "Drag a page break under a section: everything after it starts on a new page."}
       </p>
     </div>
   );

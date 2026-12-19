@@ -1413,7 +1413,7 @@ function ResumePreview({ resume, zoom = 1, printable = true }) {
   const isHeaderSummary = (sec) => sec.type === 'summary' && optionsOf(sec).inHeader;
   const isShownInBody = (sec) => isSectionVisible(sec) && !isHeaderSummary(sec);
   const headerSummaries = sections.filter((sec) => isSectionVisible(sec) && isHeaderSummary(sec));
-  const newPageIds = sectionsStartingNewPage(sections, isShownInBody, isSidebarLayout || c.layout.columns !== 'one');
+  const newPageIds = sectionsStartingNewPage(sections, isShownInBody, isSidebarLayout || c.layout.columns !== 'one', !isSidebarLayout && c.layout.columns === 'mix');
 
   const renderEntryTitle = (item, order, inverted, hideOrg = false) => {
     const first = order === 'org-first' && !hideOrg ? item.org : item.role;
