@@ -26,6 +26,17 @@ export function computePush(top: number, bottom: number, g: PageGeometry): numbe
   return (page + 1) * stride + g.marginTop - top;
 }
 
+/**
+ * How far the first block after a page break must move down to open the next page.
+ * Returns 0 when it already sits at the top of a page.
+ */
+export function computeBreakPush(top: number, g: PageGeometry): number {
+  const stride = g.pageHeight + g.gap;
+  const page = Math.max(0, Math.floor(top / stride));
+  if (top <= page * stride + g.marginTop + 1) return 0;
+  return (page + 1) * stride + g.marginTop - top;
+}
+
 /** Number of sheets needed for content whose lowest edge is at `contentBottom`. */
 export function countPages(contentBottom: number, g: PageGeometry): number {
   const stride = g.pageHeight + g.gap;
@@ -34,7 +45,7 @@ export function countPages(contentBottom: number, g: PageGeometry): number {
 
 /**
  * Moves every `[data-pb]` block that would cross a page edge to the next page and
- * returns the page count. A `data-pb="keep"` block stays with the block after it
+ * returns the page count. A `[data-pb-break]` section always starts on a new page. A `data-pb="keep"` block stays with the block after it
  * when both sit in the same `[data-pb-scope]`. Safe to run repeatedly.
  */
 export function paginate(root: HTMLElement, g: PageGeometry): number {
@@ -66,13 +77,23 @@ export function paginate(root: HTMLElement, g: PageGeometry): number {
     return el.contains(next) ? nextBottom : Math.max(own, nextBottom);
   };
 
+  // The first block inside a `[data-pb-break]` section opens a new page.
+  const brokenSections = new Set<Element>();
+  const opensNewPage = (el: HTMLElement): boolean => {
+    const section = el.closest("[data-pb-break]");
+    if (!section || brokenSections.has(section)) return false;
+    brokenSections.add(section);
+    return true;
+  };
+
   let contentBottom = 0;
   units.forEach((el, index) => {
     const own = measure(el);
     if (own.bottom - own.top <= 0) return;
     let bottom = extentBottom(index);
     if (bottom - own.top > usable) bottom = own.bottom;
-    const push = computePush(own.top, bottom, g);
+    const forced = opensNewPage(el) ? computeBreakPush(own.top, g) : 0;
+    const push = forced > 0 ? forced : computePush(own.top, bottom, g);
     if (push > 0) {
       const base = parseFloat(getComputedStyle(el).marginTop) || 0;
       const target = own.top + push;

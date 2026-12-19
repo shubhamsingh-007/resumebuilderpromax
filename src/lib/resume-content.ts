@@ -90,3 +90,103 @@ export function reorderSectionSubheadings<T extends ResumeContentSection>(
   reordered.splice(to, 0, moved);
   return { ...section, [key]: reordered };
 }
+
+// ---------------------------------------------------------------------------
+// Section order and page breaks (Customize → Layout)
+// ---------------------------------------------------------------------------
+
+export interface LayoutSection {
+  id: string;
+  column?: string;
+  /** The section after this one starts on a new page. */
+  pageBreakAfter?: boolean;
+}
+
+export interface LayoutRow {
+  id: string;
+  kind: "section" | "break";
+  sectionId: string;
+}
+
+const PAGE_BREAK_PREFIX = "page-break:";
+
+/** The rows of the order list: every section, with a page-break row under each section that has one. */
+export function sectionLayoutRows(sections: LayoutSection[]): LayoutRow[] {
+  return sections.flatMap((section) => {
+    const row: LayoutRow = { id: section.id, kind: "section", sectionId: section.id };
+    return section.pageBreakAfter
+      ? [row, { id: `${PAGE_BREAK_PREFIX}${section.id}`, kind: "break" as const, sectionId: section.id }]
+      : [row];
+  });
+}
+
+/**
+ * Applies a dragged row order. A page break belongs to the section it now sits under;
+ * one dropped above every section goes under the first one.
+ */
+export function applyLayoutRowOrder<T extends LayoutSection>(sections: T[], orderedIds: string[]): T[] {
+  const byId = new Map(sections.map((section) => [section.id, section]));
+  const ordered: T[] = [];
+  const breakAfter = new Set<string>();
+  let leadingBreak = false;
+  for (const id of orderedIds) {
+    if (id.startsWith(PAGE_BREAK_PREFIX)) {
+      const above = ordered[ordered.length - 1];
+      if (above) breakAfter.add(above.id);
+      else leadingBreak = true;
+      continue;
+    }
+    const section = byId.get(id);
+    if (!section) continue;
+    byId.delete(id);
+    ordered.push(section);
+  }
+  ordered.push(...byId.values());
+  const first = ordered[0];
+  if (leadingBreak && first) breakAfter.add(first.id);
+  return ordered.map((section) => ({ ...section, pageBreakAfter: breakAfter.has(section.id) }));
+}
+
+/** Adds a page break under the lowest section that has none yet. */
+export function addPageBreak<T extends LayoutSection>(sections: T[]): T[] {
+  let target = -1;
+  sections.forEach((section, index) => {
+    if (!section.pageBreakAfter) target = index;
+  });
+  if (target < 0) return sections;
+  return sections.map((section, index) =>
+    index === target ? { ...section, pageBreakAfter: true } : section,
+  );
+}
+
+export function removePageBreak<T extends LayoutSection>(sections: T[], sectionId: string): T[] {
+  return sections.map((section) =>
+    section.id === sectionId ? { ...section, pageBreakAfter: false } : section,
+  );
+}
+
+/**
+ * Ids of the sections that start a new page: the next shown section after a page break.
+ * With `splitColumns`, a break only affects sections in the same column as the one it sits under.
+ */
+export function sectionsStartingNewPage<T extends LayoutSection>(
+  sections: T[],
+  isShown: (section: T) => boolean,
+  splitColumns: boolean,
+): string[] {
+  const columnOf = (section: T) =>
+    splitColumns && section.column === "sidebar" ? "sidebar" : "main";
+  const pending = new Set<string>();
+  const started = new Set<string>();
+  const result: string[] = [];
+  for (const section of sections) {
+    const column = columnOf(section);
+    if (isShown(section)) {
+      if (pending.has(column) && started.has(column)) result.push(section.id);
+      pending.delete(column);
+      started.add(column);
+    }
+    if (section.pageBreakAfter) pending.add(column);
+  }
+  return result;
+}

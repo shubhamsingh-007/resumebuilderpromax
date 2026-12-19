@@ -73,7 +73,15 @@ import {
   reorderSectionSubheadings,
   SUMMARY_SUBHEADING_ID,
   updateSubheadingVisibility,
+  addPageBreak,
+  applyLayoutRowOrder,
+  removePageBreak,
+  sectionsStartingNewPage,
 } from '@/lib/resume-content';
+import { FORMAT_LABELS, groupByEmployer, hasSectionControls, resolveSectionOptions, sectionControls, splitSkillLevel } from '@/lib/resume-section-options';
+import { ensureFontLoaded, fontStack } from '@/lib/resume-fonts';
+import { FontPicker } from '@/components/FontPicker';
+import { SectionOrderList } from '@/components/SectionOrderList';
 import { DndContext, PointerSensor, closestCenter, useSensor, useSensors } from '@dnd-kit/core';
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
@@ -88,16 +96,6 @@ const MM_TO_PX = 96 / 25.4;
 const STORAGE_KEY = 'resumeflow_studio_v1';
 const BYOK_KEY_STORAGE = 'resumeflow_byok_key_v1';
 const BYOK_MODEL_STORAGE = 'resumeflow_byok_model_v1';
-
-const CURATED_FONTS = [
-  'Source Sans 3',
-  'Inter',
-  'Lato',
-  'Merriweather',
-  'Roboto',
-  'Plus Jakarta Sans',
-  'Playfair Display',
-];
 
 const PRESET_COLORS = [
   { name: 'Executive Navy', hex: '#1B365D' },
@@ -1154,8 +1152,8 @@ function ResumePreview({ resume, zoom = 1, printable = true }) {
   const pageW = c.document.pageFormat === 'Letter' ? '215.9mm' : '210mm';
   const pageMinH = c.document.pageFormat === 'Letter' ? '279.4mm' : '297mm';
 
-  const bodyFont = `'${c.font.body}', system-ui, sans-serif`;
-  const nameFont = c.font.name === 'same' ? bodyFont : `'${c.font.name}', Georgia, serif`;
+  const bodyFont = fontStack(c.font.body);
+  const nameFont = c.font.name === 'same' ? bodyFont : fontStack(c.font.name);
   const basePt = c.fontSize.base;
   const namePt = basePt + c.fontSize.fullNameOffset;
   const titlePt = basePt + c.fontSize.titleOffset;
@@ -1411,125 +1409,249 @@ function ResumePreview({ resume, zoom = 1, printable = true }) {
     );
   };
 
-  const renderSection = (sec, inverted = false) => {
-    if (!isSectionVisible(sec)) return null;
+  const optionsOf = (sec) => resolveSectionOptions(sec, c.sections.skillsFormat);
+  const isHeaderSummary = (sec) => sec.type === 'summary' && optionsOf(sec).inHeader;
+  const isShownInBody = (sec) => isSectionVisible(sec) && !isHeaderSummary(sec);
+  const headerSummaries = sections.filter((sec) => isSectionVisible(sec) && isHeaderSummary(sec));
+  const newPageIds = sectionsStartingNewPage(sections, isShownInBody, isSidebarLayout || c.layout.columns !== 'one');
+
+  const renderEntryTitle = (item, order, inverted, hideOrg = false) => {
+    const first = order === 'org-first' && !hideOrg ? item.org : item.role;
+    const second = hideOrg ? '' : order === 'org-first' ? item.role : item.org;
+    const subtle = inverted ? 'text-white/85' : 'text-slate-700';
+    return (
+      <>
+        <span className={`font-bold ${inverted ? 'text-white' : 'text-slate-900'}`}>{first}</span>
+        {second && (
+          <span className={c.entries.italicCompany ? `italic ${subtle}` : subtle}>
+            {first ? ', ' : ''}
+            {second}
+          </span>
+        )}
+      </>
+    );
+  };
+
+  const renderEntry = (item, inverted, order, hideOrg = false) => {
+    const dateText = formatDateRange(item.startDate, item.endDate, item.present, c.document.dateFormat);
+    const metaRight = [dateText, item.location].filter(Boolean).join(c.entries.separator || ' | ');
+
+    if (c.entries.structure === 'columns' && !inverted) {
+      return (
+        <div key={item.id} data-pb="keep" data-pb-scope="" className="grid grid-cols-12 gap-3">
+          <div className="col-span-3 text-[0.9em] text-slate-600 pt-0.5">
+            <div>{dateText}</div>
+            {item.location && <div className="text-slate-500">{item.location}</div>}
+          </div>
+          <div className="col-span-9">
+            <div style={{ fontSize: `${entryHeaderPt}pt` }}>{renderEntryTitle(item, order, false, hideOrg)}</div>
+            {renderDescription(item.description, false)}
+          </div>
+        </div>
+      );
+    }
 
     return (
-      <section key={sec.id} data-pb-scope="" style={{ marginBottom: `${c.spacing.elementGap * 1.3}px` }}>
-        {React.cloneElement(renderHeading(sec, inverted), { 'data-pb': 'keep' })}
+      <div key={item.id} data-pb-scope="">
+        <div
+          data-pb="keep"
+          className={
+            c.entries.datePos === 'below' || inverted
+              ? 'flex flex-col'
+              : 'flex items-baseline justify-between gap-3 flex-wrap'
+          }
+        >
+          <div style={{ fontSize: `${entryHeaderPt}pt` }}>{renderEntryTitle(item, order, inverted, hideOrg)}</div>
+          {metaRight && (
+            <div className={`text-[0.92em] shrink-0 ${inverted ? 'text-white/70' : 'text-slate-600'}`}>{metaRight}</div>
+          )}
+        </div>
+        {renderDescription(item.description, inverted)}
+      </div>
+    );
+  };
+
+  const renderBubble = (text, key, inverted) => (
+    <span
+      key={key}
+      className="px-2 py-0.5 rounded text-[0.9em] font-medium"
+      style={{
+        backgroundColor: inverted ? 'rgba(255,255,255,0.16)' : `${primaryColor}12`,
+        color: inverted ? '#ffffff' : primaryColor,
+      }}
+    >
+      {text}
+    </span>
+  );
+
+  const renderSkills = (sec, opts, inverted) => {
+    const groups = (sec.skills || []).filter(isSubheadingVisible);
+    const skillsOf = (g) => (g.items || '').split(',').map((s) => s.trim()).filter(Boolean);
+    const strong = inverted ? 'text-white' : 'text-slate-900';
+    const soft = inverted ? 'text-white/85' : 'text-slate-800';
+    const columns = { display: 'grid', gridTemplateColumns: `repeat(${opts.columns}, minmax(0, 1fr))`, columnGap: '16px', rowGap: '6px' };
+
+    if (opts.format === 'bubble') {
+      return (
+        <div data-pb="" className="flex flex-wrap gap-1.5">
+          {groups.flatMap(skillsOf).map((skill, i) => renderBubble(skill, i, inverted))}
+        </div>
+      );
+    }
+    if (opts.format === 'grid') {
+      return (
+        <div style={columns}>
+          {groups.map((g) => (
+            <div key={g.id} data-pb="">
+              {g.group && <div className={`font-bold ${strong}`}>{g.group}</div>}
+              <div className={inverted ? 'text-white/80' : 'text-slate-700'}>{g.items}</div>
+            </div>
+          ))}
+        </div>
+      );
+    }
+    if (opts.format === 'compact') {
+      return (
+        <p data-pb="" className={soft}>
+          {groups.map((g, i) => (
+            <React.Fragment key={g.id}>
+              {i > 0 && <span className="opacity-50"> · </span>}
+              {g.group && <span className={`font-bold ${strong}`}>{g.group}: </span>}
+              {g.items}
+            </React.Fragment>
+          ))}
+        </p>
+      );
+    }
+    if (opts.format === 'level') {
+      return (
+        <div className="space-y-1.5">
+          {groups.map((g) => (
+            <div key={g.id} data-pb="">
+              {g.group && <div className={`font-bold ${strong}`}>{g.group}</div>}
+              <div style={{ ...columns, rowGap: '2px' }}>
+                {skillsOf(g).map((skill, i) => {
+                  const { name, level } = splitSkillLevel(skill);
+                  return (
+                    <div
+                      key={i}
+                      className="flex items-baseline justify-between gap-2"
+                      style={{ borderBottom: `1px dotted ${inverted ? 'rgba(255,255,255,0.35)' : '#cbd5e1'}` }}
+                    >
+                      <span className={soft}>{name}</span>
+                      {level && <span className={`text-[0.88em] shrink-0 ${inverted ? 'text-white/70' : 'text-slate-500'}`}>{level}</span>}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </div>
+      );
+    }
+    return (
+      <div className="space-y-1">
+        {groups.map((g) => (
+          <div key={g.id} data-pb="">
+            {g.group && <span className={`font-bold ${strong}`}>{g.group}: </span>}
+            <span className={soft}>{g.items}</span>
+          </div>
+        ))}
+      </div>
+    );
+  };
+
+  const renderEntries = (sec, opts, inverted) => {
+    const items = sec.items.filter(isSubheadingVisible);
+    const dateOf = (item) => formatDateRange(item.startDate, item.endDate, item.present, c.document.dateFormat);
+    const meta = inverted ? 'text-white/70' : 'text-slate-600';
+
+    if (opts.format === 'bubble') {
+      return (
+        <div data-pb="" className="flex flex-wrap gap-1.5">
+          {items.map((item) => renderBubble(item.role || item.org, item.id, inverted))}
+        </div>
+      );
+    }
+    if (opts.format === 'compact') {
+      return (
+        <div className="space-y-0.5">
+          {items.map((item) => (
+            <div key={item.id} data-pb="" className="flex items-baseline justify-between gap-3">
+              <div>{renderEntryTitle(item, opts.order, inverted)}</div>
+              {dateOf(item) && <div className={`text-[0.92em] shrink-0 ${meta}`}>{dateOf(item)}</div>}
+            </div>
+          ))}
+        </div>
+      );
+    }
+    if (opts.format === 'grid') {
+      return (
+        <div style={{ display: 'grid', gridTemplateColumns: `repeat(${opts.columns}, minmax(0, 1fr))`, columnGap: '16px', rowGap: `${c.spacing.elementGap * 0.85}px` }}>
+          {items.map((item) => (
+            <div key={item.id} data-pb-scope="">
+              <div data-pb="keep">
+                <div className={`font-bold ${inverted ? 'text-white' : 'text-slate-900'}`}>{item.role || item.org}</div>
+                {item.role && item.org && <div className={inverted ? 'text-white/85' : 'text-slate-700'}>{item.org}</div>}
+                {dateOf(item) && <div className={`text-[0.92em] ${meta}`}>{dateOf(item)}</div>}
+              </div>
+              {renderDescription(item.description, inverted)}
+            </div>
+          ))}
+        </div>
+      );
+    }
+
+    const groups = opts.groupPromotions ? groupByEmployer(items) : items.map((item) => ({ org: '', items: [item] }));
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: `${c.spacing.elementGap * 0.85}px` }}>
+        {groups.map((group) => {
+          const first = group.items[0];
+          if (group.items.length === 1) return renderEntry(first, inverted, opts.order);
+          return (
+            <div key={`group-${first.id}`} data-pb-scope="" data-testid="employer-group">
+              <div data-pb="keep" className={`font-bold ${inverted ? 'text-white' : 'text-slate-900'}`} style={{ fontSize: `${entryHeaderPt}pt` }}>
+                {group.org}
+              </div>
+              <div
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: `${c.spacing.elementGap * 0.6}px`,
+                  marginTop: '2px',
+                  paddingLeft: '10px',
+                  borderLeft: `1.5px solid ${inverted ? 'rgba(255,255,255,0.35)' : '#cbd5e1'}`,
+                }}
+              >
+                {group.items.map((item) => renderEntry(item, inverted, opts.order, true))}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    );
+  };
+
+  const renderSection = (sec, inverted = false) => {
+    if (!isShownInBody(sec)) return null;
+    const opts = optionsOf(sec);
+
+    return (
+      <section
+        key={sec.id}
+        data-pb-scope=""
+        data-pb-break={newPageIds.includes(sec.id) ? '' : undefined}
+        style={{ marginBottom: `${c.spacing.elementGap * 1.3}px` }}
+      >
+        {(sec.type !== 'summary' || opts.showHeading) && React.cloneElement(renderHeading(sec, inverted), { 'data-pb': 'keep' })}
 
         {sec.type === 'summary' && (
           <p data-pb="" className={inverted ? 'text-white/90' : 'text-slate-800'}>{renderInlineRichText(sec.summaryText)}</p>
         )}
 
-        {sec.type === 'skills' && (
-          <div>
-            {c.sections.skillsFormat === 'pills' ? (
-              <div data-pb="" className="flex flex-wrap gap-1.5">
-                {(sec.skills || [])
-                  .filter(isSubheadingVisible)
-                  .flatMap((g) => (g.items || '').split(',').map((s) => s.trim()).filter(Boolean))
-                  .map((skill, i) => (
-                    <span
-                      key={i}
-                      className="px-2 py-0.5 rounded text-[0.9em] font-medium"
-                      style={{
-                        backgroundColor: inverted ? 'rgba(255,255,255,0.16)' : `${primaryColor}12`,
-                        color: inverted ? '#ffffff' : primaryColor,
-                      }}
-                    >
-                      {skill}
-                    </span>
-                  ))}
-              </div>
-            ) : c.sections.skillsFormat === 'grid' ? (
-              <div className="grid grid-cols-2 gap-x-4 gap-y-1.5">
-                {(sec.skills || []).filter(isSubheadingVisible).map((g) => (
-                  <div key={g.id} data-pb="">
-                    {g.group && <div className={`font-bold ${inverted ? 'text-white' : 'text-slate-900'}`}>{g.group}</div>}
-                    <div className={inverted ? 'text-white/80' : 'text-slate-700'}>{g.items}</div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className="space-y-1">
-                {(sec.skills || []).filter(isSubheadingVisible).map((g) => (
-                  <div key={g.id} data-pb="">
-                    {g.group && <span className={`font-bold ${inverted ? 'text-white' : 'text-slate-900'}`}>{g.group}: </span>}
-                    <span className={inverted ? 'text-white/85' : 'text-slate-800'}>{g.items}</span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
+        {sec.type === 'skills' && renderSkills(sec, opts, inverted)}
 
-        {sec.items && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: `${c.spacing.elementGap * 0.85}px` }}>
-            {sec.items.filter(isSubheadingVisible).map((item) => {
-              const dateText = formatDateRange(item.startDate, item.endDate, item.present, c.document.dateFormat);
-              const metaRight = [dateText, item.location].filter(Boolean).join(c.entries.separator || ' | ');
-
-              if (c.entries.structure === 'columns' && !inverted) {
-                return (
-                  <div key={item.id} data-pb="keep" data-pb-scope="" className="grid grid-cols-12 gap-3">
-                    <div className="col-span-3 text-[0.9em] text-slate-600 pt-0.5">
-                      <div>{dateText}</div>
-                      {item.location && <div className="text-slate-500">{item.location}</div>}
-                    </div>
-                    <div className="col-span-9">
-                      <div style={{ fontSize: `${entryHeaderPt}pt` }}>
-                        <span className="font-bold text-slate-900">{item.role}</span>
-                        {item.org && (
-                          <span className={c.entries.italicCompany ? 'italic text-slate-700' : 'text-slate-700'}>
-                            {item.role ? ', ' : ''}
-                            {item.org}
-                          </span>
-                        )}
-                      </div>
-                      {renderDescription(item.description, false)}
-                    </div>
-                  </div>
-                );
-              }
-
-              return (
-                <div key={item.id} data-pb-scope="">
-                  <div
-                    data-pb="keep"
-                    className={
-                      c.entries.datePos === 'below' || inverted
-                        ? 'flex flex-col'
-                        : 'flex items-baseline justify-between gap-3 flex-wrap'
-                    }
-                  >
-                    <div style={{ fontSize: `${entryHeaderPt}pt` }}>
-                      <span className={`font-bold ${inverted ? 'text-white' : 'text-slate-900'}`}>{item.role}</span>
-                      {item.org && (
-                        <span
-                          className={
-                            c.entries.italicCompany
-                              ? `italic ${inverted ? 'text-white/85' : 'text-slate-700'}`
-                              : inverted
-                              ? 'text-white/85'
-                              : 'text-slate-700'
-                          }
-                        >
-                          {item.role ? ', ' : ''}
-                          {item.org}
-                        </span>
-                      )}
-                    </div>
-                    {metaRight && (
-                      <div className={`text-[0.92em] shrink-0 ${inverted ? 'text-white/70' : 'text-slate-600'}`}>{metaRight}</div>
-                    )}
-                  </div>
-                  {renderDescription(item.description, inverted)}
-                </div>
-              );
-            })}
-          </div>
-        )}
+        {sec.items && renderEntries(sec, opts, inverted)}
       </section>
     );
   };
@@ -1537,7 +1659,7 @@ function ResumePreview({ resume, zoom = 1, printable = true }) {
   const isBorderAccent = c.colors.applyTo === 'border';
   const photoRadius = c.photo.shape === 'circle' ? '9999px' : c.photo.shape === 'rounded' ? '12px' : '2px';
 
-  const visibleSections = sections.filter(isSectionVisible);
+  const visibleSections = sections.filter(isShownInBody);
   const mainSections = visibleSections.filter((s) => s.column !== 'sidebar');
   const sidebarSections = visibleSections.filter((s) => s.column === 'sidebar');
 
@@ -1582,6 +1704,9 @@ function ResumePreview({ resume, zoom = 1, printable = true }) {
                 {personal.title}
               </div>
             )}
+            {headerSummaries.map((sec) => (
+              <p key={sec.id} data-testid="header-summary" className="mt-2 text-[0.92em]">{renderInlineRichText(sec.summaryText)}</p>
+            ))}
           </div>
 
           {personal.photo && (
@@ -1764,6 +1889,17 @@ function ResumePreview({ resume, zoom = 1, printable = true }) {
                 })}
               </div>
             )}
+
+            {headerSummaries.map((sec) => (
+              <p
+                key={sec.id}
+                data-testid="header-summary"
+                className="mt-2"
+                style={{ color: headerLightText ? 'rgba(255,255,255,0.92)' : '#1e293b' }}
+              >
+                {renderInlineRichText(sec.summaryText)}
+              </p>
+            ))}
           </div>
 
           {photoPos !== 'top' && photoEl}
@@ -1850,6 +1986,8 @@ function ResumeFlowStudio() {
   const [editingSubheadingId, setEditingSubheadingId] = useState(null);
   const [headingEditorOpen, setHeadingEditorOpen] = useState(false);
   const [activeCustomizeNav, setActiveCustomizeNav] = useState('document');
+  const [fontPreview, setFontPreview] = useState(null);
+  const [sectionCustomOpen, setSectionCustomOpen] = useState(true);
   const subheadingSensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
 
   useEffect(() => {
@@ -2162,6 +2300,16 @@ function ResumeFlowStudio() {
     }
   }, [experienceEntries, selectedEntryKey]);
 
+  // Fonts beyond the starting set are fetched the first time a resume or a preview uses them.
+  useEffect(() => {
+    resumes.forEach((r) => {
+      ensureFontLoaded(r?.customize?.font?.body);
+      ensureFontLoaded(r?.customize?.font?.name);
+    });
+    ensureFontLoaded(fontPreview?.body);
+    ensureFontLoaded(fontPreview?.name);
+  }, [resumes, fontPreview]);
+
   const patchCustomize = (sectionKey, patchObj) => {
     updateActiveResume((r) => ({
       ...r,
@@ -2264,14 +2412,11 @@ function ResumeFlowStudio() {
     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
-  const moveSection = (idx, dir) => {
-    updateActiveResume((r) => {
-      const next = [...r.sections];
-      const target = idx + dir;
-      if (target < 0 || target >= next.length) return r;
-      [next[idx], next[target]] = [next[target], next[idx]];
-      return { ...r, sections: next };
-    });
+  const patchSectionOptions = (sectionId, patch) => {
+    updateActiveResume((r) => ({
+      ...r,
+      sections: r.sections.map((s) => (s.id === sectionId ? { ...s, options: { ...(s.options || {}), ...patch } } : s)),
+    }));
   };
 
   const addNewSection = (option) => {
@@ -2547,6 +2692,8 @@ function ResumeFlowStudio() {
   };
 
   const c = activeResume.customize;
+  // A font being pointed at is shown on the resume without being saved.
+  const shownResume = fontPreview ? { ...activeResume, customize: { ...c, font: { ...c.font, ...fontPreview } } } : activeResume;
 
   return (
     <div className="min-h-screen bg-[#FBF8F6] text-[#18152B] flex flex-col font-sans">
@@ -3671,38 +3818,28 @@ function ResumeFlowStudio() {
 
                   <div>
                     <label className="block text-xs font-bold text-[#18152B] mb-2">Section Order & Column</label>
-                    <div className="space-y-1.5">
-                      {activeResume.sections.map((sec, idx) => (
-                        <div key={sec.id} className="px-3 py-2 rounded-xl bg-[#F3F2F7] flex items-center justify-between gap-2 text-xs">
-                          <span className="font-semibold text-[#18152B] truncate">{sec.title}</span>
-                          <div className="flex items-center gap-1 shrink-0">
-                            {(c.layout.columns === 'two' || c.layout.columns === 'mix') && (
-                              <button
-                                onClick={() =>
-                                  updateActiveResume((r) => ({
-                                    ...r,
-                                    sections: r.sections.map((s) =>
-                                      s.id === sec.id ? { ...s, column: s.column === 'sidebar' ? 'main' : 'sidebar' } : s
-                                    ),
-                                  }))
-                                }
-                                className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
-                                  sec.column === 'sidebar' ? 'bg-[#5B45FF] text-white' : 'bg-white text-slate-600 border border-slate-200'
-                                }`}
-                              >
-                                {sec.column === 'sidebar' ? 'Side' : 'Main'}
-                              </button>
-                            )}
-                            <button onClick={() => moveSection(idx, -1)} disabled={idx === 0} className="p-1 text-slate-500 hover:text-[#18152B] disabled:opacity-25">
-                              <ChevronUp className="w-3.5 h-3.5" />
-                            </button>
-                            <button onClick={() => moveSection(idx, 1)} disabled={idx === activeResume.sections.length - 1} className="p-1 text-slate-500 hover:text-[#18152B] disabled:opacity-25">
-                              <ChevronDown className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
+                    <SectionOrderList
+                      sections={activeResume.sections}
+                      showColumn={c.layout.columns === 'two' || c.layout.columns === 'mix'}
+                      renderIcon={(sec) => getSectionIcon(sec.kind || sec.type, 'w-4 h-4')}
+                      isShown={isSectionVisible}
+                      onReorder={(ids) => updateActiveResume((r) => ({ ...r, sections: applyLayoutRowOrder(r.sections, ids) }))}
+                      onToggleColumn={(id) =>
+                        updateActiveResume((r) => ({
+                          ...r,
+                          sections: r.sections.map((s) => (s.id === id ? { ...s, column: s.column === 'sidebar' ? 'main' : 'sidebar' } : s)),
+                        }))
+                      }
+                      onAddBreak={() => {
+                        if (activeResume.sections.length === 0) {
+                          showToast('Add a section first');
+                          return;
+                        }
+                        updateActiveResume((r) => ({ ...r, sections: addPageBreak(r.sections) }));
+                        showToast('Page break added at the bottom. Drag it under a section.');
+                      }}
+                      onRemoveBreak={(id) => updateActiveResume((r) => ({ ...r, sections: removePageBreak(r.sections, id) }))}
+                    />
                   </div>
                 </div>
 
@@ -3809,19 +3946,19 @@ function ResumeFlowStudio() {
                 {/* 8. FONT */}
                 <div id="cust-font" className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-3">
                   <h2 className="text-lg font-extrabold text-[#18152B]">Font</h2>
-                  <div>
-                    <label className="block text-xs font-bold text-[#18152B] mb-1">Body Font</label>
-                    <select value={c.font.body} onChange={(e) => patchCustomize('font', { body: e.target.value })} className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:border-[#5B45FF]">
-                      {CURATED_FONTS.map((f) => <option key={f} value={f}>{f}</option>)}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold text-[#18152B] mb-1">Name Font</label>
-                    <select value={c.font.name} onChange={(e) => patchCustomize('font', { name: e.target.value })} className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:border-[#5B45FF]">
-                      <option value="same">Same as body font</option>
-                      {CURATED_FONTS.map((f) => <option key={f} value={f}>{f}</option>)}
-                    </select>
-                  </div>
+                  <FontPicker
+                    label="Body Font"
+                    value={c.font.body}
+                    onSelect={(font) => patchCustomize('font', { body: font })}
+                    onPreview={(font) => setFontPreview(font ? { body: font } : null)}
+                  />
+                  <FontPicker
+                    label="Name Font"
+                    value={c.font.name}
+                    sameOption={{ value: 'same', label: 'Same as body font', previewFont: c.font.body }}
+                    onSelect={(font) => patchCustomize('font', { name: font })}
+                    onPreview={(font) => setFontPreview(font ? { name: font } : null)}
+                  />
                 </div>
 
                 {/* 9. COLORS */}
@@ -3947,29 +4084,112 @@ function ResumeFlowStudio() {
                   />
                 </div>
 
-                {/* 14. SECTIONS */}
-                <div id="cust-sections" className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-4">
-                  <h2 className="text-lg font-extrabold text-[#18152B]">Sections</h2>
-                  <div>
-                    <label className="block text-xs font-bold text-[#18152B] mb-2">Skills Display</label>
-                    <div className="grid grid-cols-3 gap-2">
-                      {[{ id: 'inline', label: 'Comma' }, { id: 'pills', label: 'Pills' }, { id: 'grid', label: 'Grid' }].map((opt) => (
-                        <button key={opt.id} onClick={() => patchCustomize('sections', { skillsFormat: opt.id })} className={`py-2 rounded-xl border text-xs font-semibold transition ${c.sections.skillsFormat === opt.id ? 'border-[#5B45FF] bg-[#F3F0FF] text-[#5B45FF]' : 'border-slate-200 text-slate-600'}`}>
-                          {opt.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold text-[#18152B] mb-2">Bullet Style</label>
-                    <div className="grid grid-cols-4 gap-2">
-                      {['•', '▪', '–', '▸'].map((b) => (
-                        <button key={b} onClick={() => patchCustomize('sections', { bulletStyle: b })} className={`py-2 rounded-xl border text-sm font-bold transition ${c.sections.bulletStyle === b ? 'border-[#5B45FF] bg-[#F3F0FF] text-[#5B45FF]' : 'border-slate-200 text-slate-600'}`}>
-                          {b}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
+                {/* 14. SECTION CUSTOMISATIONS */}
+                <div id="cust-sections" className="space-y-3">
+                  <button
+                    type="button"
+                    onClick={() => setSectionCustomOpen((open) => !open)}
+                    aria-expanded={sectionCustomOpen}
+                    className="w-full bg-white rounded-2xl border border-[#ECE7E4] shadow-xs px-5 py-4 flex items-center justify-between gap-3 text-left"
+                  >
+                    <h2 className="text-lg font-extrabold text-[#18152B]">Section Customisations</h2>
+                    <ChevronDown className={`w-4 h-4 shrink-0 text-slate-600 transition ${sectionCustomOpen ? 'rotate-180' : ''}`} />
+                  </button>
+
+                  {sectionCustomOpen && (
+                    <>
+                      {activeResume.sections.filter((sec) => hasSectionControls(sec.type)).map((sec) => {
+                        const controls = sectionControls(sec.type);
+                        const opts = resolveSectionOptions(sec, c.sections.skillsFormat);
+                        const choice = (on) => `rounded-xl border text-xs font-semibold transition ${on ? 'border-[#5B45FF] bg-[#F3F0FF] text-[#5B45FF]' : 'border-slate-200 text-slate-600 hover:bg-slate-50'}`;
+                        const check = (label, checked, key) => (
+                          <label className="flex items-center gap-2.5 text-xs cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={(e) => patchSectionOptions(sec.id, { [key]: e.target.checked })}
+                              className="w-4 h-4 rounded accent-[#5B45FF]"
+                            />
+                            <span className="font-medium text-slate-700">{label}</span>
+                          </label>
+                        );
+                        return (
+                          <div key={sec.id} role="group" aria-label={`${sec.title} customisations`} className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-3">
+                            <h3 className="text-base font-extrabold text-[#18152B] wrap-break-word">{sec.title}</h3>
+
+                            {controls.summary && (
+                              <div className="space-y-2.5">
+                                {check('Display summary as part of header', opts.inHeader, 'inHeader')}
+                                {check('Show summary heading', opts.showHeading, 'showHeading')}
+                              </div>
+                            )}
+
+                            {controls.order && (
+                              <div>
+                                <span className="block text-xs font-bold text-[#18152B] mb-2">{controls.order.label}</span>
+                                <div className="grid grid-cols-2 gap-2">
+                                  {[{ id: 'title-first', label: controls.order.titleFirst }, { id: 'org-first', label: controls.order.orgFirst }].map((opt) => (
+                                    <button key={opt.id} type="button" aria-pressed={opts.order === opt.id} onClick={() => patchSectionOptions(sec.id, { order: opt.id })} className={`py-2 px-1 ${choice(opts.order === opt.id)}`}>
+                                      {opt.label}
+                                    </button>
+                                  ))}
+                                </div>
+                              </div>
+                            )}
+
+                            {controls.promotions && (
+                              <div>
+                                <span className="block text-xs font-bold text-[#18152B] mb-2">Employment History</span>
+                                {check('Group promotions', opts.groupPromotions, 'groupPromotions')}
+                                <p className="mt-1.5 text-[11px] text-slate-500 leading-snug">Roles that follow each other at the same employer are shown under one employer name.</p>
+                              </div>
+                            )}
+
+                            {controls.formats.length > 0 && (
+                              <div className="flex flex-wrap gap-2">
+                                {controls.formats.map((format) => (
+                                  <button key={format} type="button" aria-pressed={opts.format === format} onClick={() => patchSectionOptions(sec.id, { format })} className={`py-2 px-3 ${choice(opts.format === format)}`}>
+                                    {FORMAT_LABELS[format]}
+                                  </button>
+                                ))}
+                              </div>
+                            )}
+
+                            {(opts.format === 'grid' || opts.format === 'level') && (
+                              <div className="grid grid-cols-4 gap-2">
+                                {[1, 2, 3, 4].map((n) => (
+                                  <button
+                                    key={n}
+                                    type="button"
+                                    aria-pressed={opts.columns === n}
+                                    aria-label={`${n} ${n === 1 ? 'column' : 'columns'}`}
+                                    title={`${n} ${n === 1 ? 'column' : 'columns'}`}
+                                    onClick={() => patchSectionOptions(sec.id, { columns: n })}
+                                    className={`py-2.5 flex items-center justify-center gap-[2px] ${choice(opts.columns === n)}`}
+                                  >
+                                    {Array.from({ length: n }, (_, i) => (
+                                      <span key={i} className="h-3 rounded-[1px] bg-current" style={{ width: `${Math.max(4, 18 / n - 1)}px` }} />
+                                    ))}
+                                  </button>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+
+                      <div className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5">
+                        <span className="block text-xs font-bold text-[#18152B] mb-2">Bullet Style</span>
+                        <div className="grid grid-cols-4 gap-2">
+                          {['•', '▪', '–', '▸'].map((b) => (
+                            <button key={b} onClick={() => patchCustomize('sections', { bulletStyle: b })} className={`py-2 rounded-xl border text-sm font-bold transition ${c.sections.bulletStyle === b ? 'border-[#5B45FF] bg-[#F3F0FF] text-[#5B45FF]' : 'border-slate-200 text-slate-600'}`}>
+                              {b}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    </>
+                  )}
                 </div>
 
                 {/* Floating Undo / Redo Pill */}
@@ -4325,7 +4545,7 @@ function ResumeFlowStudio() {
               </button>
             </div>
             <div className="pb-20 flex justify-center w-full print:block print:pb-0">
-              <ResumePreview resume={activeResume} zoom={zoom} />
+              <ResumePreview resume={shownResume} zoom={zoom} />
             </div>
           </main>
         </div>
