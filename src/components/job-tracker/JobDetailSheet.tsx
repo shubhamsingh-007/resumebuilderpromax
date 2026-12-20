@@ -148,6 +148,12 @@ export function JobDetailSheet({
   const [savingOffer, setSavingOffer] = useState(false);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [pendingEntryDelete, setPendingEntryDelete] = useState<{
+    title: string;
+    description: string;
+    onConfirm: () => Promise<void>;
+  } | null>(null);
+  const [deletingEntry, setDeletingEntry] = useState(false);
 
   // Core editable fields
   const [title, setTitle] = useState("");
@@ -259,6 +265,7 @@ export function JobDetailSheet({
       setContactFormOpen(false);
       setInterviewFormOpen(false);
       setPreviewUrl(null);
+      setPendingEntryDelete(null);
     }
   }, [open, jobId, refreshToken]);
 
@@ -444,6 +451,17 @@ export function JobDetailSheet({
       onOpenChange(false);
     } finally {
       setDeleting(false);
+    }
+  };
+
+  const handleConfirmEntryDelete = async () => {
+    if (!pendingEntryDelete) return;
+    setDeletingEntry(true);
+    try {
+      await pendingEntryDelete.onConfirm();
+      setPendingEntryDelete(null);
+    } finally {
+      setDeletingEntry(false);
     }
   };
 
@@ -829,10 +847,16 @@ export function JobDetailSheet({
                               size="icon"
                               className="h-7 w-7 text-slate-400 hover:text-rose-600"
                               aria-label={`Delete ${c.name}`}
-                              onClick={async () => {
-                                await onDeleteContact(c.id, bundle.job.id);
-                                await reload(bundle.job.id);
-                              }}
+                              onClick={() =>
+                                setPendingEntryDelete({
+                                  title: `Delete contact "${c.name}"?`,
+                                  description: `This will permanently remove ${c.name} from this job's contacts. This cannot be undone.`,
+                                  onConfirm: async () => {
+                                    await onDeleteContact(c.id, bundle.job.id);
+                                    await reload(bundle.job.id);
+                                  },
+                                })
+                              }
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </Button>
@@ -955,10 +979,16 @@ export function JobDetailSheet({
                               size="icon"
                               className="h-7 w-7 text-slate-400 hover:text-rose-600"
                               aria-label={`Delete ${round.round_type}`}
-                              onClick={async () => {
-                                await onDeleteInterview(round.id, bundle.job.id);
-                                await reload(bundle.job.id);
-                              }}
+                              onClick={() =>
+                                setPendingEntryDelete({
+                                  title: `Delete "${round.round_type}"?`,
+                                  description: `This will permanently remove the "${round.round_type}" interview round and its notes. This cannot be undone.`,
+                                  onConfirm: async () => {
+                                    await onDeleteInterview(round.id, bundle.job.id);
+                                    await reload(bundle.job.id);
+                                  },
+                                })
+                              }
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </Button>
@@ -1172,10 +1202,16 @@ export function JobDetailSheet({
                             size="icon"
                             className="h-7 w-7 text-slate-400 hover:text-rose-600"
                             aria-label={`Delete ${att.file_name}`}
-                            onClick={async () => {
-                              await onDeleteAttachment(att.id, bundle.job.id);
-                              await reload(bundle.job.id);
-                            }}
+                            onClick={() =>
+                              setPendingEntryDelete({
+                                title: `Delete "${att.file_name}"?`,
+                                description: `This will permanently delete the attached file "${att.file_name}". This cannot be undone.`,
+                                onConfirm: async () => {
+                                  await onDeleteAttachment(att.id, bundle.job.id);
+                                  await reload(bundle.job.id);
+                                },
+                              })
+                            }
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </Button>
@@ -1243,6 +1279,39 @@ export function JobDetailSheet({
             </Button>
             <Button type="button" variant="destructive" onClick={handleConfirmDelete} disabled={deleting}>
               {deleting ? "Deleting…" : "Delete Permanently"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Entry Delete Confirmation (Contacts, Interviews, Attachments) */}
+      <Dialog
+        open={Boolean(pendingEntryDelete)}
+        onOpenChange={(next) => {
+          if (!next && !deletingEntry) setPendingEntryDelete(null);
+        }}
+      >
+        <DialogContent className="w-[calc(100%-1.5rem)] max-w-sm">
+          <DialogHeader>
+            <DialogTitle>{pendingEntryDelete?.title}</DialogTitle>
+            <DialogDescription>{pendingEntryDelete?.description}</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setPendingEntryDelete(null)}
+              disabled={deletingEntry}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={handleConfirmEntryDelete}
+              disabled={deletingEntry}
+            >
+              {deletingEntry ? "Deleting…" : "Delete"}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -1,6 +1,6 @@
 import * as React from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Download, Loader2, Palette, RotateCcw, X, ZoomIn, ZoomOut } from "lucide-react";
+import { Download, Palette, RotateCcw, X, ZoomIn, ZoomOut } from "lucide-react";
 
 import { ResponsiveModal } from "@/components/ui/responsive-modal";
 
@@ -46,26 +46,35 @@ export function MobilePreviewModal({
   renderPreview,
 }: MobilePreviewModalProps) {
   const stageRef = useRef<HTMLDivElement>(null);
-  const [fitScale, setFitScale] = useState(0.42);
+  const pageWidthPx = (pageFormat === "Letter" ? 215.9 : 210) * MM_TO_PX;
+  const computeInitialFit = () => {
+    if (typeof window === "undefined") return 0.42;
+    const availW = Math.max(240, window.innerWidth - 24);
+    return Math.min(1.1, Math.max(0.25, availW / pageWidthPx));
+  };
+  const [fitScale, setFitScale] = useState(computeInitialFit);
   const [zoomMultiplier, setZoomMultiplier] = useState(1);
   const [pageCount, setPageCount] = useState(1);
   const [currentPage, setCurrentPage] = useState(1);
-  const [ready, setReady] = useState(false);
 
   // Pinch & double-tap tracking refs
   const pinchStartDistRef = useRef<number | null>(null);
   const pinchStartMultRef = useRef(1);
   const lastTapTimeRef = useRef(0);
 
-  const pageWidthPx = (pageFormat === "Letter" ? 215.9 : 210) * MM_TO_PX;
   const effectiveZoom = Number((fitScale * zoomMultiplier).toFixed(3));
   const isZoomed = zoomMultiplier > 1.02;
 
   // Measure available width and recompute fit-to-width on resize / orientation change
   const recomputeFit = useCallback(() => {
     const el = stageRef.current;
-    if (!el) return;
-    const availW = Math.max(240, el.clientWidth - 24);
+    const width =
+      el && el.clientWidth > 0
+        ? el.clientWidth
+        : typeof window !== "undefined"
+          ? window.innerWidth
+          : 390;
+    const availW = Math.max(240, width - 24);
     const nextFit = Math.min(1.1, Math.max(0.25, availW / pageWidthPx));
     setFitScale(nextFit);
   }, [pageWidthPx]);
@@ -74,14 +83,13 @@ export function MobilePreviewModal({
     if (!open) {
       setZoomMultiplier(1);
       setCurrentPage(1);
-      setReady(false);
       return;
     }
 
     // Measure immediately and observe resizes / orientation changes
+    recomputeFit();
     const raf = window.requestAnimationFrame(() => {
       recomputeFit();
-      setReady(true);
     });
 
     const el = stageRef.current;
@@ -262,22 +270,10 @@ export function MobilePreviewModal({
           WebkitOverflowScrolling: "touch",
         }}
       >
-        {!ready && (
-          <div
-            role="status"
-            aria-live="polite"
-            className="flex flex-col items-center justify-center gap-2 py-20 text-sm text-muted-foreground"
-          >
-            <Loader2 className="h-5 w-5 animate-spin text-[#5B45FF]" />
-            <span>Preparing preview…</span>
-          </div>
-        )}
-
         {/* Resume page always renders with real export colors (never inverted in dark mode) */}
         <div
-          className={`flex ${isZoomed ? "justify-start" : "justify-center"} w-full min-w-max mx-auto transition-opacity duration-150 ${
-            ready ? "opacity-100" : "opacity-0"
-          }`}
+          className="flex justify-center mx-auto"
+          style={{ width: `${Math.ceil(pageWidthPx * effectiveZoom)}px` }}
         >
           {open ? renderPreview({ zoom: effectiveZoom, onPageCountChange: setPageCount }) : null}
         </div>

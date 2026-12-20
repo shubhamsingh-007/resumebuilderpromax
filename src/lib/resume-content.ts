@@ -92,8 +92,60 @@ export function reorderSectionSubheadings<T extends ResumeContentSection>(
 }
 
 // ---------------------------------------------------------------------------
-// Section order and page breaks (Customize → Layout)
+// Section order, columns, header position, and page breaks (Customize → Layout)
 // ---------------------------------------------------------------------------
+
+export type ColumnMode = "one" | "two" | "mix";
+export type HeaderPosition = "top" | "left" | "right";
+export type SectionColumn = "left" | "right" | "full";
+
+export interface LayoutConfig {
+  columns: ColumnMode;
+  headerPosition: HeaderPosition;
+  leftWidth: number;
+}
+
+export const DEFAULT_LEFT_WIDTH = 50;
+export const MIN_LEFT_WIDTH = 25;
+export const MAX_LEFT_WIDTH = 75;
+
+export function clampLeftWidth(value: unknown, fallback = DEFAULT_LEFT_WIDTH): number {
+  const num = typeof value === "number" ? value : Number(value);
+  if (!Number.isFinite(num)) return fallback;
+  return Math.min(MAX_LEFT_WIDTH, Math.max(MIN_LEFT_WIDTH, Math.round(num)));
+}
+
+export function normalizeLayoutConfig(raw?: Partial<LayoutConfig> | null): LayoutConfig {
+  const columns: ColumnMode =
+    raw?.columns === "two" || raw?.columns === "mix" || raw?.columns === "one"
+      ? raw.columns
+      : "one";
+  const headerPosition: HeaderPosition =
+    raw?.headerPosition === "left" || raw?.headerPosition === "right" || raw?.headerPosition === "top"
+      ? raw.headerPosition
+      : "top";
+  const leftWidth = clampLeftWidth(raw?.leftWidth, DEFAULT_LEFT_WIDTH);
+  return { columns, headerPosition, leftWidth };
+}
+
+/**
+ * Resolves a section's stored `column` (including legacy `'main' | 'sidebar'` values)
+ * into a canonical `'left' | 'right' | 'full'` slot for the active column mode.
+ */
+export function resolveSectionColumn(
+  column: string | undefined,
+  mode: ColumnMode,
+): SectionColumn {
+  if (mode === "one") return "full";
+  if (mode === "two") {
+    if (column === "left" || column === "sidebar") return "left";
+    return "right";
+  }
+  // mode === "mix"
+  if (column === "left" || column === "sidebar") return "left";
+  if (column === "right") return "right";
+  return "full";
+}
 
 export interface LayoutSection {
   id: string;
@@ -108,7 +160,11 @@ export interface LayoutRow {
   sectionId: string;
 }
 
-const PAGE_BREAK_PREFIX = "page-break:";
+export const PAGE_BREAK_PREFIX = "page-break:";
+
+export function isPageBreakRowId(id: string): boolean {
+  return id.startsWith(PAGE_BREAK_PREFIX);
+}
 
 /** The rows of the order list: every section, with a page-break row under each section that has one. */
 export function sectionLayoutRows(sections: LayoutSection[]): LayoutRow[] {
@@ -147,6 +203,103 @@ export function applyLayoutRowOrder<T extends LayoutSection>(sections: T[], orde
   return ordered.map((section) => ({ ...section, pageBreakAfter: breakAfter.has(section.id) }));
 }
 
+/**
+ * Applies a two-column dragged order where leftIds and rightIds contain section IDs
+ * and optional `page-break:<sectionId>` rows for each column.
+ */
+export function applyTwoColumnOrder<T extends LayoutSection>(
+  sections: T[],
+  leftIds: string[],
+  rightIds: string[],
+): T[] {
+  const byId = new Map(sections.map((section) => [section.id, section]));
+  const buildColumn = (ids: string[], column: "left" | "right"): T[] => {
+    const colOrdered: T[] = [];
+    const breakAfter = new Set<string>();
+    let leadingBreak = false;
+    for (const id of ids) {
+      if (id.startsWith(PAGE_BREAK_PREFIX)) {
+        const above = colOrdered[colOrdered.length - 1];
+        if (above) breakAfter.add(above.id);
+        else leadingBreak = true;
+        continue;
+      }
+      const sec = byId.get(id);
+      if (!sec) continue;
+      byId.delete(id);
+      colOrdered.push({ ...sec, column });
+    }
+    const first = colOrdered[0];
+    if (leadingBreak && first) breakAfter.add(first.id);
+    return colOrdered.map((sec) => ({ ...sec, pageBreakAfter: breakAfter.has(sec.id) }));
+  };
+
+  const leftSections = buildColumn(leftIds, "left");
+  const rightSections = buildColumn(rightIds, "right");
+  const remaining = [...byId.values()];
+  return [...leftSections, ...rightSections, ...remaining];
+}
+
+/**
+ * Moves a section (or page break) to a target slot in Mix mode, setting its column
+ * to `'full' | 'left' | 'right'` and placing it at `insertIndex` within the section list.
+ */
+export function moveItemToMixSlot<T extends LayoutSection>(
+  sections: T[],
+  activeId: string,
+  targetColumn: SectionColumn,
+  insertIndex: number,
+): T[] {
+  if (activeId.startsWith(PAGE_BREAK_PREFIX)) {
+    const sourceSectionId = activeId.slice(PAGE_BREAK_PREFIX.length);
+    const cleared = sections.map((s) =>
+      s.id === sourceSectionId ? { ...s, pageBreakAfter: false } : s,
+    );
+    const targetIdx = Math.max(0, Math.min(cleared.length - 1, insertIndex - 1));
+    return cleared.map((s, idx) => (idx === targetIdx ? { ...s, pageBreakAfter: true } : s));
+  }
+
+  const fromIdx = sections.findIndex((s) => s.id === activeId);
+  const existing = fromIdx >= 0 ? sections[fromIdx] : undefined;
+  if (!existing) return sections;
+  const item: T = { ...existing, column: targetColumn };
+  const without = [...sections.slice(0, fromIdx), ...sections.slice(fromIdx + 1)];
+  const adjustedIndex = fromIdx < insertIndex ? insertIndex - 1 : insertIndex;
+  const clamped = Math.max(0, Math.min(without.length, adjustedIndex));
+  without.splice(clamped, 0, item);
+  return without;
+}
+
+export type MixBand<T extends LayoutSection> =
+  | { kind: "full"; section: T }
+  | { kind: "pair"; left: T[]; right: T[] };
+
+/**
+ * Groups sections in order into full-width and two-column bands for Mix layout rendering.
+ */
+export function buildMixBands<T extends LayoutSection>(sections: T[]): MixBand<T>[] {
+  const bands: MixBand<T>[] = [];
+  for (const section of sections) {
+    const col = resolveSectionColumn(section.column, "mix");
+    if (col === "full") {
+      bands.push({ kind: "full", section });
+    } else {
+      const last = bands[bands.length - 1];
+      if (last && last.kind === "pair") {
+        if (col === "left") last.left.push(section);
+        else last.right.push(section);
+      } else {
+        bands.push({
+          kind: "pair",
+          left: col === "left" ? [section] : [],
+          right: col === "right" ? [section] : [],
+        });
+      }
+    }
+  }
+  return bands;
+}
+
 /** Adds a page break under the lowest section that has none yet. */
 export function addPageBreak<T extends LayoutSection>(sections: T[]): T[] {
   let target = -1;
@@ -168,7 +321,8 @@ export function removePageBreak<T extends LayoutSection>(sections: T[], sectionI
 /**
  * Ids of the sections that start a new page: the next shown section after a page break.
  * With `splitColumns`, a break only affects sections in the same column as the one it sits under;
- * with `firstSpansColumns`, the first shown section sits above both columns.
+ * with `firstSpansColumns`, the first shown section (or any section with `column: "full"` in mix mode)
+ * sits above both columns and breaks both.
  */
 export function sectionsStartingNewPage<T extends LayoutSection>(
   sections: T[],
@@ -176,28 +330,44 @@ export function sectionsStartingNewPage<T extends LayoutSection>(
   splitColumns: boolean,
   firstSpansColumns = false,
 ): string[] {
-  const columnOf = (section: T) =>
-    splitColumns && section.column === "sidebar" ? "sidebar" : "main";
+  const columnOf = (section: T): "left" | "right" | "full" => {
+    if (!splitColumns) return "right";
+    if (section.column === "full") return "full";
+    if (section.column === "sidebar" || section.column === "left") return "left";
+    return "right";
+  };
   const pending = new Set<string>();
   const started = new Set<string>();
   const result: string[] = [];
   let firstShown = true;
   for (const section of sections) {
     const column = columnOf(section);
-    const spansBoth = splitColumns && firstSpansColumns && firstShown && isShown(section);
+    const spansBoth =
+      splitColumns &&
+      (column === "full" || (firstSpansColumns && firstShown && isShown(section)));
     if (isShown(section)) {
-      if (pending.has(column) && started.has(column)) result.push(section.id);
-      pending.delete(column);
-      started.add(column);
+      if (spansBoth) {
+        if ((pending.has("left") && started.has("left")) || (pending.has("right") && started.has("right"))) {
+          result.push(section.id);
+        }
+        pending.delete("left");
+        pending.delete("right");
+        started.add("left");
+        started.add("right");
+      } else {
+        if (pending.has(column) && started.has(column)) result.push(section.id);
+        pending.delete(column);
+        started.add(column);
+      }
     }
     if (section.pageBreakAfter) {
-      pending.add(column);
-      // The mix layout's first section sits above both columns, so its break moves both.
       if (spansBoth) {
-        pending.add("main");
-        pending.add("sidebar");
-        started.add("main");
-        started.add("sidebar");
+        pending.add("left");
+        pending.add("right");
+        started.add("left");
+        started.add("right");
+      } else {
+        pending.add(column);
       }
     }
     if (isShown(section)) firstShown = false;

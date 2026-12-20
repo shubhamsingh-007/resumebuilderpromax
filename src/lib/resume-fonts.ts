@@ -63,7 +63,14 @@ export function fontStack(name: string): string {
 
 export function fontStylesheetUrl(name: string): string {
   const family = name.trim().replace(/\s+/g, "+");
-  return `https://fonts.googleapis.com/css2?family=${family}:ital,wght@0,400;0,600;0,700;1,400&display=swap`;
+  return `https://fonts.googleapis.com/css2?family=${family}:ital,wght@0,400;0,600;0,700;1,400;1,700&display=swap`;
+}
+
+export function bundledFontsStylesheetUrl(): string {
+  const families = RESUME_FONTS.filter((f) => f.bundled)
+    .map((f) => `family=${f.name.trim().replace(/\s+/g, "+")}:ital,wght@0,400;0,600;0,700;1,400;1,700`)
+    .join("&");
+  return `https://fonts.googleapis.com/css2?${families}&display=swap`;
 }
 
 /** Loads a font the first time it is needed; safe to call repeatedly. */

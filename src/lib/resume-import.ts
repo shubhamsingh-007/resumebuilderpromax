@@ -46,12 +46,35 @@ async function pdfText(data: ArrayBuffer): Promise<string> {
   for (let n = 1; n <= pdf.numPages; n += 1) {
     const page = await pdf.getPage(n);
     const content = await page.getTextContent();
-    let text = "";
+    // Reconstruct visual lines using PDF text item coordinates (y desc, x asc)
+    const positioned: { str: string; x: number; y: number }[] = [];
     for (const item of content.items) {
-      if (!("str" in item)) continue;
-      text += item.str + (item.hasEOL ? "\n" : "");
+      if (!("str" in item) || !item.str.trim()) continue;
+      const transform = Array.isArray(item.transform) ? item.transform : [1, 0, 0, 1, 0, 0];
+      positioned.push({
+        str: item.str,
+        x: Number(transform[4] ?? 0),
+        y: Number(transform[5] ?? 0),
+      });
     }
-    pages.push(text);
+    positioned.sort((a, b) => (Math.abs(b.y - a.y) > 3 ? b.y - a.y : a.x - b.x));
+    const lines: string[] = [];
+    let currentY: number | null = null;
+    let currentLine: string[] = [];
+    for (const item of positioned) {
+      if (currentY === null || Math.abs(item.y - currentY) <= 3) {
+        currentLine.push(item.str);
+        if (currentY === null) currentY = item.y;
+      } else {
+        lines.push(currentLine.join(" ").replace(/\s+/g, " ").trim());
+        currentLine = [item.str];
+        currentY = item.y;
+      }
+    }
+    if (currentLine.length > 0) {
+      lines.push(currentLine.join(" ").replace(/\s+/g, " ").trim());
+    }
+    pages.push(lines.filter(Boolean).join("\n"));
   }
   return pages.join("\n");
 }

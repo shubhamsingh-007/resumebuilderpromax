@@ -1,9 +1,16 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  DEFAULT_LEFT_WIDTH,
   addPageBreak,
   applyLayoutRowOrder,
+  applyTwoColumnOrder,
+  buildMixBands,
+  clampLeftWidth,
+  moveItemToMixSlot,
+  normalizeLayoutConfig,
   removePageBreak,
+  resolveSectionColumn,
   sectionLayoutRows,
   sectionsStartingNewPage,
   type LayoutSection,
@@ -86,6 +93,64 @@ describe("section order and page breaks", () => {
     const g = { pageHeight: 1000, gap: 30, marginTop: 50, marginBottom: 50 };
     expect(computeBreakPush(400, g)).toBe(1030 + 50 - 400);
     expect(computeBreakPush(1080, g)).toBe(0);
+  });
+});
+
+describe("multi-column layout config, two-column & mix helpers", () => {
+  it("normalizes layout config and clamps leftWidth between 25% and 75%", () => {
+    expect(normalizeLayoutConfig(undefined)).toEqual({
+      columns: "one",
+      headerPosition: "top",
+      leftWidth: DEFAULT_LEFT_WIDTH,
+    });
+    expect(clampLeftWidth(10)).toBe(25);
+    expect(clampLeftWidth(95)).toBe(75);
+    expect(clampLeftWidth(51)).toBe(51);
+  });
+
+  it("maps legacy main/sidebar columns cleanly across one, two, and mix modes", () => {
+    expect(resolveSectionColumn("sidebar", "two")).toBe("left");
+    expect(resolveSectionColumn("main", "two")).toBe("right");
+    expect(resolveSectionColumn("main", "mix")).toBe("full");
+    expect(resolveSectionColumn("sidebar", "mix")).toBe("left");
+    expect(resolveSectionColumn("right", "mix")).toBe("right");
+    expect(resolveSectionColumn("left", "one")).toBe("full");
+  });
+
+  it("reorders sections across left and right columns while keeping page breaks attached", () => {
+    const list: LayoutSection[] = [
+      { id: "edu", column: "left" },
+      { id: "skills", column: "left", pageBreakAfter: true },
+      { id: "summary", column: "right" },
+      { id: "work", column: "right" },
+    ];
+    const next = applyTwoColumnOrder(list, ["edu", "work"], ["summary", "page-break:skills", "skills"]);
+    expect(next.filter((s) => s.column === "left").map((s) => s.id)).toEqual(["edu", "work"]);
+    expect(next.filter((s) => s.column === "right").map((s) => [s.id, Boolean(s.pageBreakAfter)])).toEqual([
+      ["summary", true],
+      ["skills", false],
+    ]);
+  });
+
+  it("groups mix sections into full-width and paired two-column bands and moves slots", () => {
+    const list: LayoutSection[] = [
+      { id: "summary", column: "full" },
+      { id: "edu", column: "left" },
+      { id: "skills", column: "right" },
+      { id: "certs", column: "full" },
+    ];
+    const bands = buildMixBands(list);
+    expect(bands).toHaveLength(3);
+    expect(bands[0]).toMatchObject({ kind: "full" });
+    expect(bands[1]).toMatchObject({
+      kind: "pair",
+      left: [{ id: "edu" }],
+      right: [{ id: "skills" }],
+    });
+    expect(bands[2]).toMatchObject({ kind: "full" });
+
+    const moved = moveItemToMixSlot(list, "certs", "left", 2);
+    expect(moved.find((s) => s.id === "certs")?.column).toBe("left");
   });
 });
 

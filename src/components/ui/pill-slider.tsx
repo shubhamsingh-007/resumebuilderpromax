@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Minus, Plus, RotateCcw } from "lucide-react";
+import { useIsDesktopLayout } from "@/hooks/use-media-query";
 
 export interface PillSliderProps {
   label: string;
@@ -81,6 +82,7 @@ export function PillSlider({
   const inputId = useId();
   const labelId = useId();
   const trackRef = useRef<HTMLDivElement>(null);
+  const isDesktop = useIsDesktopLayout();
   const [dragging, setDragging] = useState(false);
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
@@ -116,7 +118,7 @@ export function PillSlider({
   );
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (disabled || e.button !== 0) return;
+    if (disabled || e.button !== 0 || e.pointerType === "touch" || !isDesktop) return;
     e.preventDefault();
     const target = e.currentTarget;
     target.setPointerCapture?.(e.pointerId);
@@ -127,7 +129,7 @@ export function PillSlider({
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!dragging || disabled) return;
+    if (!dragging || disabled || e.pointerType === "touch" || !isDesktop) return;
     const next = valueFromClientX(e.clientX);
     if (next !== safeValue) onChange(next);
   };
@@ -294,7 +296,7 @@ export function PillSlider({
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
           onKeyDown={handleTrackKeyDown}
-          className="relative flex-1 h-11 lg:h-[34px] rounded-[10px] bg-[#F3F2F7] border border-[#E7E5F0] select-none touch-none cursor-pointer focus:outline-none"
+          className="relative flex-1 h-11 lg:h-[34px] rounded-[10px] bg-[#F3F2F7] border border-[#E7E5F0] select-none touch-pan-y lg:touch-none cursor-default lg:cursor-pointer focus:outline-none"
         >
           {/* Fixed 11 evenly-spaced decorative ticks behind thumb */}
           <div
