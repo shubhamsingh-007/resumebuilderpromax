@@ -29,6 +29,13 @@
       "when": 1797629000000,
       "tag": "0003_create_job_tracker",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797797027848,
+      "tag": "0004_apply_job_tracker_schema",
+      "breakpoints": true
     }
   ]
 }

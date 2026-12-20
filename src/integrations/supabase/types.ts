@@ -14,6 +14,440 @@ export type Database = {
   }
   public: {
     Tables: {
+      job_activity_events: {
+        Row: {
+          created_at: string
+          event_type: string
+          id: string
+          job_id: string
+          metadata: NonNullable<Json>
+          summary: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          event_type: string
+          id?: string
+          job_id: string
+          metadata?: NonNullable<Json>
+          summary: string
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          event_type?: string
+          id?: string
+          job_id?: string
+          metadata?: NonNullable<Json>
+          summary?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "job_activity_events_job_id_fkey"
+            columns: ["job_id"]
+            isOneToOne: false
+            referencedRelation: "jobs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      job_attachments: {
+        Row: {
+          category: string
+          created_at: string
+          file_name: string
+          id: string
+          job_id: string
+          mime_type: string
+          size_bytes: number
+          storage_path: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          category?: string
+          created_at?: string
+          file_name: string
+          id?: string
+          job_id: string
+          mime_type: string
+          size_bytes: number
+          storage_path: string
+          user_id?: string
+        }
+        Update: {
+          category?: string
+          created_at?: string
+          file_name?: string
+          id?: string
+          job_id?: string
+          mime_type?: string
+          size_bytes?: number
+          storage_path?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "job_attachments_job_id_fkey"
+            columns: ["job_id"]
+            isOneToOne: false
+            referencedRelation: "jobs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      job_contacts: {
+        Row: {
+          created_at: string
+          email: string
+          id: string
+          job_id: string
+          last_contacted_at: string | null
+          linkedin_url: string
+          name: string
+          notes: string
+          phone: string
+          role: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          email?: string
+          id?: string
+          job_id: string
+          last_contacted_at?: string | null
+          linkedin_url?: string
+          name: string
+          notes?: string
+          phone?: string
+          role?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          email?: string
+          id?: string
+          job_id?: string
+          last_contacted_at?: string | null
+          linkedin_url?: string
+          name?: string
+          notes?: string
+          phone?: string
+          role?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "job_contacts_job_id_fkey"
+            columns: ["job_id"]
+            isOneToOne: false
+            referencedRelation: "jobs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      job_interview_rounds: {
+        Row: {
+          created_at: string
+          follow_up_notes: string
+          format_or_link: string
+          id: string
+          interviewer: string
+          job_id: string
+          outcome: string
+          position: number
+          prep_notes: string
+          questions_asked: string
+          round_type: string
+          scheduled_at: string | null
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          follow_up_notes?: string
+          format_or_link?: string
+          id?: string
+          interviewer?: string
+          job_id: string
+          outcome?: string
+          position?: number
+          prep_notes?: string
+          questions_asked?: string
+          round_type: string
+          scheduled_at?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          follow_up_notes?: string
+          format_or_link?: string
+          id?: string
+          interviewer?: string
+          job_id?: string
+          outcome?: string
+          position?: number
+          prep_notes?: string
+          questions_asked?: string
+          round_type?: string
+          scheduled_at?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "job_interview_rounds_job_id_fkey"
+            columns: ["job_id"]
+            isOneToOne: false
+            referencedRelation: "jobs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      job_offers: {
+        Row: {
+          created_at: string
+          currency: string
+          expected_salary: number | null
+          id: string
+          job_id: string
+          negotiation_notes: string
+          offered_base: number | null
+          offered_benefits: string
+          offered_bonus: number | null
+          offered_equity: string
+          posted_salary_max: number | null
+          posted_salary_min: number | null
+          response_deadline: string | null
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          currency?: string
+          expected_salary?: number | null
+          id?: string
+          job_id: string
+          negotiation_notes?: string
+          offered_base?: number | null
+          offered_benefits?: string
+          offered_bonus?: number | null
+          offered_equity?: string
+          posted_salary_max?: number | null
+          posted_salary_min?: number | null
+          response_deadline?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          currency?: string
+          expected_salary?: number | null
+          id?: string
+          job_id?: string
+          negotiation_notes?: string
+          offered_base?: number | null
+          offered_benefits?: string
+          offered_bonus?: number | null
+          offered_equity?: string
+          posted_salary_max?: number | null
+          posted_salary_min?: number | null
+          response_deadline?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "job_offers_job_id_fkey"
+            columns: ["job_id"]
+            isOneToOne: true
+            referencedRelation: "jobs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      job_resume_snapshots: {
+        Row: {
+          captured_at: string
+          id: string
+          job_id: string
+          resume_id: string
+          resume_name: string
+          resume_revision: number
+          snapshot_data: NonNullable<Json>
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          captured_at?: string
+          id?: string
+          job_id: string
+          resume_id: string
+          resume_name: string
+          resume_revision?: number
+          snapshot_data: NonNullable<Json>
+          user_id?: string
+        }
+        Update: {
+          captured_at?: string
+          id?: string
+          job_id?: string
+          resume_id?: string
+          resume_name?: string
+          resume_revision?: number
+          snapshot_data?: NonNullable<Json>
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "job_resume_snapshots_job_id_fkey"
+            columns: ["job_id"]
+            isOneToOne: false
+            referencedRelation: "jobs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      job_stages: {
+        Row: {
+          color: string
+          created_at: string
+          id: string
+          is_applied_stage: boolean
+          name: string
+          position: number
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          color?: string
+          created_at?: string
+          id?: string
+          is_applied_stage?: boolean
+          name: string
+          position?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          color?: string
+          created_at?: string
+          id?: string
+          is_applied_stage?: boolean
+          name?: string
+          position?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      job_url_fetch_logs: {
+        Row: {
+          created_at: string
+          id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      jobs: {
+        Row: {
+          archived_at: string | null
+          company: string
+          created_at: string
+          date_applied: string | null
+          date_posted: string | null
+          description: string
+          id: string
+          job_type: string
+          location: string
+          next_follow_up_at: string | null
+          notes: string
+          position: number
+          priority: string
+          source_name: string
+          source_url: string
+          stage_id: string
+          title: string
+          updated_at: string
+          user_id: string
+          work_mode: string
+        }
+        ComputedFields: never
+        Insert: {
+          archived_at?: string | null
+          company: string
+          created_at?: string
+          date_applied?: string | null
+          date_posted?: string | null
+          description?: string
+          id?: string
+          job_type?: string
+          location?: string
+          next_follow_up_at?: string | null
+          notes?: string
+          position?: number
+          priority?: string
+          source_name?: string
+          source_url?: string
+          stage_id: string
+          title: string
+          updated_at?: string
+          user_id?: string
+          work_mode?: string
+        }
+        Update: {
+          archived_at?: string | null
+          company?: string
+          created_at?: string
+          date_applied?: string | null
+          date_posted?: string | null
+          description?: string
+          id?: string
+          job_type?: string
+          location?: string
+          next_follow_up_at?: string | null
+          notes?: string
+          position?: number
+          priority?: string
+          source_name?: string
+          source_url?: string
+          stage_id?: string
+          title?: string
+          updated_at?: string
+          user_id?: string
+          work_mode?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "jobs_stage_id_fkey"
+            columns: ["stage_id"]
+            isOneToOne: false
+            referencedRelation: "job_stages"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           created_at: string
