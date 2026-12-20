@@ -10,10 +10,8 @@ import {
   FileDown,
   FileText,
   LayoutGrid,
-  Loader2,
   MoreVertical,
   Plus,
-  Printer,
   Redo2,
   RotateCcw,
   Sliders,
@@ -45,8 +43,6 @@ export interface MobileEditorBarsProps {
   onResetToSample: () => void;
   onDownload: () => void;
   onDownloadDocx: () => void;
-  onPrintFallback: () => void;
-  downloadingPdf?: boolean;
   onUndo: () => void;
   onRedo: () => void;
   canUndo: boolean;
@@ -77,8 +73,6 @@ export function MobileEditorBars({
   onResetToSample,
   onDownload,
   onDownloadDocx,
-  onPrintFallback,
-  downloadingPdf = false,
   onUndo,
   onRedo,
   canUndo,
@@ -145,17 +139,12 @@ export function MobileEditorBars({
 
           <button
             type="button"
-            disabled={downloadingPdf}
             onClick={() => setDownloadSheetOpen(true)}
             aria-label="Download resume"
             title="Download resume"
-            className="touch-target inline-flex h-11 w-11 items-center justify-center rounded-xl bg-[#18152B] dark:bg-primary text-white dark:text-primary-foreground hover:opacity-95 disabled:opacity-70 transition cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#5B45FF]"
+            className="touch-target inline-flex h-11 w-11 items-center justify-center rounded-xl bg-[#18152B] dark:bg-primary text-white dark:text-primary-foreground hover:opacity-95 transition cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#5B45FF]"
           >
-            {downloadingPdf ? (
-              <Loader2 className="w-4 h-4 animate-spin" />
-            ) : (
-              <Download className="w-4 h-4" />
-            )}
+            <Download className="w-4 h-4" />
           </button>
 
           <button
@@ -383,17 +372,16 @@ export function MobileEditorBars({
       >
         <button
           type="button"
-          disabled={downloadingPdf}
           onClick={() => {
             setDownloadSheetOpen(false);
             onDownload();
           }}
-          className="touch-target w-full flex items-start gap-3 px-3.5 py-3 rounded-xl hover:bg-[#F3F0FF] text-left transition cursor-pointer disabled:opacity-60"
+          className="touch-target w-full flex items-start gap-3 px-3.5 py-3 rounded-xl hover:bg-[#F3F0FF] text-left transition cursor-pointer"
         >
           <Download className="w-4 h-4 text-[#5B45FF] shrink-0 mt-0.5" />
           <div>
-            <div className="text-sm font-bold text-[#18152B] dark:text-foreground">Download PDF</div>
-            <div className="text-xs text-slate-500">ATS-safe vector PDF with exact layout</div>
+            <div className="text-sm font-bold text-[#18152B] dark:text-foreground">Download as PDF</div>
+            <div className="text-xs text-slate-500">Save as PDF via print dialog</div>
           </div>
         </button>
 
@@ -407,25 +395,8 @@ export function MobileEditorBars({
         >
           <FileText className="w-4 h-4 text-[#2563EB] shrink-0 mt-0.5" />
           <div>
-            <div className="text-sm font-bold text-[#18152B] dark:text-foreground">Download Word (.docx)</div>
+            <div className="text-sm font-bold text-[#18152B] dark:text-foreground">Download as Word (.docx)</div>
             <div className="text-xs text-slate-500">Editable, ATS-safe Word document</div>
-          </div>
-        </button>
-
-        <div className="my-1 border-t border-border" />
-
-        <button
-          type="button"
-          onClick={() => {
-            setDownloadSheetOpen(false);
-            onPrintFallback();
-          }}
-          className="touch-target w-full flex items-start gap-3 px-3.5 py-3 rounded-xl hover:bg-muted text-left transition cursor-pointer"
-        >
-          <Printer className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
-          <div>
-            <div className="text-sm font-semibold text-slate-700 dark:text-foreground">Print / Save as PDF</div>
-            <div className="text-xs text-slate-500">Native browser print dialog</div>
           </div>
         </button>
       </ResponsiveModal>

@@ -132,7 +132,7 @@ export function generateResumeDocxBytes(resume: any): Uint8Array {
   const headingSizeHalfPt = bodySizeHalfPt + Math.round((Number(sizeCfg.headingOffset) || 2) * 2);
   const entrySizeHalfPt = bodySizeHalfPt + Math.round((Number(sizeCfg.entryHeaderOffset) || 0.5) * 2);
 
-  const isLetter = docCfg.paperSize === "Letter";
+  const isLetter = (docCfg.pageFormat || docCfg.paperSize) === "Letter";
   // Page dimensions in twips (1 inch = 1440 twips)
   const pageW = isLetter ? 12240 : 11906; // 8.5in or 210mm
   const pageH = isLetter ? 15840 : 16838; // 11in or 297mm

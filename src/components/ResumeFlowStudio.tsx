@@ -3,8 +3,6 @@ import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react'
 import { MobileEditorBars } from '@/components/MobileEditorBars';
 import { MobilePreviewModal } from '@/components/MobilePreviewModal';
 import { DownloadMenu } from '@/components/DownloadMenu';
-import { renderResumePdf } from '@/lib/resume-pdf.functions';
-import { buildStandaloneResumeHtml } from '@/lib/resume-export-html';
 import { buildResumeFileName, generateResumeDocxBytes, triggerBlobDownload } from '@/lib/resume-docx';
 import { ResponsiveModal } from '@/components/ui/responsive-modal';
 import { useIsDesktopLayout, useVirtualKeyboardOpen } from '@/hooks/use-media-query';
@@ -1965,9 +1963,7 @@ function ResumeFlowStudio() {
   const previewButtonRef = useRef(null);
   const keyboardOpen = useVirtualKeyboardOpen(!isDesktop && view !== 'overview');
 
-  const [downloadingPdf, setDownloadingPdf] = useState(false);
-
-  const handlePrintFallback = useCallback(() => {
+  const handleDownloadPdf = useCallback(() => {
     if (isDesktop || mobilePreviewOpen) {
       window.print();
       return;
@@ -2074,37 +2070,7 @@ function ResumeFlowStudio() {
     setTimeout(() => setToast((prev) => (prev === msg ? null : prev)), Math.max(2600, msg.length * 70));
   }, []);
 
-  const handleDownloadPdf = useCallback(async () => {
-    if (downloadingPdf) return;
-    const paperSize = activeResume?.customize?.document?.paperSize === 'Letter' ? 'Letter' : 'A4';
-    const fileName = buildResumeFileName(activeResume?.personal?.fullName, activeResume?.name, 'pdf');
 
-    const html = buildStandaloneResumeHtml(paperSize);
-    if (!html) {
-      handlePrintFallback();
-      return;
-    }
-
-    setDownloadingPdf(true);
-    try {
-      const res = await renderResumePdf({ data: { html, paperSize, fileName } });
-      if (res.ok && res.base64Pdf) {
-        const binary = atob(res.base64Pdf);
-        const bytes = new Uint8Array(binary.length);
-        for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-        triggerBlobDownload(bytes, res.fileName || fileName, 'application/pdf');
-        showToast(`Downloaded ${res.fileName || fileName}`);
-        return;
-      }
-      showToast('Opening print dialog — choose "Save as PDF" to download.');
-      handlePrintFallback();
-    } catch {
-      showToast('Opening print dialog — choose "Save as PDF" to download.');
-      handlePrintFallback();
-    } finally {
-      setDownloadingPdf(false);
-    }
-  }, [downloadingPdf, activeResume, handlePrintFallback, showToast]);
 
   const handleDownloadDocx = useCallback(() => {
     try {
@@ -2918,29 +2884,43 @@ function ResumeFlowStudio() {
 
         @media print {
           @page { margin: 0; size: ${activeResume?.customize?.document?.pageFormat === 'Letter' ? 'letter' : 'A4'}; }
-          html, body { background: #ffffff !important; margin: 0 !important; padding: 0 !important; }
-          .no-print { display: none !important; }
-          /* Only the resume prints: hides the hosting badge and any other page overlay. */
-          body *:not(#resume-print-area):not(#resume-print-area *) { visibility: hidden !important; }
-          #resume-print-area { visibility: visible !important; }
-          #lovable-badge, [id*="lovable-badge"], [class*="lovable-badge"],
-          a[href*="lovable.dev"]:not(#resume-print-area *), a[href*="lovable.app"]:not(#resume-print-area *) { display: none !important; }
-          .mobile-print-host {
-            position: static !important;
-            left: auto !important;
-            top: auto !important;
-            opacity: 1 !important;
-            pointer-events: auto !important;
-            display: block !important;
-          }
-          #print-container {
-            display: block !important;
-            padding: 0 !important;
-            margin: 0 !important;
+          html, body {
             background: #ffffff !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            height: auto !important;
+            min-height: 0 !important;
             overflow: visible !important;
           }
+          /* Collapse every sibling and overlay that does not contain #resume-print-area so nothing creates a blank leading page. */
+          body:has(#resume-print-area) *:not(#resume-print-area):not(#resume-print-area *):not(:has(#resume-print-area)) {
+            display: none !important;
+          }
+          /* Flatten all ancestors of #resume-print-area (modals, flex shells, min-h-screen wrappers) to zero-offset blocks. */
+          body:has(#resume-print-area) *:has(#resume-print-area) {
+            display: block !important;
+            position: static !important;
+            inset: auto !important;
+            width: auto !important;
+            max-width: none !important;
+            height: auto !important;
+            min-height: 0 !important;
+            max-height: none !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            border: 0 !important;
+            background: #ffffff !important;
+            box-shadow: none !important;
+            overflow: visible !important;
+            transform: none !important;
+            opacity: 1 !important;
+            visibility: visible !important;
+          }
+          .no-print, #resume-print-area .no-print { display: none !important; }
+          #lovable-badge, [id*="lovable-badge"], [class*="lovable-badge"],
+          a[href*="lovable.dev"]:not(#resume-print-area *), a[href*="lovable.app"]:not(#resume-print-area *) { display: none !important; }
           #resume-print-area {
+            visibility: visible !important;
             transform: none !important;
             box-shadow: none !important;
             margin: 0 !important;
@@ -3000,8 +2980,6 @@ function ResumeFlowStudio() {
           onResetToSample={resetToSample}
           onDownload={handleDownloadPdf}
           onDownloadDocx={handleDownloadDocx}
-          onPrintFallback={handlePrintFallback}
-          downloadingPdf={downloadingPdf}
           onUndo={handleUndo}
           onRedo={handleRedo}
           canUndo={history.past.length > 0}
@@ -3137,10 +3115,8 @@ function ResumeFlowStudio() {
           </div>
 
           <DownloadMenu
-            downloadingPdf={downloadingPdf}
             onDownloadPdf={handleDownloadPdf}
             onDownloadDocx={handleDownloadDocx}
-            onPrintFallback={handlePrintFallback}
           />
 
           <div ref={moreMenuRef} className="relative">
