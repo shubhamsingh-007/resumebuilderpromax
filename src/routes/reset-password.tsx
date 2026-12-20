@@ -51,7 +51,7 @@ function ResetPassword() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4">
+    <div className="flex min-h-dvh items-center justify-center bg-background px-4 py-6 pt-safe pb-safe">
       <div className="w-full max-w-sm rounded-xl border bg-card p-6 shadow-sm">
         <h1 className="text-xl font-semibold text-foreground">Choose a new password</h1>
         {fromLink === false ? (

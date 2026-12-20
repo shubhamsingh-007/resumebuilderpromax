@@ -1,0 +1,120 @@
+import { Link } from "@tanstack/react-router";
+import { Briefcase, FileText, LogOut, User } from "lucide-react";
+
+export interface SidebarUser {
+  id: string;
+  email: string;
+  name?: string;
+}
+
+export function AppSidebar({
+  active,
+  user,
+  onLogin,
+  onLogout,
+  onSelectResume,
+}: {
+  active: "resume" | "jobs";
+  user: SidebarUser | null;
+  onLogin: () => void;
+  onLogout: () => void;
+  onSelectResume?: () => void;
+}) {
+  const navItemClass = (isActive: boolean) =>
+    `touch-target flex items-center justify-center lg:justify-start gap-2 rounded-xl px-3 sm:px-4 py-2.5 text-xs sm:text-sm transition cursor-pointer whitespace-nowrap ${
+      isActive
+        ? "bg-white font-bold text-[#18152B] shadow-xs"
+        : "font-medium text-[#4A4658] hover:bg-white/60 hover:text-[#18152B]"
+    }`;
+
+  return (
+    <aside className="no-print flex shrink-0 flex-row items-center justify-between gap-2 sm:gap-3 border-b border-[#E7E2DC] bg-[#EFECE7] px-3 sm:px-4 py-2.5 sm:py-3 pt-[calc(var(--safe-top)+0.625rem)] lg:sticky lg:top-0 lg:h-dvh lg:w-60 lg:flex-col lg:items-stretch lg:border-b-0 lg:border-r lg:px-4 lg:py-6">
+      <div className="flex items-center gap-2 sm:gap-4 min-w-0 lg:flex-col lg:items-stretch lg:gap-6">
+        {/* Brand */}
+        <Link
+          to="/"
+          onClick={() => onSelectResume?.()}
+          className="flex items-center gap-2 px-1 sm:px-2 shrink-0"
+        >
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white text-[#F43F7A] shadow-xs">
+            <FileText className="h-5 w-5" />
+          </span>
+          <span className="hidden sm:inline text-lg font-extrabold tracking-tight text-[#18152B]">
+            ResumeFlow
+          </span>
+        </Link>
+
+        {/* Primary navigation */}
+        <nav aria-label="Main navigation" className="flex items-center gap-1 sm:gap-1.5 min-w-0 lg:flex-col lg:items-stretch lg:gap-1">
+          {active === "resume" ? (
+            <button
+              type="button"
+              onClick={() => onSelectResume?.()}
+              aria-current="page"
+              className={navItemClass(true)}
+            >
+              <FileText className="h-4 w-4 shrink-0" />
+              <span>Resume</span>
+            </button>
+          ) : (
+            <Link to="/" className={navItemClass(false)}>
+              <FileText className="h-4 w-4 shrink-0" />
+              <span>Resume</span>
+            </Link>
+          )}
+
+          <Link
+            to="/jobs"
+            aria-current={active === "jobs" ? "page" : undefined}
+            className={navItemClass(active === "jobs")}
+          >
+            <Briefcase className="h-4 w-4 shrink-0" />
+            <span>Jobs</span>
+          </Link>
+        </nav>
+      </div>
+
+      {/* Bottom account section */}
+      <div className="flex items-center gap-1.5 shrink-0 lg:flex-col lg:items-stretch lg:border-t lg:border-[#E2DDD6] lg:pt-4">
+        {user ? (
+          <div className="flex items-center justify-between gap-2 rounded-xl px-1.5 sm:px-2 py-1">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <span className="flex h-9 w-9 lg:h-8 lg:w-8 shrink-0 items-center justify-center rounded-lg bg-[#DDD7CF] text-[#4A4658]">
+                <User className="h-4 w-4" />
+              </span>
+              <div className="hidden min-w-0 lg:block">
+                <div className="truncate text-xs font-bold text-[#18152B]">
+                  {user.name || user.email}
+                </div>
+                {user.name && user.email && user.name !== user.email && (
+                  <div className="truncate text-[11px] text-slate-500">{user.email}</div>
+                )}
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={onLogout}
+              title="Log out"
+              aria-label="Log out"
+              className="touch-target inline-flex h-10 w-10 lg:h-8 lg:w-8 items-center justify-center rounded-lg text-slate-500 transition hover:bg-white hover:text-rose-600 cursor-pointer"
+            >
+              <LogOut className="h-4 w-4" />
+            </button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={onLogin}
+            aria-label="My account"
+            className="touch-target flex items-center gap-2 rounded-xl px-2 py-1.5 text-left text-sm font-medium text-[#4A4658] transition hover:bg-white/70 hover:text-[#18152B] cursor-pointer"
+          >
+            <span className="flex h-9 w-9 lg:h-8 lg:w-8 shrink-0 items-center justify-center rounded-lg bg-[#DDD7CF] text-[#7A7485]">
+              <User className="h-4 w-4" />
+            </span>
+            <span className="hidden sm:inline">My account</span>
+          </button>
+        )}
+      </div>
+    </aside>
+  );
+}

@@ -1,6 +1,12 @@
 // @ts-nocheck -- migrated as-is from an untyped single-file source; type new code in separate modules.
-import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import React, { Suspense, lazy, useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import { MobileEditorBars } from '@/components/MobileEditorBars';
+import { ResponsiveModal } from '@/components/ui/responsive-modal';
+import { useIsDesktopLayout, useVirtualKeyboardOpen } from '@/hooks/use-media-query';
+
+const MobilePreviewModal = lazy(() => import('@/components/MobilePreviewModal').then((m) => ({ default: m.MobilePreviewModal })));
 import { RichTextField } from '@/components/RichTextField';
+import { PillSlider } from '@/components/ui/pill-slider';
 import { parseInlineMarks, textParagraphs, runsToMarkdown } from '@/lib/rich-text';
 import {
   LayoutGrid,
@@ -56,6 +62,7 @@ import {
   ChevronLeft,
   GripVertical,
 } from 'lucide-react';
+import { Link } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useResumeAccount } from '@/hooks/use-resume-account';
 import { AccountButton, AccountDialog, ACCOUNT_STATUS_TEXT } from '@/components/ResumeAccount';
@@ -63,7 +70,8 @@ import { ConflictDialog, ResumeSyncBadge, SyncStatus } from '@/components/Resume
 import { runResumeAi } from '@/lib/resume-ai.functions';
 import { RESUME_AI_MAX_PROMPT_CHARS } from '@/lib/resume-ai';
 import { usePagedLayout } from '@/lib/resume-pagination';
-import { AddContentDialog, SectionIcon, StartScreen } from '@/components/ResumeStart';
+import { AppSidebar } from '@/components/AppSidebar';
+import { AddContentDialog, ScaledPage, SectionIcon, StartScreen } from '@/components/ResumeStart';
 import { blankPersonal, buildSection, deleteResumeFromList, isEmptyResume, isUntouchedBlank, johnDoeContent } from '@/lib/resume-starters';
 import { IMPORT_ACCEPT, ResumeImportError, extractResumeText, importedToContent } from '@/lib/resume-import';
 import {
@@ -79,7 +87,11 @@ import {
   sectionsStartingNewPage,
 } from '@/lib/resume-content';
 import { FORMAT_LABELS, groupByEmployer, hasSectionControls, resolveSectionOptions, sectionControls, splitSkillLevel } from '@/lib/resume-section-options';
+import { getSectionFieldConfig } from '@/lib/section-field-config';
+import { MonthPicker } from '@/components/ui/date-pickers';
 import { ensureFontLoaded, fontStack } from '@/lib/resume-fonts';
+import { DATE_FORMAT_OPTIONS, formatDateRange } from '@/lib/resume-dates';
+import { useClickOutside } from '@/hooks/use-click-outside';
 import { FontPicker } from '@/components/FontPicker';
 import { SectionOrderList } from '@/components/SectionOrderList';
 import { DndContext, PointerSensor, closestCenter, useSensor, useSensors } from '@dnd-kit/core';
@@ -667,7 +679,7 @@ function templateSample(template) {
 // SAFE STORAGE MIGRATION & HELPER FUNCTIONS
 // ============================================================================
 
-function deepMergeResume(raw) {
+export function deepMergeResume(raw) {
   const base = createSampleResume(raw?.id || `resume-${Date.now()}`, raw?.name || 'Untitled Resume');
   const rc = raw?.customize || {};
   return {
@@ -731,25 +743,6 @@ function getSectionIcon(type, className = 'w-4 h-4') {
   }
 }
 
-function formatSingleDate(ym, format = 'MMM YYYY') {
-  if (!ym) return '';
-  const parts = String(ym).split('-');
-  const year = parts[0];
-  const monthIdx = parts[1] ? parseInt(parts[1], 10) - 1 : -1;
-  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  if (!year) return ym;
-  if (format === 'YYYY' || monthIdx < 0 || monthIdx > 11) return year;
-  if (format === 'MM/YYYY') return `${String(monthIdx + 1).padStart(2, '0')}/${year}`;
-  if (format === 'DD MMM YYYY') return `01 ${months[monthIdx]} ${year}`;
-  return `${months[monthIdx]} ${year}`;
-}
-
-function formatDateRange(start, end, present, format = 'MMM YYYY') {
-  const s = formatSingleDate(start, format);
-  const e = present ? 'Present' : formatSingleDate(end, format);
-  if (s && e) return `${s} – ${e}`;
-  return s || e || '';
-}
 
 function formatRelativeTime(iso) {
   if (!iso) return 'just now';
@@ -909,69 +902,6 @@ async function callGeminiAPI({ task, builtIn, systemPrompt, prompt, jsonSchema, 
 }
 
 // ============================================================================
-// STEPPED SLIDER COMPONENT (Discrete Ticks + Minus/Plus Buttons)
-// ============================================================================
-
-function SteppedSlider({ label, value, displayValue, min, max, step, onChange }) {
-  const stepsCount = Math.max(1, Math.round((max - min) / step));
-  const currentIdx = Math.round((value - min) / step);
-  const clampedIdx = Math.min(stepsCount, Math.max(0, currentIdx));
-
-  const setByIdx = (idx) => {
-    const safeIdx = Math.min(stepsCount, Math.max(0, idx));
-    const nextVal = Number((min + safeIdx * step).toFixed(2));
-    onChange(nextVal);
-  };
-
-  return (
-    <div className="space-y-1.5">
-      <div className="flex items-center justify-between text-xs">
-        <span className="font-bold text-[#18152B]">{label}</span>
-        <span className="font-semibold text-slate-500 tabular-nums">{displayValue}</span>
-      </div>
-      <div className="flex items-center gap-2">
-        <div className="flex-1 h-9 bg-[#F3F2F7] rounded-xl px-1.5 flex items-center gap-0.5 relative">
-          {Array.from({ length: stepsCount + 1 }).map((_, idx) => {
-            const isActive = idx === clampedIdx;
-            return (
-              <button
-                key={idx}
-                type="button"
-                onClick={() => setByIdx(idx)}
-                className="flex-1 h-full flex items-center justify-center group focus:outline-none"
-                aria-label={`${label} step ${idx + 1}`}
-              >
-                {isActive ? (
-                  <span className="w-full h-7 rounded-lg bg-[#5B45FF] shadow-xs block transition-all" />
-                ) : (
-                  <span className="w-[1.5px] h-3.5 bg-slate-300 group-hover:bg-[#5B45FF]/60 rounded-full block transition-colors" />
-                )}
-              </button>
-            );
-          })}
-        </div>
-        <button
-          type="button"
-          onClick={() => setByIdx(clampedIdx - 1)}
-          disabled={clampedIdx <= 0}
-          className="w-8 h-9 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-bold text-sm disabled:opacity-35 transition"
-        >
-          −
-        </button>
-        <button
-          type="button"
-          onClick={() => setByIdx(clampedIdx + 1)}
-          disabled={clampedIdx >= stepsCount}
-          className="w-8 h-9 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-bold text-sm disabled:opacity-35 transition"
-        >
-          +
-        </button>
-      </div>
-    </div>
-  );
-}
-
-// ============================================================================
 // REACT ERROR BOUNDARY (Prevents Blank Screen & Offers 1-Click Recovery)
 // ============================================================================
 
@@ -1032,114 +962,12 @@ class ErrorBoundary extends React.Component {
 // ============================================================================
 
 function TemplateMiniPreview({ template }) {
-  const p = template.preview;
+  const previewResume = useMemo(() => templateSample(template), [template]);
 
-  if (p.variant === 'sidebar-dark' || p.variant === 'sidebar-light') {
-    const isDark = p.variant === 'sidebar-dark';
-    const textBar = isDark ? 'bg-white/80' : 'bg-slate-700/80';
-    const mutedBar = isDark ? 'bg-white/35' : 'bg-slate-500/40';
-    return (
-      <div className="w-full h-full bg-white flex overflow-hidden">
-        <div className="w-[34%] h-full p-2.5 flex flex-col gap-1.5" style={{ backgroundColor: p.bg }}>
-          <div className={`h-2 w-4/5 rounded-[1px] ${textBar}`} />
-          <div className={`h-1 w-3/5 rounded-[1px] ${mutedBar}`} />
-          {p.photo === 'circle' && (
-            <div className="w-8 h-8 rounded-full bg-white/25 border border-white/40 mx-auto my-1" />
-          )}
-          {p.photo === 'square' && (
-            <div className="w-9 h-10 rounded-[3px] bg-white/25 border border-white/40 mx-auto my-1" />
-          )}
-          <div className="space-y-1 mt-1">
-            <div className={`h-[2.5px] w-full rounded-[1px] ${mutedBar}`} />
-            <div className={`h-[2.5px] w-4/5 rounded-[1px] ${mutedBar}`} />
-          </div>
-          <div className={`h-1 w-1/2 rounded-[1px] mt-2 ${textBar}`} />
-          <div className="space-y-1">
-            <div className={`h-[2.5px] w-full rounded-[1px] ${mutedBar}`} />
-            <div className={`h-[2.5px] w-5/6 rounded-[1px] ${mutedBar}`} />
-          </div>
-        </div>
-        <div className="flex-1 p-3 flex flex-col gap-2">
-          {[0, 1, 2].map((b) => (
-            <div key={b} className="space-y-1">
-              <div
-                className={`h-1.5 w-2/5 rounded-[1px] ${p.heading === 'icon-center' ? 'mx-auto' : ''}`}
-                style={{ backgroundColor: p.accent }}
-              />
-              <div className="h-[1px] w-full bg-slate-200" />
-              <div className="h-[3px] w-3/5 bg-slate-700/80 rounded-[1px] mt-1" />
-              <div className="h-[2.5px] w-full bg-slate-300 rounded-[1px]" />
-              <div className="h-[2.5px] w-4/5 bg-slate-300 rounded-[1px]" />
-            </div>
-          ))}
-        </div>
-      </div>
-    );
-  }
-
-  if (p.variant === 'banner-dark' || p.variant === 'banner-soft') {
-    const isDark = p.variant === 'banner-dark';
-    const textBar = isDark ? 'bg-white/90' : 'bg-slate-800/90';
-    const mutedBar = isDark ? 'bg-white/45' : 'bg-slate-500/50';
-    return (
-      <div className="w-full h-full bg-white flex flex-col overflow-hidden">
-        <div className="w-full px-3 py-2.5 flex items-center justify-between gap-2" style={{ backgroundColor: p.bg }}>
-          {p.photo === 'left-circle' && (
-            <div className="w-7 h-7 rounded-full bg-slate-400/40 border border-white shrink-0" />
-          )}
-          <div className="flex-1 space-y-1">
-            <div className={`h-2 w-2/3 rounded-[1px] ${textBar}`} />
-            <div className={`h-1 w-2/5 rounded-[1px] ${mutedBar}`} />
-          </div>
-          {p.photo === 'right-circle' && (
-            <div className="w-7 h-7 rounded-full bg-white/30 border border-white/60 shrink-0" />
-          )}
-        </div>
-        <div className="flex-1 p-3 space-y-2.5">
-          {[0, 1, 2].map((b) => (
-            <div key={b} className="space-y-1">
-              {p.heading === 'band-center' ? (
-                <div className="w-full py-0.5 bg-slate-100 flex justify-center rounded-[1px]">
-                  <div className="h-1 w-10 bg-slate-600/80 rounded-[1px]" />
-                </div>
-              ) : (
-                <>
-                  <div className="h-1.5 w-1/3 rounded-[1px]" style={{ backgroundColor: p.accent }} />
-                  <div className="h-[1px] w-full" style={{ backgroundColor: p.accent, opacity: 0.4 }} />
-                </>
-              )}
-              <div className="h-[3px] w-1/2 bg-slate-700/80 rounded-[1px] pt-0.5" />
-              <div className="h-[2.5px] w-full bg-slate-300 rounded-[1px]" />
-              <div className="h-[2.5px] w-5/6 bg-slate-300 rounded-[1px]" />
-            </div>
-          ))}
-        </div>
-      </div>
-    );
-  }
-
-  const isCentered = p.align === 'center';
   return (
-    <div className="w-full h-full bg-white p-3 flex flex-col gap-2 overflow-hidden">
-      <div className={`space-y-1 pb-1 ${isCentered ? 'flex flex-col items-center' : ''}`}>
-        {p.photo === 'top-center' && <div className="w-7 h-7 rounded-full bg-slate-300 border border-slate-200 mb-0.5" />}
-        <div className="h-2 w-1/2 rounded-[1px]" style={{ backgroundColor: p.accent }} />
-        <div className="h-1 w-1/3 bg-slate-400 rounded-[1px]" />
-        <div className="flex gap-1.5 pt-0.5">
-          <div className="h-[2.5px] w-8 bg-slate-300 rounded-[1px]" />
-          <div className="h-[2.5px] w-8 bg-slate-300 rounded-[1px]" />
-        </div>
-      </div>
-      {[0, 1, 2, ...(p.dense ? [3] : [])].map((b) => (
-        <div key={b} className="space-y-1">
-          <div className="h-1.5 w-1/3 rounded-[1px]" style={{ backgroundColor: p.accent }} />
-          <div className="h-[1px] w-full" style={{ backgroundColor: p.accent, opacity: 0.5 }} />
-          <div className="h-[3px] w-2/5 bg-slate-700/80 rounded-[1px]" />
-          <div className="h-[2.5px] w-full bg-slate-300 rounded-[1px]" />
-          <div className="h-[2.5px] w-11/12 bg-slate-300 rounded-[1px]" />
-        </div>
-      ))}
-    </div>
+    <ScaledPage>
+      <ResumePreview resume={previewResume} zoom={1} printable={false} />
+    </ScaledPage>
   );
 }
 
@@ -1147,7 +975,7 @@ function TemplateMiniPreview({ template }) {
 // RESUME CANVAS PREVIEW COMPONENT (A4 / US Letter, Exact mm Margins)
 // ============================================================================
 
-function ResumePreview({ resume, zoom = 1, printable = true }) {
+export function ResumePreview({ resume, zoom = 1, printable = true, onPageCountChange = undefined }) {
   const { personal, sections, customize: c } = resume;
   const pageW = c.document.pageFormat === 'Letter' ? '215.9mm' : '210mm';
   const pageMinH = c.document.pageFormat === 'Letter' ? '279.4mm' : '297mm';
@@ -1181,6 +1009,9 @@ function ResumePreview({ resume, zoom = 1, printable = true }) {
       marginBottom: Math.max(hasFooter ? 14 : 6, c.spacing.marginY) * MM_TO_PX,
     }
   );
+  useEffect(() => {
+    onPageCountChange?.(pageCount);
+  }, [pageCount, onPageCountChange]);
   const sheetMinH = `calc(${pageCount} * ${pageMinH} + ${pageCount - 1} * var(--pb-gap))`;
   const sheetStyle = {
     '--pb-gap': `${PAGE_GAP_PX}px`,
@@ -1200,6 +1031,7 @@ function ResumePreview({ resume, zoom = 1, printable = true }) {
         <React.Fragment key={k}>
           <div
             className="pb-sheet"
+            data-page-index={k + 1}
             style={{
               position: 'absolute',
               left: 0,
@@ -1409,10 +1241,29 @@ function ResumePreview({ resume, zoom = 1, printable = true }) {
     );
   };
 
+  const plainRichText = (text) => parseInlineMarks(text || '').map((run) => run.text).join('').trim();
+  const sectionHasContent = (sec) => {
+    if (sec.type === 'summary') return plainRichText(sec.summaryText) !== '';
+    if (sec.type === 'skills') {
+      return (sec.skills || []).some(
+        (g) => isSubheadingVisible(g) && (Boolean(g.group?.trim()) || plainRichText(g.items) !== '')
+      );
+    }
+    return (sec.items || []).some(
+      (it) =>
+        isSubheadingVisible(it) &&
+        (Boolean(it.role?.trim()) ||
+          Boolean(it.org?.trim()) ||
+          Boolean(it.location?.trim()) ||
+          Boolean(it.startDate?.trim()) ||
+          Boolean(it.endDate?.trim()) ||
+          plainRichText(it.description) !== '')
+    );
+  };
   const optionsOf = (sec) => resolveSectionOptions(sec, c.sections.skillsFormat);
   const isHeaderSummary = (sec) => sec.type === 'summary' && optionsOf(sec).inHeader;
-  const isShownInBody = (sec) => isSectionVisible(sec) && !isHeaderSummary(sec);
-  const headerSummaries = sections.filter((sec) => isSectionVisible(sec) && isHeaderSummary(sec));
+  const isShownInBody = (sec) => isSectionVisible(sec) && sectionHasContent(sec) && !isHeaderSummary(sec);
+  const headerSummaries = sections.filter((sec) => isSectionVisible(sec) && sectionHasContent(sec) && isHeaderSummary(sec));
   const newPageIds = sectionsStartingNewPage(sections, isShownInBody, isSidebarLayout || c.layout.columns !== 'one', !isSidebarLayout && c.layout.columns === 'mix');
 
   const renderEntryTitle = (item, order, inverted, hideOrg = false) => {
@@ -1486,7 +1337,14 @@ function ResumePreview({ resume, zoom = 1, printable = true }) {
 
   const renderSkills = (sec, opts, inverted) => {
     const groups = (sec.skills || []).filter(isSubheadingVisible);
-    const skillsOf = (g) => (g.items || '').split(',').map((s) => s.trim()).filter(Boolean);
+    const plainItemsOf = (g) => parseInlineMarks(g.items || '').map((run) => run.text).join('');
+    const skillsOf = (g) => {
+      const raw = plainItemsOf(g);
+      const parts = raw.split(',').map((s) => s.trim()).filter(Boolean);
+      return parts.length > 0 ? parts : (g.group ? [g.group] : []);
+    };
+    const isRichBlock = (text) =>
+      typeof text === 'string' && (text.startsWith('@resume-rich:') || text.includes('\n') || /^[-•▪–▸*]\s+/m.test(text));
     const strong = inverted ? 'text-white' : 'text-slate-900';
     const soft = inverted ? 'text-white/85' : 'text-slate-800';
     const columns = { display: 'grid', gridTemplateColumns: `repeat(${opts.columns}, minmax(0, 1fr))`, columnGap: '16px', rowGap: '6px' };
@@ -1504,7 +1362,11 @@ function ResumePreview({ resume, zoom = 1, printable = true }) {
           {groups.map((g) => (
             <div key={g.id} data-pb="">
               {g.group && <div className={`font-bold ${strong}`}>{g.group}</div>}
-              <div className={inverted ? 'text-white/80' : 'text-slate-700'}>{g.items}</div>
+              {g.items && (
+                isRichBlock(g.items)
+                  ? <div className={inverted ? 'text-white/80' : 'text-slate-700'}>{renderDescription(g.items, inverted)}</div>
+                  : <div className={inverted ? 'text-white/80' : 'text-slate-700'}>{renderInlineRichText(g.items)}</div>
+              )}
             </div>
           ))}
         </div>
@@ -1516,8 +1378,8 @@ function ResumePreview({ resume, zoom = 1, printable = true }) {
           {groups.map((g, i) => (
             <React.Fragment key={g.id}>
               {i > 0 && <span className="opacity-50"> · </span>}
-              {g.group && <span className={`font-bold ${strong}`}>{g.group}: </span>}
-              {g.items}
+              {g.group && <span className={`font-bold ${strong}`}>{g.group}{g.items ? ': ' : ''}</span>}
+              {g.items && renderInlineRichText(g.items)}
             </React.Fragment>
           ))}
         </p>
@@ -1553,8 +1415,16 @@ function ResumePreview({ resume, zoom = 1, printable = true }) {
       <div className="space-y-1">
         {groups.map((g) => (
           <div key={g.id} data-pb="">
-            {g.group && <span className={`font-bold ${strong}`}>{g.group}: </span>}
-            <span className={soft}>{g.items}</span>
+            {g.group && (
+              <span className={`font-bold ${strong}`}>
+                {g.group}{g.items && !isRichBlock(g.items) ? ': ' : ''}
+              </span>
+            )}
+            {g.items && (
+              isRichBlock(g.items)
+                ? <div className={soft}>{renderDescription(g.items, inverted)}</div>
+                : <span className={soft}>{renderInlineRichText(g.items)}</span>
+            )}
           </div>
         ))}
       </div>
@@ -1981,7 +1851,8 @@ function ResumeFlowStudio() {
   });
 
   const [activeId, setActiveId] = useState(() => resumes[0]?.id || 'resume-ba-default');
-  const [view, setView] = useState('customize');
+  const [view, setView] = useState('overview');
+  const [overviewMenuId, setOverviewMenuId] = useState(null);
   const [editingSectionId, setEditingSectionId] = useState(null);
   const [editingSubheadingId, setEditingSubheadingId] = useState(null);
   const [headingEditorOpen, setHeadingEditorOpen] = useState(false);
@@ -1989,12 +1860,50 @@ function ResumeFlowStudio() {
   const [fontPreview, setFontPreview] = useState(null);
   const [sectionCustomOpen, setSectionCustomOpen] = useState(true);
   const subheadingSensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
+  const pendingSubheadingRef = useRef(null);
 
   useEffect(() => {
-    setEditingSubheadingId(null);
+    if (pendingSubheadingRef.current) {
+      setEditingSubheadingId(pendingSubheadingRef.current);
+      pendingSubheadingRef.current = null;
+    } else {
+      setEditingSubheadingId(null);
+    }
     setHeadingEditorOpen(false);
   }, [editingSectionId]);
   const [zoom, setZoom] = useState(0.76);
+  const isDesktop = useIsDesktopLayout();
+  const [mobilePreviewOpen, setMobilePreviewOpen] = useState(false);
+  const [mobilePrintPending, setMobilePrintPending] = useState(false);
+  const previewButtonRef = useRef(null);
+  const keyboardOpen = useVirtualKeyboardOpen(!isDesktop && view !== 'overview');
+
+  const handleDownloadPdf = useCallback(() => {
+    if (isDesktop || mobilePreviewOpen) {
+      window.print();
+      return;
+    }
+    setMobilePrintPending(true);
+  }, [isDesktop, mobilePreviewOpen]);
+
+  useEffect(() => {
+    if (!mobilePrintPending) return;
+    let cancelled = false;
+    const cleanup = () => {
+      if (!cancelled) setMobilePrintPending(false);
+    };
+    window.addEventListener('afterprint', cleanup, { once: true });
+    const timer = window.setTimeout(() => {
+      if (cancelled) return;
+      window.print();
+      window.setTimeout(cleanup, 1200);
+    }, 180);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+      window.removeEventListener('afterprint', cleanup);
+    };
+  }, [mobilePrintPending]);
 
   // AI Tools & Local BYOK State
   const [aiSubTab, setAiSubTab] = useState('jd-match');
@@ -2061,6 +1970,13 @@ function ResumeFlowStudio() {
 
   const fileInputRef = useRef(null);
   const photoInputRef = useRef(null);
+  const resumeMenuRef = useRef(null);
+  const moreMenuRef = useRef(null);
+  const overviewMenuRef = useRef(null);
+
+  useClickOutside(resumeMenuRef, () => setResumeMenuOpen(false), resumeMenuOpen);
+  useClickOutside(moreMenuRef, () => setMoreMenuOpen(false), moreMenuOpen);
+  useClickOutside(overviewMenuRef, () => setOverviewMenuId(null), overviewMenuId !== null);
 
   const activeResume = useMemo(
     () => resumes.find((r) => r.id === activeId) || resumes[0],
@@ -2420,11 +2336,85 @@ function ResumeFlowStudio() {
   };
 
   const addNewSection = (option) => {
-    const newSec = buildSection(option, Date.now().toString());
+    const built = buildSection(option, Date.now().toString());
+    const newSec =
+      (option.id === 'interests' || option.id === 'languages') && built.skills?.[0]
+        ? { ...built, skills: [{ ...built.skills[0], group: '' }] }
+        : built;
+    const firstSubheadingId =
+      newSec.type === 'summary'
+        ? SUMMARY_SUBHEADING_ID
+        : newSec.type === 'skills'
+          ? newSec.skills?.[0]?.id ?? null
+          : newSec.items?.[0]?.id ?? null;
     updateActiveResume((r) => ({ ...r, sections: [...r.sections, newSec] }));
     setAddSectionOpen(false);
+    pendingSubheadingRef.current = firstSubheadingId;
     setEditingSectionId(newSec.id);
     showToast(`Added ${newSec.title} section`);
+  };
+
+  const closeCurrentEditor = () => {
+    if (headingEditorOpen) {
+      setHeadingEditorOpen(false);
+      return;
+    }
+    if (editingSubheadingId && editingSectionId) {
+      const sec = activeResume.sections.find((s) => s.id === editingSectionId);
+      if (sec) {
+        const plainText = (v) => parseInlineMarks(v || '').map((run) => run.text).join('').trim();
+        let removedEmptySection = false;
+        if (sec.type === 'summary') {
+          if (plainText(sec.summaryText) === '') {
+            updateActiveResume((r) => ({ ...r, sections: r.sections.filter((s) => s.id !== sec.id) }));
+            removedEmptySection = true;
+          }
+        } else if (sec.type === 'skills') {
+          const target = (sec.skills || []).find((g) => g.id === editingSubheadingId);
+          const isEmpty = target && !target.group?.trim() && plainText(target.items) === '';
+          if (isEmpty) {
+            const remaining = (sec.skills || []).filter((g) => g.id !== editingSubheadingId);
+            if (remaining.length === 0) {
+              updateActiveResume((r) => ({ ...r, sections: r.sections.filter((s) => s.id !== sec.id) }));
+              removedEmptySection = true;
+            } else {
+              updateActiveResume((r) => ({
+                ...r,
+                sections: r.sections.map((s) => (s.id === sec.id ? { ...s, skills: remaining } : s)),
+              }));
+            }
+          }
+        } else {
+          const target = (sec.items || []).find((it) => it.id === editingSubheadingId);
+          const isEmpty =
+            target &&
+            !target.role?.trim() &&
+            !target.org?.trim() &&
+            !target.location?.trim() &&
+            !target.startDate?.trim() &&
+            !target.endDate?.trim() &&
+            plainText(target.description) === '';
+          if (isEmpty) {
+            const remaining = (sec.items || []).filter((it) => it.id !== editingSubheadingId);
+            if (remaining.length === 0) {
+              updateActiveResume((r) => ({ ...r, sections: r.sections.filter((s) => s.id !== sec.id) }));
+              removedEmptySection = true;
+            } else {
+              updateActiveResume((r) => ({
+                ...r,
+                sections: r.sections.map((s) => (s.id === sec.id ? { ...s, items: remaining } : s)),
+              }));
+            }
+          }
+        }
+        setEditingSubheadingId(null);
+        if (removedEmptySection) setEditingSectionId(null);
+        return;
+      }
+      setEditingSubheadingId(null);
+      return;
+    }
+    setEditingSectionId(null);
   };
 
   const handlePhotoUpload = (e) => {
@@ -2692,6 +2682,18 @@ function ResumeFlowStudio() {
   };
 
   const c = activeResume.customize;
+  const activeTemplatePatch = useMemo(
+    () => DESIGN_TEMPLATES.find((t) => t.id === c.template)?.patch || {},
+    [c.template]
+  );
+  const sliderDefaults = useMemo(
+    () => ({
+      fontSize: { ...DEFAULT_CUSTOMIZE.fontSize, ...(activeTemplatePatch.fontSize || {}) },
+      spacing: { ...DEFAULT_CUSTOMIZE.spacing, ...(activeTemplatePatch.spacing || {}) },
+      photo: { ...DEFAULT_CUSTOMIZE.photo, ...(activeTemplatePatch.photo || {}) },
+    }),
+    [activeTemplatePatch]
+  );
   // A font being pointed at is shown on the resume without being saved.
   const shownResume = fontPreview ? { ...activeResume, customize: { ...c, font: { ...c.font, ...fontPreview } } } : activeResume;
 
@@ -2702,7 +2704,7 @@ function ResumeFlowStudio() {
         [data-pb-push] { margin-top: var(--pb-push) !important; }
         .pb-sheet { box-shadow: 0 12px 32px -14px rgba(24, 21, 43, 0.28), 0 1px 4px rgba(24, 21, 43, 0.06); }
         @media print { .pb-sheet { box-shadow: none !important; } }
-        .editor-panel { zoom: 1.12; }
+        @media (min-width: 1024px) { .editor-panel { zoom: 1.12; } }
         .thin-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
         .thin-scroll::-webkit-scrollbar-track { background: transparent; }
         .thin-scroll::-webkit-scrollbar-thumb { background: #d6d3d1; border-radius: 999px; }
@@ -2717,6 +2719,14 @@ function ResumeFlowStudio() {
           #resume-print-area { visibility: visible !important; }
           #lovable-badge, [id*="lovable-badge"], [class*="lovable-badge"],
           a[href*="lovable.dev"]:not(#resume-print-area *), a[href*="lovable.app"]:not(#resume-print-area *) { display: none !important; }
+          .mobile-print-host {
+            position: static !important;
+            left: auto !important;
+            top: auto !important;
+            opacity: 1 !important;
+            pointer-events: auto !important;
+            display: block !important;
+          }
           #print-container {
             display: block !important;
             padding: 0 !important;
@@ -2759,8 +2769,46 @@ function ResumeFlowStudio() {
         />
       )}
 
-      {/* TOP NAVIGATION BAR */}
-      <header className="no-print sticky top-0 z-40 h-16 bg-white/95 backdrop-blur border-b border-[#ECE7E4] px-4 sm:px-6 flex items-center justify-between gap-3">
+      {/* MOBILE CONDENSED HEADER + FIXED BOTTOM ACTION BAR (<lg) */}
+      {view !== 'overview' && (
+        <MobileEditorBars
+          view={view}
+          onChangeView={(next) => {
+            setView(next);
+            if (next === 'overview') setEditingSectionId(null);
+          }}
+          activeResume={activeResume}
+          resumes={resumes}
+          onSelectResume={(id) => {
+            setActiveId(id);
+            setHistory({ past: [], future: [] });
+          }}
+          onRenameActive={() => {
+            setRenamingId(activeResume.id);
+            setRenameDraft(activeResume.name);
+          }}
+          onCreateNew={createNewResume}
+          onDuplicate={() => duplicateResume(activeResume.id)}
+          onExportJson={exportJSON}
+          onImportJson={() => fileInputRef.current?.click()}
+          onResetToSample={resetToSample}
+          onDownload={handleDownloadPdf}
+          onUndo={handleUndo}
+          onRedo={handleRedo}
+          canUndo={history.past.length > 0}
+          canRedo={history.future.length > 0}
+          onOpenPreview={() => setMobilePreviewOpen(true)}
+          previewButtonRef={previewButtonRef}
+          keyboardOpen={keyboardOpen}
+          userLabel={account.user ? account.user.name || account.user.email : null}
+          onOpenAccount={() => { setAccountMode('login'); setAccountOpen(true); }}
+          onLogout={account.signOut}
+        />
+      )}
+
+      {/* DESKTOP TOP NAVIGATION BAR (lg+ only; preserves exact desktop experience) */}
+      {view !== 'overview' && (
+      <header className="no-print hidden lg:flex sticky top-0 z-40 h-16 bg-white/95 backdrop-blur border-b border-[#ECE7E4] px-4 sm:px-6 items-center justify-between gap-3">
         <div className="flex items-center gap-2 sm:gap-3">
           <button
             onClick={() => {
@@ -2809,11 +2857,20 @@ function ResumeFlowStudio() {
             <Wand2 className="w-4 h-4" />
             <span>AI Tools</span>
           </button>
+
+          <Link
+            to="/jobs"
+            className="px-3.5 py-2 rounded-xl text-sm font-semibold transition flex items-center gap-2 text-slate-600 hover:text-[#18152B] hover:bg-slate-100/70"
+          >
+            <Briefcase className="w-4 h-4" />
+            <span className="hidden md:inline">Job Tracker</span>
+          </Link>
         </div>
 
         <div className="flex items-center justify-end gap-2 sm:gap-2.5 min-w-0 flex-1">
-          <div className="relative min-w-[88px]">
+          <div ref={resumeMenuRef} className="relative min-w-[88px]">
             <button
+              aria-expanded={resumeMenuOpen}
               onClick={() => {
                 setResumeMenuOpen((o) => !o);
                 setMoreMenuOpen(false);
@@ -2871,15 +2928,16 @@ function ResumeFlowStudio() {
           </div>
 
           <button
-            onClick={() => window.print()}
+            onClick={handleDownloadPdf}
             className="px-4 py-2 rounded-xl bg-[#18152B] hover:bg-[#272245] text-white text-sm font-semibold flex items-center gap-2 shadow-sm transition"
           >
             <span className="hidden lg:inline">Download</span>
             <Download className="w-4 h-4" />
           </button>
 
-          <div className="relative">
+          <div ref={moreMenuRef} className="relative">
             <button
+              aria-expanded={moreMenuOpen}
               onClick={() => {
                 setMoreMenuOpen((o) => !o);
                 setResumeMenuOpen(false);
@@ -2904,7 +2962,10 @@ function ResumeFlowStudio() {
                   <FileDown className="w-4 h-4 text-slate-400" /> Export JSON Backup
                 </button>
                 <button
-                  onClick={() => fileInputRef.current?.click()}
+                  onClick={() => {
+                    setMoreMenuOpen(false);
+                    fileInputRef.current?.click();
+                  }}
                   className="w-full text-left px-3 py-2 rounded-xl hover:bg-slate-50 flex items-center gap-2.5 text-slate-700"
                 >
                   <Upload className="w-4 h-4 text-slate-400" /> Import JSON
@@ -2930,6 +2991,7 @@ function ResumeFlowStudio() {
           />
         </div>
       </header>
+      )}
       <AccountDialog open={accountOpen} onOpenChange={setAccountOpen} initialMode={accountMode} />
       <ConflictDialog
         open={conflictOpen}
@@ -2940,139 +3002,210 @@ function ResumeFlowStudio() {
         onResolve={account.resolveConflict}
       />
 
-      {/* VIEW 1: OVERVIEW DASHBOARD */}
+      {/* VIEW 1: OVERVIEW DASHBOARD (Default landing view with sidebar + live miniature resume previews) */}
       {view === 'overview' && (
-        <main className="no-print max-w-6xl w-full mx-auto px-4 sm:px-6 py-10 flex-1">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
-            <div>
-              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#18152B]">My Resumes</h1>
-              {account.user ? (
-                <p className="text-sm text-slate-500 mt-1" data-testid="account-note">
-                  Signed in as {account.user.name || account.user.email}. {ACCOUNT_STATUS_TEXT[account.status]}
-                </p>
-              ) : (
-                <p className="text-sm text-slate-500 mt-1" data-testid="account-note">
-                  These resumes are stored only in this browser.{' '}
-                  <button onClick={() => setAccountOpen(true)} className="font-semibold text-[#F43F7A] underline underline-offset-2">
-                    Log in to save them to your account
-                  </button>
-                </p>
-              )}
-            </div>
-            <div className="flex items-center gap-2.5">
-              <button
-                onClick={() => fileInputRef.current?.click()}
-                className="px-4 py-2.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-sm font-semibold text-[#18152B] flex items-center gap-2 transition"
-              >
-                <Upload className="w-4 h-4" /> Import JSON
-              </button>
-              <button
-                onClick={createNewResume}
-                className="px-4 py-2.5 rounded-xl bg-[#F43F7A] hover:bg-[#e12e68] text-white text-sm font-semibold flex items-center gap-2 shadow-sm transition"
-              >
-                <Plus className="w-4 h-4" /> Create New Resume
-              </button>
-            </div>
-          </div>
+        <div
+          className="no-print min-h-screen flex flex-col lg:flex-row bg-[#F4F1EC]"
+          onClick={() => overviewMenuId && setOverviewMenuId(null)}
+        >
+          <AppSidebar
+            active="resume"
+            user={account.user}
+            onLogin={() => {
+              setAccountMode('login');
+              setAccountOpen(true);
+            }}
+            onLogout={account.signOut}
+            onSelectResume={() => {
+              setView('overview');
+              setEditingSectionId(null);
+            }}
+          />
 
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {resumes.map((r) => (
-              <div key={r.id} className="bg-white rounded-2xl border border-[#ECE7E4] shadow-sm hover:shadow-md transition overflow-hidden flex flex-col">
-                <div
-                  onClick={() => {
-                    setActiveId(r.id);
-                    setHistory({ past: [], future: [] });
-                    setView('content');
-                  }}
-                  className="h-48 bg-[#F4F1EE] p-5 flex items-center justify-center cursor-pointer group"
-                >
-                  <div className="w-32 h-40 bg-white rounded-md shadow-md border border-slate-200 p-3 flex flex-col gap-1.5 group-hover:scale-[1.03] transition">
-                    <div className="h-2.5 w-20 rounded-xs" style={{ backgroundColor: r.customize.colors.primary }} />
-                    <div className="h-1 w-14 bg-slate-300 rounded-xs mb-1" />
-                    <div className="h-[1px] bg-slate-200 w-full" />
-                    <div className="h-1.5 w-10 bg-slate-400 rounded-xs mt-1" />
-                    <div className="h-1 w-full bg-slate-200 rounded-xs" />
-                    <div className="h-1 w-5/6 bg-slate-200 rounded-xs" />
-                    <div className="h-1.5 w-12 bg-slate-400 rounded-xs mt-1.5" />
-                    <div className="h-1 w-full bg-slate-200 rounded-xs" />
-                  </div>
-                </div>
-                <div className="p-4 flex-1 flex flex-col justify-between">
-                  <div>
-                    <div className="flex items-center justify-between gap-2">
-                      <h3 className="font-bold text-[#18152B] truncate">{r.name}</h3>
-                      {r.id === activeResume.id && (
-                        <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-[#F3F0FF] text-[#5B45FF]">Active</span>
-                      )}
-                    </div>
-                    <p className="text-xs text-slate-400 mt-0.5">
-                      Updated {formatRelativeTime(r.updatedAt)} · {r.customize.document.pageFormat}
+          <main className="flex-1 min-w-0 px-6 sm:px-10 lg:px-14 py-8 lg:py-12">
+            <div className="max-w-6xl">
+              <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 mb-9">
+                <div>
+                  <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-[#18152B]">My Resumes</h1>
+                  {account.user ? (
+                    <p className="text-sm sm:text-base text-slate-500 mt-1.5" data-testid="account-note">
+                      Signed in as {account.user.name || account.user.email}. {ACCOUNT_STATUS_TEXT[account.status]}
                     </p>
-                    {account.user && account.status !== 'loading' && (
-                      <p className="mt-1">
-                        <ResumeSyncBadge
-                          state={
-                            account.conflicts.some((c) => c.id === r.id)
-                              ? 'conflict'
-                              : account.waitingIds.has(r.id) || account.status === 'error'
-                                ? 'waiting'
-                                : 'saved'
-                          }
-                        />
-                      </p>
-                    )}
-                  </div>
-                  <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between gap-1">
+                  ) : (
+                    <p className="text-sm sm:text-base text-slate-500 mt-1.5" data-testid="account-note">
+                      These resumes are stored only in this browser.{' '}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAccountMode('login');
+                          setAccountOpen(true);
+                        }}
+                        className="font-semibold text-[#18152B] underline underline-offset-4 hover:text-[#F43F7A] transition"
+                      >
+                        Log in to save them to your account
+                      </button>
+                    </p>
+                  )}
+                </div>
+                <div className="flex items-center gap-2.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="px-3.5 py-2 rounded-xl bg-white/80 border border-[#DFD9D0] hover:bg-white text-xs sm:text-sm font-semibold text-[#18152B] flex items-center gap-2 transition"
+                  >
+                    <Upload className="w-4 h-4" /> Import JSON
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-8">
+                {/* Dashed + New resume card */}
+                <div className="flex flex-col">
+                  <button
+                    type="button"
+                    onClick={createNewResume}
+                    className="aspect-[210/297] w-full rounded-xl border-2 border-dashed border-[#B7B0C0] bg-transparent hover:border-[#18152B] hover:bg-white/60 transition flex flex-col items-center justify-center gap-2 text-[#6B6478] hover:text-[#18152B] cursor-pointer focus:outline-hidden focus-visible:ring-2 focus-visible:ring-[#5B45FF]"
+                  >
+                    <Plus className="w-6 h-6" />
+                    <span className="text-sm font-bold">New resume</span>
+                  </button>
+                </div>
+
+                {/* Real miniature preview cards for every resume */}
+                {resumes.map((r) => (
+                  <div key={r.id} className="group flex flex-col">
                     <button
+                      type="button"
                       onClick={() => {
                         setActiveId(r.id);
                         setHistory({ past: [], future: [] });
                         setView('content');
                       }}
-                      className="px-3 py-1.5 rounded-lg bg-[#18152B] text-white text-xs font-semibold hover:bg-[#2a2549] transition"
+                      aria-label={`Open ${r.name}`}
+                      className="relative block w-full overflow-hidden rounded-xl border border-[#E5E0DA] bg-white shadow-xs transition group-hover:-translate-y-0.5 group-hover:border-[#5B45FF]/50 group-hover:shadow-lg focus:outline-hidden focus-visible:ring-2 focus-visible:ring-[#5B45FF] text-left"
                     >
-                      Open
+                      <ScaledPage>
+                        <ResumePreview resume={r} zoom={1} printable={false} />
+                      </ScaledPage>
                     </button>
-                    <div className="flex items-center gap-1">
-                      <button
-                        onClick={() => {
-                          setRenamingId(r.id);
-                          setRenameDraft(r.name);
-                        }}
-                        className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-[#18152B]"
-                        title="Rename"
+
+                    <div className="mt-3 flex items-start justify-between gap-2 relative">
+                      <div className="min-w-0">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveId(r.id);
+                            setHistory({ past: [], future: [] });
+                            setView('content');
+                          }}
+                          className="block max-w-full truncate text-left text-base font-bold text-[#18152B] hover:text-[#5B45FF] transition"
+                        >
+                          {r.name}
+                        </button>
+                        <p className="text-xs text-slate-500 mt-0.5">
+                          edited {formatRelativeTime(r.updatedAt)} · {r.customize.document.pageFormat}
+                        </p>
+                        {account.user && account.status !== 'loading' && (
+                          <p className="mt-1">
+                            <ResumeSyncBadge
+                              state={
+                                account.conflicts.some((c) => c.id === r.id)
+                                  ? 'conflict'
+                                  : account.waitingIds.has(r.id) || account.status === 'error'
+                                    ? 'waiting'
+                                    : 'saved'
+                              }
+                            />
+                          </p>
+                        )}
+                      </div>
+
+                      <div
+                        ref={overviewMenuId === r.id ? overviewMenuRef : undefined}
+                        className="relative shrink-0"
+                        onClick={(e) => e.stopPropagation()}
                       >
-                        <Edit3 className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        onClick={() => duplicateResume(r.id)}
-                        className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-[#18152B]"
-                        title="Duplicate"
-                      >
-                        <Copy className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        onClick={() => deleteResume(r.id)}
-                        className="p-1.5 rounded-lg text-slate-500 hover:bg-rose-50 hover:text-rose-600"
-                        title="Delete"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+                        <button
+                          type="button"
+                          aria-label={`More actions for ${r.name}`}
+                          aria-expanded={overviewMenuId === r.id}
+                          onClick={() => setOverviewMenuId((prev) => (prev === r.id ? null : r.id))}
+                          className="h-9 w-9 rounded-xl border border-[#E2DCD5] bg-white/90 hover:bg-white text-slate-600 hover:text-[#18152B] flex items-center justify-center shadow-2xs transition"
+                        >
+                          <MoreVertical className="w-4 h-4" />
+                        </button>
+
+                        {overviewMenuId === r.id && (
+                          <div
+                            role="menu"
+                            className="absolute right-0 mt-1.5 w-44 rounded-xl border border-[#E5E0DA] bg-white py-1.5 shadow-lg z-30"
+                          >
+                            <button
+                              type="button"
+                              role="menuitem"
+                              onClick={() => {
+                                setOverviewMenuId(null);
+                                setActiveId(r.id);
+                                setHistory({ past: [], future: [] });
+                                setView('content');
+                              }}
+                              className="w-full px-3.5 py-2 text-left text-xs font-semibold text-[#18152B] hover:bg-slate-50 flex items-center gap-2"
+                            >
+                              <FileText className="w-3.5 h-3.5 text-slate-500" /> Open editor
+                            </button>
+                            <button
+                              type="button"
+                              role="menuitem"
+                              onClick={() => {
+                                setOverviewMenuId(null);
+                                setRenamingId(r.id);
+                                setRenameDraft(r.name);
+                              }}
+                              className="w-full px-3.5 py-2 text-left text-xs font-semibold text-[#18152B] hover:bg-slate-50 flex items-center gap-2"
+                            >
+                              <Edit3 className="w-3.5 h-3.5 text-slate-500" /> Rename
+                            </button>
+                            <button
+                              type="button"
+                              role="menuitem"
+                              onClick={() => {
+                                setOverviewMenuId(null);
+                                duplicateResume(r.id);
+                              }}
+                              className="w-full px-3.5 py-2 text-left text-xs font-semibold text-[#18152B] hover:bg-slate-50 flex items-center gap-2"
+                            >
+                              <Copy className="w-3.5 h-3.5 text-slate-500" /> Duplicate
+                            </button>
+                            <div className="my-1 border-t border-slate-100" />
+                            <button
+                              type="button"
+                              role="menuitem"
+                              onClick={() => {
+                                setOverviewMenuId(null);
+                                deleteResume(r.id);
+                              }}
+                              className="w-full px-3.5 py-2 text-left text-xs font-semibold text-rose-600 hover:bg-rose-50 flex items-center gap-2"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" /> Delete
+                            </button>
+                          </div>
+                        )}
+                      </div>
                     </div>
                   </div>
-                </div>
+                ))}
               </div>
-            ))}
-          </div>
-        </main>
+            </div>
+          </main>
+        </div>
       )}
 
       {/* WORKSPACE VIEWS: CONTENT / CUSTOMIZE / AI + STICKY LIVE PREVIEW */}
       {view !== 'overview' && (
-        <div className="shrink-0 flex flex-col lg:flex-row h-[calc(100dvh-4rem)] min-h-0 overflow-hidden print:block print:h-auto print:overflow-visible">
+        <div className="shrink-0 flex flex-col lg:flex-row min-h-[calc(100dvh-var(--header-h-mobile))] lg:h-[calc(100dvh-4rem)] min-h-0 lg:overflow-hidden print:block print:h-auto print:overflow-visible">
           {/* CONTENT PANEL */}
           {view === 'content' && (
-            <aside className="editor-panel no-print w-full lg:w-[460px] xl:w-[500px] shrink-0 h-1/2 lg:h-full overflow-y-auto overscroll-contain thin-scroll p-4 sm:p-5 relative">
+            <aside className="editor-panel no-print w-full lg:w-[460px] xl:w-[500px] shrink-0 flex-1 lg:flex-none lg:h-full overflow-y-auto overscroll-contain thin-scroll p-4 sm:p-5 pb-mobile-bar lg:pb-5 relative">
               {editingSectionId === null ? (
                 <div className="space-y-3 pb-10">
                   <div
@@ -3084,7 +3217,7 @@ function ResumeFlowStudio() {
                         <h2 className={`text-lg font-bold ${activeResume.personal.fullName ? 'text-[#18152B]' : 'text-slate-400'}`}>{activeResume.personal.fullName || 'Your name'}</h2>
                         <p className="text-xs text-slate-500 mt-0.5">{activeResume.personal.title || 'Add professional title'}</p>
                       </div>
-                      <span className="px-3 py-1.5 rounded-xl bg-[#F3F2F7] group-hover:bg-[#FFF0F5] group-hover:text-[#F43F7A] text-xs font-semibold text-slate-700 transition flex items-center gap-1.5">
+                      <span className="px-3 py-1.5 rounded-xl bg-[#F3F2F7] group-hover:bg-[#FFF0F5] group-hover:text-[#F43F7A] text-xs font-bold text-[#18152B] transition flex items-center gap-1.5">
                         <Edit3 className="w-3.5 h-3.5" /> Edit
                       </span>
                     </div>
@@ -3101,39 +3234,55 @@ function ResumeFlowStudio() {
                     </div>
                   </div>
 
-                  {activeResume.sections.map((sec) => (
-                    <button
-                      key={sec.id}
-                      onClick={() => setEditingSectionId(sec.id)}
-                      className="w-full bg-white rounded-2xl border border-[#ECE7E4] shadow-xs px-4 py-3.5 flex items-center gap-3 text-left group hover:border-[#5B45FF]/40 transition"
-                    >
-                      <div className="w-9 h-9 rounded-xl bg-[#F3F2F7] text-[#18152B] flex items-center justify-center shrink-0 group-hover:bg-[#F3F0FF] group-hover:text-[#5B45FF] transition">
-                        {getSectionIcon(sec.kind || sec.type, 'w-4 h-4')}
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="font-bold text-sm text-[#18152B] truncate">{sec.title}</div>
-                        <div className="text-[11px] text-slate-400">
-                          {sec.type === 'summary'
-                            ? 'Professional profile'
-                            : sec.type === 'skills'
-                            ? `${sec.skills?.length || 0} skill groups`
-                            : `${sec.items?.length || 0} entries`}
-                        </div>
-                      </div>
-                      <ChevronRight className="w-4 h-4 shrink-0 text-slate-400 group-hover:text-[#5B45FF]" />
-                    </button>
-                  ))}
+                  {(() => {
+                    const populatedSections = activeResume.sections.filter((sec) => {
+                      if (sec.type === 'summary') {
+                        return parseInlineMarks(sec.summaryText || '').map((run) => run.text).join('').trim() !== '';
+                      }
+                      if (sec.type === 'skills') return (sec.skills || []).length > 0;
+                      return (sec.items || []).length > 0;
+                    });
+                    return (
+                      <>
+                        {populatedSections.map((sec) => {
+                          const count = sec.type === 'skills' ? (sec.skills?.length || 0) : (sec.items?.length || 0);
+                          const countLabel =
+                            sec.type === 'summary'
+                              ? 'Professional profile'
+                              : sec.type === 'skills' && (sec.kind || sec.type) === 'skills'
+                                ? `${count} ${count === 1 ? 'skill group' : 'skill groups'}`
+                                : `${count} ${count === 1 ? 'entry' : 'entries'}`;
+                          return (
+                            <button
+                              key={sec.id}
+                              onClick={() => setEditingSectionId(sec.id)}
+                              className="w-full bg-white rounded-2xl border border-[#ECE7E4] shadow-xs px-4 py-3.5 flex items-center gap-3 text-left group hover:border-[#5B45FF]/40 transition"
+                            >
+                              <div className="w-9 h-9 rounded-xl bg-[#F3F2F7] text-[#18152B] flex items-center justify-center shrink-0 group-hover:bg-[#F3F0FF] group-hover:text-[#5B45FF] transition">
+                                {getSectionIcon(sec.kind || sec.type, 'w-4 h-4')}
+                              </div>
+                              <div className="min-w-0 flex-1">
+                                <div className="font-bold text-sm text-[#18152B] truncate">{sec.title}</div>
+                                <div className="text-[11px] text-slate-400">{countLabel}</div>
+                              </div>
+                              <ChevronRight className="w-4 h-4 shrink-0 text-slate-400 group-hover:text-[#5B45FF]" />
+                            </button>
+                          );
+                        })}
 
-                  <button
-                    onClick={() => setAddSectionOpen(true)}
-                    className={
-                      activeResume.sections.length === 0
-                        ? 'mx-auto mt-4 px-10 py-3.5 rounded-2xl bg-linear-to-r from-[#F0149A] to-[#FF6A5B] hover:brightness-105 text-white text-base font-bold flex items-center justify-center gap-2 shadow-md transition'
-                        : 'w-full py-3 rounded-2xl border-2 border-dashed border-slate-300 hover:border-[#5B45FF] hover:text-[#5B45FF] text-slate-600 text-sm font-semibold flex items-center justify-center gap-2 transition bg-white/60'
-                    }
-                  >
-                    <Plus className="w-4 h-4" /> Add Content
-                  </button>
+                        <button
+                          onClick={() => setAddSectionOpen(true)}
+                          className={
+                            populatedSections.length === 0
+                              ? 'mx-auto mt-4 px-10 py-3.5 rounded-2xl bg-linear-to-r from-[#F0149A] to-[#FF6A5B] hover:brightness-105 text-white text-base font-bold flex items-center justify-center gap-2 shadow-md transition'
+                              : 'w-full py-3 rounded-2xl border-2 border-dashed border-slate-300 hover:border-[#5B45FF] hover:text-[#5B45FF] text-slate-600 text-sm font-semibold flex items-center justify-center gap-2 transition bg-white/60'
+                          }
+                        >
+                          <Plus className="w-4 h-4" /> Add Content
+                        </button>
+                      </>
+                    );
+                  })()}
                 </div>
               ) : editingSectionId === 'personal' ? (
                 <div className="bg-white rounded-2xl border border-[#ECE7E4] shadow-sm p-5 pb-20 space-y-5">
@@ -3234,6 +3383,7 @@ function ResumeFlowStudio() {
                 (() => {
                   const sec = activeResume.sections.find((s) => s.id === editingSectionId);
                   if (!sec) return null;
+                  const fieldConfig = getSectionFieldConfig(sec);
                   const subheadings = sec.type === 'summary'
                     ? [{ id: SUMMARY_SUBHEADING_ID }]
                     : sec.type === 'skills'
@@ -3250,13 +3400,14 @@ function ResumeFlowStudio() {
                       };
                     }
                     if (sec.type === 'skills') {
+                      const plainDesc = parseInlineMarks(child.items || '').map((run) => run.text).join('').trim();
                       return {
-                        label: child.group || `Skill Group #${index + 1}`,
-                        description: child.items || 'Add comma-separated skills',
+                        label: child.group || `${fieldConfig.primaryLabel} #${index + 1}`,
+                        description: plainDesc || fieldConfig.secondaryPlaceholder,
                       };
                     }
                     return {
-                      label: [child.role, child.org].filter(Boolean).join(', ') || `Entry #${index + 1}`,
+                      label: [child.role, child.org].filter(Boolean).join(', ') || `${fieldConfig.primaryLabel} #${index + 1}`,
                       description: '',
                     };
                   };
@@ -3295,11 +3446,7 @@ function ResumeFlowStudio() {
                     <div className="space-y-4 pb-20">
                       <button
                         type="button"
-                        onClick={() => {
-                          if (headingEditorOpen) setHeadingEditorOpen(false);
-                          else if (editingSubheadingId) setEditingSubheadingId(null);
-                          else setEditingSectionId(null);
-                        }}
+                        onClick={closeCurrentEditor}
                         className="flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-[#5B45FF]"
                       >
                         <ChevronLeft className="w-4 h-4" />
@@ -3342,16 +3489,16 @@ function ResumeFlowStudio() {
                       ) : editingSubheadingId ? (
                         <div className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-4">
                           <div>
-                            <h2 className="text-lg font-extrabold text-[#18152B]">{sec.title}</h2>
-                            <p className="text-xs text-slate-500 mt-1">Edit this subheading only.</p>
+                            <h2 className="text-lg font-extrabold text-[#18152B]">{fieldConfig.entryTitle}</h2>
+                            <p className="text-xs text-slate-500 mt-1">{fieldConfig.entrySubtitle}</p>
                           </div>
 
                       {sec.type === 'summary' && (
                         <RichTextField
-                          label="Professional summary"
+                          label={fieldConfig.primaryLabel}
                           value={sec.summaryText || ''}
                           minHeight={150}
-                          placeholder="Write a concise professional summary. Select text and press B to make key numbers bold."
+                          placeholder={fieldConfig.primaryPlaceholder}
                           onChange={(next) =>
                             updateActiveResume((r) => ({
                               ...r,
@@ -3373,78 +3520,122 @@ function ResumeFlowStudio() {
                       )}
 
                           {g && (
-                            <div className="space-y-3">
-                              <div className="flex items-center justify-between gap-2">
-                                <h3 className="text-sm font-bold text-[#18152B]">Skill Group</h3>
-                                <button
-                                  type="button"
-                                  aria-label="Delete skill group"
-                                  title="Delete skill group"
-                                  onClick={() => {
+                            <div className="space-y-4">
+                              <div className="space-y-1.5">
+                                <div className="flex items-center justify-between gap-2">
+                                  <label className="text-xs font-bold text-[#18152B]">{fieldConfig.primaryLabel}</label>
+                                  <button
+                                    type="button"
+                                    aria-label={`Delete ${fieldConfig.primaryLabel.toLowerCase()}`}
+                                    title={`Delete ${fieldConfig.primaryLabel.toLowerCase()}`}
+                                    onClick={() => {
+                                      const remaining = (sec.skills || []).filter((group) => group.id !== g.id);
+                                      if (remaining.length === 0) {
+                                        updateActiveResume((r) => ({
+                                          ...r,
+                                          sections: r.sections.filter((s) => s.id !== sec.id),
+                                        }));
+                                        setEditingSubheadingId(null);
+                                        setEditingSectionId(null);
+                                      } else {
+                                        updateActiveResume((r) => ({
+                                          ...r,
+                                          sections: r.sections.map((s) => (s.id === sec.id ? { ...s, skills: remaining } : s)),
+                                        }));
+                                        setEditingSubheadingId(null);
+                                      }
+                                    }}
+                                    className="p-1.5 rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                                  >
+                                    <Trash2 className="w-4 h-4" />
+                                  </button>
+                                </div>
+                                <input
+                                  type="text"
+                                  aria-label={fieldConfig.primaryLabel}
+                                  value={g.group}
+                                  placeholder={fieldConfig.primaryPlaceholder}
+                                  onChange={(e) =>
                                     updateActiveResume((r) => ({
                                       ...r,
-                                      sections: r.sections.map((s) => (s.id === sec.id ? { ...s, skills: s.skills.filter((group) => group.id !== g.id) } : s)),
-                                    }));
-                                    setEditingSubheadingId(null);
-                                  }}
-                                  className="p-2 rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600"
-                                >
-                                  <Trash2 className="w-4 h-4" />
-                                </button>
+                                      sections: r.sections.map((s) =>
+                                        s.id === sec.id
+                                          ? { ...s, skills: s.skills.map((sk) => (sk.id === g.id ? { ...sk, group: e.target.value } : sk)) }
+                                          : s
+                                      ),
+                                    }))
+                                  }
+                                  className="w-full px-3 py-2.5 rounded-xl bg-[#F8F7FA] border border-slate-200 text-sm font-semibold focus:outline-hidden focus:border-[#5B45FF]"
+                                />
                               </div>
-                              <input
-                                type="text"
-                                aria-label="Skill group name"
-                                value={g.group}
-                                placeholder="Category (e.g. Technical Skills)"
-                                onChange={(e) =>
-                                  updateActiveResume((r) => ({
-                                    ...r,
-                                    sections: r.sections.map((s) =>
-                                      s.id === sec.id
-                                        ? { ...s, skills: s.skills.map((sk) => (sk.id === g.id ? { ...sk, group: e.target.value } : sk)) }
-                                        : s
-                                    ),
-                                  }))
-                                }
-                                className="w-full px-3 py-2.5 rounded-xl bg-[#F8F7FA] border border-slate-200 text-sm font-bold focus:outline-hidden focus:border-[#5B45FF]"
-                              />
-                              <textarea
-                                rows={5}
-                                aria-label="Skills"
-                                value={g.items}
-                                placeholder="Comma-separated skills..."
-                                onChange={(e) =>
-                                  updateActiveResume((r) => ({
-                                    ...r,
-                                    sections: r.sections.map((s) =>
-                                      s.id === sec.id
-                                        ? { ...s, skills: s.skills.map((sk) => (sk.id === g.id ? { ...sk, items: e.target.value } : sk)) }
-                                        : s
-                                    ),
-                                  }))
-                                }
-                                className="w-full px-3 py-2.5 rounded-xl bg-[#F8F7FA] border border-slate-200 text-sm focus:outline-hidden focus:border-[#5B45FF]"
-                              />
+
+                              <div className="space-y-1.5">
+                                <label className="block text-xs font-bold text-[#18152B]">{fieldConfig.secondaryLabel}</label>
+                                {fieldConfig.useRichText ? (
+                                  <RichTextField
+                                    label={fieldConfig.secondaryLabel}
+                                    value={g.items || ''}
+                                    showBullet
+                                    minHeight={110}
+                                    placeholder={fieldConfig.secondaryPlaceholder}
+                                    onChange={(next) =>
+                                      updateActiveResume((r) => ({
+                                        ...r,
+                                        sections: r.sections.map((s) =>
+                                          s.id === sec.id
+                                            ? { ...s, skills: s.skills.map((sk) => (sk.id === g.id ? { ...sk, items: next } : sk)) }
+                                            : s
+                                        ),
+                                      }))
+                                    }
+                                  />
+                                ) : (
+                                  <textarea
+                                    rows={5}
+                                    aria-label={fieldConfig.secondaryLabel}
+                                    value={g.items}
+                                    placeholder={fieldConfig.secondaryPlaceholder}
+                                    onChange={(e) =>
+                                      updateActiveResume((r) => ({
+                                        ...r,
+                                        sections: r.sections.map((s) =>
+                                          s.id === sec.id
+                                            ? { ...s, skills: s.skills.map((sk) => (sk.id === g.id ? { ...sk, items: e.target.value } : sk)) }
+                                            : s
+                                        ),
+                                      }))
+                                    }
+                                    className="w-full px-3 py-2.5 rounded-xl bg-[#F8F7FA] border border-slate-200 text-sm focus:outline-hidden focus:border-[#5B45FF]"
+                                  />
+                                )}
+                              </div>
                             </div>
                           )}
 
                           {item && (
                             <div className="space-y-4">
                               <div className="flex items-center justify-between gap-2">
-                                <h3 className="text-sm font-bold text-[#18152B] truncate">{item.role || 'Edit Entry'}</h3>
+                                <h3 className="text-sm font-bold text-[#18152B] truncate">{item.role || fieldConfig.entryTitle}</h3>
                                 <button
                                   type="button"
-                                  aria-label="Delete entry"
-                                  title="Delete entry"
+                                  aria-label={`Delete ${fieldConfig.primaryLabel.toLowerCase()}`}
+                                  title={`Delete ${fieldConfig.primaryLabel.toLowerCase()}`}
                                   onClick={() => {
-                                    updateActiveResume((r) => ({
-                                      ...r,
-                                      sections: r.sections.map((s) =>
-                                        s.id === sec.id ? { ...s, items: s.items.filter((entry) => entry.id !== item.id) } : s
-                                      ),
-                                    }));
-                                    setEditingSubheadingId(null);
+                                    const remaining = (sec.items || []).filter((entry) => entry.id !== item.id);
+                                    if (remaining.length === 0) {
+                                      updateActiveResume((r) => ({
+                                        ...r,
+                                        sections: r.sections.filter((s) => s.id !== sec.id),
+                                      }));
+                                      setEditingSubheadingId(null);
+                                      setEditingSectionId(null);
+                                    } else {
+                                      updateActiveResume((r) => ({
+                                        ...r,
+                                        sections: r.sections.map((s) => (s.id === sec.id ? { ...s, items: remaining } : s)),
+                                      }));
+                                      setEditingSubheadingId(null);
+                                    }
                                   }}
                                   className="p-2 rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600"
                                 >
@@ -3452,124 +3643,142 @@ function ResumeFlowStudio() {
                                 </button>
                               </div>
 
-                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                                <input
-                                  type="text"
-                                  placeholder="Role / Degree / Title"
-                                  value={item.role}
-                                  onChange={(e) =>
-                                    updateActiveResume((r) => ({
-                                      ...r,
-                                      sections: r.sections.map((s) =>
-                                        s.id === sec.id
-                                          ? { ...s, items: s.items.map((it) => (it.id === item.id ? { ...it, role: e.target.value } : it)) }
-                                          : s
-                                      ),
-                                    }))
-                                  }
-                                  className="px-3 py-2 rounded-lg bg-white border border-slate-200 text-xs focus:outline-none focus:border-[#5B45FF]"
-                                />
-                                <input
-                                  type="text"
-                                  placeholder="Company / School / Issuer"
-                                  value={item.org}
-                                  onChange={(e) =>
-                                    updateActiveResume((r) => ({
-                                      ...r,
-                                      sections: r.sections.map((s) =>
-                                        s.id === sec.id
-                                          ? { ...s, items: s.items.map((it) => (it.id === item.id ? { ...it, org: e.target.value } : it)) }
-                                          : s
-                                      ),
-                                    }))
-                                  }
-                                  className="px-3 py-2 rounded-lg bg-white border border-slate-200 text-xs focus:outline-none focus:border-[#5B45FF]"
-                                />
-                                <input
-                                  type="month"
-                                  value={item.startDate}
-                                  onChange={(e) =>
-                                    updateActiveResume((r) => ({
-                                      ...r,
-                                      sections: r.sections.map((s) =>
-                                        s.id === sec.id
-                                          ? { ...s, items: s.items.map((it) => (it.id === item.id ? { ...it, startDate: e.target.value } : it)) }
-                                          : s
-                                      ),
-                                    }))
-                                  }
-                                  className="px-3 py-2 rounded-lg bg-white border border-slate-200 text-xs focus:outline-none focus:border-[#5B45FF]"
-                                />
-                                <div className="flex items-center gap-2">
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <label className="space-y-1">
+                                  <span className="block text-[11px] font-bold text-[#18152B]">{fieldConfig.primaryLabel}</span>
                                   <input
-                                    type="month"
-                                    disabled={item.present}
-                                    value={item.endDate}
+                                    type="text"
+                                    placeholder={fieldConfig.primaryPlaceholder}
+                                    value={item.role}
                                     onChange={(e) =>
                                       updateActiveResume((r) => ({
                                         ...r,
                                         sections: r.sections.map((s) =>
                                           s.id === sec.id
-                                            ? { ...s, items: s.items.map((it) => (it.id === item.id ? { ...it, endDate: e.target.value } : it)) }
+                                            ? { ...s, items: s.items.map((it) => (it.id === item.id ? { ...it, role: e.target.value } : it)) }
                                             : s
                                         ),
                                       }))
                                     }
-                                    className="flex-1 px-2.5 py-2 rounded-lg bg-white border border-slate-200 text-xs disabled:opacity-40 focus:outline-none focus:border-[#5B45FF]"
+                                    className="w-full px-3 py-2 rounded-lg bg-[#F8F7FA] border border-slate-200 text-xs focus:outline-none focus:border-[#5B45FF]"
                                   />
-                                  <label className="flex items-center gap-1 text-[11px] font-medium text-slate-600 shrink-0 cursor-pointer">
-                                    <input
-                                      type="checkbox"
-                                      checked={item.present}
-                                      onChange={(e) =>
+                                </label>
+                                <label className="space-y-1">
+                                  <span className="block text-[11px] font-bold text-[#18152B]">{fieldConfig.secondaryLabel}</span>
+                                  <input
+                                    type="text"
+                                    placeholder={fieldConfig.secondaryPlaceholder}
+                                    value={item.org}
+                                    onChange={(e) =>
+                                      updateActiveResume((r) => ({
+                                        ...r,
+                                        sections: r.sections.map((s) =>
+                                          s.id === sec.id
+                                            ? { ...s, items: s.items.map((it) => (it.id === item.id ? { ...it, org: e.target.value } : it)) }
+                                            : s
+                                        ),
+                                      }))
+                                    }
+                                    className="w-full px-3 py-2 rounded-lg bg-[#F8F7FA] border border-slate-200 text-xs focus:outline-none focus:border-[#5B45FF]"
+                                  />
+                                </label>
+                                <div className="space-y-1">
+                                  <span className="block text-[11px] font-bold text-[#18152B]">Start Date</span>
+                                  <MonthPicker
+                                    ariaLabel="Start Date"
+                                    placeholder="Start month"
+                                    value={item.startDate || ''}
+                                    onChange={(next) =>
+                                      updateActiveResume((r) => ({
+                                        ...r,
+                                        sections: r.sections.map((s) =>
+                                          s.id === sec.id
+                                            ? { ...s, items: s.items.map((it) => (it.id === item.id ? { ...it, startDate: next } : it)) }
+                                            : s
+                                        ),
+                                      }))
+                                    }
+                                  />
+                                </div>
+                                <div className="space-y-1">
+                                  <span className="block text-[11px] font-bold text-[#18152B]">End Date</span>
+                                  <div className="flex items-center gap-2">
+                                    <MonthPicker
+                                      ariaLabel="End Date"
+                                      placeholder={item.present ? 'Present' : 'End month'}
+                                      disabled={item.present}
+                                      value={item.present ? '' : (item.endDate || '')}
+                                      onChange={(next) =>
                                         updateActiveResume((r) => ({
                                           ...r,
                                           sections: r.sections.map((s) =>
                                             s.id === sec.id
-                                              ? { ...s, items: s.items.map((it) => (it.id === item.id ? { ...it, present: e.target.checked } : it)) }
+                                              ? { ...s, items: s.items.map((it) => (it.id === item.id ? { ...it, endDate: next } : it)) }
                                               : s
                                           ),
                                         }))
                                       }
-                                      className="accent-[#5B45FF]"
+                                      className="flex-1 min-w-0"
                                     />
-                                    Present
-                                  </label>
+                                    <label className="flex items-center gap-1 text-[11px] font-medium text-slate-600 shrink-0 cursor-pointer">
+                                      <input
+                                        type="checkbox"
+                                        checked={item.present}
+                                        onChange={(e) =>
+                                          updateActiveResume((r) => ({
+                                            ...r,
+                                            sections: r.sections.map((s) =>
+                                              s.id === sec.id
+                                                ? { ...s, items: s.items.map((it) => (it.id === item.id ? { ...it, present: e.target.checked } : it)) }
+                                                : s
+                                            ),
+                                          }))
+                                        }
+                                        className="accent-[#5B45FF]"
+                                      />
+                                      Present
+                                    </label>
+                                  </div>
                                 </div>
                               </div>
 
-                              <input
-                                type="text"
-                                placeholder="Location (e.g. Gurugram, Remote)"
-                                value={item.location}
-                                onChange={(e) =>
-                                  updateActiveResume((r) => ({
-                                    ...r,
-                                    sections: r.sections.map((s) =>
-                                      s.id === sec.id
-                                        ? { ...s, items: s.items.map((it) => (it.id === item.id ? { ...it, location: e.target.value } : it)) }
-                                        : s
-                                    ),
-                                  }))
-                                }
-                                className="w-full px-3 py-2 rounded-lg bg-white border border-slate-200 text-xs focus:outline-none focus:border-[#5B45FF]"
-                              />
+                              <label className="block space-y-1">
+                                <span className="block text-[11px] font-bold text-[#18152B]">{fieldConfig.locationLabel}</span>
+                                <input
+                                  type="text"
+                                  placeholder={fieldConfig.locationPlaceholder}
+                                  value={item.location}
+                                  onChange={(e) =>
+                                    updateActiveResume((r) => ({
+                                      ...r,
+                                      sections: r.sections.map((s) =>
+                                        s.id === sec.id
+                                          ? { ...s, items: s.items.map((it) => (it.id === item.id ? { ...it, location: e.target.value } : it)) }
+                                          : s
+                                      ),
+                                    }))
+                                  }
+                                  className="w-full px-3 py-2 rounded-lg bg-[#F8F7FA] border border-slate-200 text-xs focus:outline-none focus:border-[#5B45FF]"
+                                />
+                              </label>
 
-                              <RichTextField
-                                label="Description"
-                                value={item.description || ''}
-                                showBullet
-                                placeholder="• Quantified achievements. Select a number and press B to make it bold."
-                                onChange={(next) =>
-                                  updateActiveResume((r) => ({
-                                    ...r,
-                                    sections: r.sections.map((s) =>
-                                      s.id === sec.id
-                                        ? { ...s, items: s.items.map((it) => (it.id === item.id ? { ...it, description: next } : it)) }
-                                        : s
-                                    ),
-                                  }))
-                                }
+                              <div className="space-y-1.5">
+                                <label className="block text-xs font-bold text-[#18152B]">{fieldConfig.descriptionLabel}</label>
+                                <RichTextField
+                                  label={fieldConfig.descriptionLabel}
+                                  value={item.description || ''}
+                                  showBullet
+                                  placeholder={fieldConfig.descriptionPlaceholder}
+                                  onChange={(next) =>
+                                    updateActiveResume((r) => ({
+                                      ...r,
+                                      sections: r.sections.map((s) =>
+                                        s.id === sec.id
+                                          ? { ...s, items: s.items.map((it) => (it.id === item.id ? { ...it, description: next } : it)) }
+                                          : s
+                                      ),
+                                    }))
+                                  }
                                 toolbarEnd={
                                   (sec.type === 'experience' || sec.type === 'internship') ? (
                                     <button
@@ -3584,6 +3793,7 @@ function ResumeFlowStudio() {
                                   ) : null
                                 }
                               />
+                              </div>
                             </div>
                           )}
                         </div>
@@ -3661,7 +3871,7 @@ function ResumeFlowStudio() {
                               onClick={sec.type === 'skills' ? addSkillGroup : addEntry}
                               className="w-full py-2.5 rounded-xl border border-dashed border-[#5B45FF]/50 text-[#5B45FF] text-xs font-semibold hover:bg-[#F3F0FF] transition"
                             >
-                              {sec.type === 'skills' ? '+ Add Skill Group' : '+ Add Entry'}
+                              {fieldConfig.addButtonLabel}
                             </button>
                           )}
                         </div>
@@ -3674,11 +3884,7 @@ function ResumeFlowStudio() {
               {editingSectionId !== null && (
                 <div className="sticky bottom-3 left-0 right-0 flex justify-center pt-3 pointer-events-none">
                   <button
-                    onClick={() => {
-                      if (headingEditorOpen) setHeadingEditorOpen(false);
-                      else if (editingSubheadingId) setEditingSubheadingId(null);
-                      else setEditingSectionId(null);
-                    }}
+                    onClick={closeCurrentEditor}
                     className="pointer-events-auto px-12 py-3 rounded-2xl bg-linear-to-r from-[#F43F7A] to-[#FF5E7E] hover:brightness-105 text-white font-bold text-sm shadow-lg shadow-[#F43F7A]/30 flex items-center gap-2 transition active:scale-[0.98]"
                   >
                     <Check className="w-4 h-4 stroke-[2.5]" /> Done
@@ -3688,21 +3894,25 @@ function ResumeFlowStudio() {
             </aside>
           )}
 
-          {/* CUSTOMIZE PANEL (14-ITEM RAIL + CARDS) */}
+          {/* CUSTOMIZE PANEL (HORIZONTAL STRIP ON MOBILE, 14-ITEM RAIL ON DESKTOP) */}
           {view === 'customize' && (
-            <div className="editor-panel no-print flex w-full lg:w-[540px] xl:w-[580px] shrink-0 h-1/2 lg:h-full overflow-hidden">
-              <nav className="w-32 sm:w-36 shrink-0 py-4 pl-2 pr-1 overflow-y-auto overscroll-contain thin-scroll border-r border-[#ECE7E4]/70">
-                <ul className="space-y-0.5">
+            <div className="editor-panel no-print flex flex-col lg:flex-row w-full lg:w-[540px] xl:w-[580px] shrink-0 flex-1 lg:flex-none lg:h-full lg:overflow-hidden">
+              <nav
+                aria-label="Customize sections"
+                className="sticky top-[var(--header-h-mobile)] lg:static z-20 w-full lg:w-36 shrink-0 bg-[#FBF8F6]/95 lg:bg-transparent backdrop-blur lg:backdrop-blur-none px-3 py-2 lg:py-4 lg:pl-2 lg:pr-1 overflow-x-auto lg:overflow-y-auto overscroll-contain no-scrollbar lg:thin-scroll border-b lg:border-b-0 lg:border-r border-[#ECE7E4]/70"
+              >
+                <ul className="flex lg:block items-center gap-1.5 lg:space-y-0.5 min-w-max lg:min-w-0">
                   {CUSTOMIZE_NAV.map((item) => {
                     const isActive = activeCustomizeNav === item.id;
                     return (
-                      <li key={item.id}>
+                      <li key={item.id} className="shrink-0">
                         <button
+                          type="button"
                           onClick={() => scrollToCustomize(item.id)}
-                          className={`w-full text-left px-3 py-2 rounded-lg text-xs font-semibold transition border-l-2 ${
+                          className={`whitespace-nowrap min-h-[40px] lg:min-h-0 lg:w-full text-left px-3.5 lg:px-3 py-2 rounded-full lg:rounded-lg text-xs font-semibold transition border lg:border-0 lg:border-l-2 ${
                             isActive
-                              ? 'border-[#5B45FF] text-[#5B45FF] bg-[#F3F0FF]/70'
-                              : 'border-transparent text-slate-600 hover:text-[#18152B] hover:bg-white/60'
+                              ? 'border-[#5B45FF] text-[#5B45FF] bg-[#F3F0FF] lg:bg-[#F3F0FF]/70'
+                              : 'border-[#ECE7E4] lg:border-transparent bg-white lg:bg-transparent text-slate-600 hover:text-[#18152B] hover:bg-white/60'
                           }`}
                         >
                           {item.label}
@@ -3713,7 +3923,7 @@ function ResumeFlowStudio() {
                 </ul>
               </nav>
 
-              <div className="flex-1 overflow-y-auto overscroll-contain thin-scroll p-4 space-y-4 relative pb-20">
+              <div className="flex-1 lg:overflow-y-auto overscroll-contain thin-scroll p-4 space-y-4 relative pb-mobile-bar lg:pb-20">
                 {/* 1. DOCUMENT */}
                 <div id="cust-document" className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-4">
                   <h2 className="text-lg font-extrabold text-[#18152B]">Document Settings</h2>
@@ -3739,10 +3949,11 @@ function ResumeFlowStudio() {
                         onChange={(e) => patchCustomize('document', { dateFormat: e.target.value })}
                         className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:border-[#5B45FF]"
                       >
-                        <option value="MMM YYYY">MMM YYYY (Sep 2023)</option>
-                        <option value="DD MMM YYYY">DD MMM YYYY (01 Sep 2023)</option>
-                        <option value="MM/YYYY">MM/YYYY (09/2023)</option>
-                        <option value="YYYY">YYYY (2023)</option>
+                        {DATE_FORMAT_OPTIONS.map((option) => (
+                          <option key={option.value} value={option.value}>
+                            {option.label}
+                          </option>
+                        ))}
                       </select>
                     </div>
                     <div>
@@ -3766,9 +3977,9 @@ function ResumeFlowStudio() {
                     <p className="text-xs text-slate-500">Update your entire resume design with one click (12 templates).</p>
                   </div>
                   <div className="relative rounded-xl overflow-hidden border border-slate-200 bg-[#F3F2F7] p-2.5">
-                    <div className="grid grid-cols-4 gap-2 opacity-90 pointer-events-none">
+                    <div className="grid grid-cols-4 gap-2 opacity-95 pointer-events-none">
                       {DESIGN_TEMPLATES.slice(0, 4).map((tpl) => (
-                        <div key={tpl.id} className="aspect-[1/1.41] rounded shadow-xs overflow-hidden border border-slate-200/80">
+                        <div key={tpl.id} className="rounded shadow-xs overflow-hidden border border-slate-200/80 bg-white">
                           <TemplateMiniPreview template={tpl} />
                         </div>
                       ))}
@@ -3846,20 +4057,20 @@ function ResumeFlowStudio() {
                 {/* 4. FONT SIZE */}
                 <div id="cust-font-size" className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-4">
                   <h2 className="text-lg font-extrabold text-[#18152B]">Font Size</h2>
-                  <SteppedSlider label="Base Font Size" value={c.fontSize.base} displayValue={`${c.fontSize.base}pt`} min={8} max={13} step={0.5} onChange={(v) => patchCustomize('fontSize', { base: v })} />
-                  <SteppedSlider label="Full Name" value={c.fontSize.fullNameOffset} displayValue={`+${c.fontSize.fullNameOffset}pt`} min={6} max={20} step={1} onChange={(v) => patchCustomize('fontSize', { fullNameOffset: v })} />
-                  <SteppedSlider label="Professional Title" value={c.fontSize.titleOffset} displayValue={`+${c.fontSize.titleOffset}pt`} min={0} max={10} step={0.5} onChange={(v) => patchCustomize('fontSize', { titleOffset: v })} />
-                  <SteppedSlider label="Section Headings" value={c.fontSize.headingOffset} displayValue={`+${c.fontSize.headingOffset}pt`} min={0} max={6} step={0.5} onChange={(v) => patchCustomize('fontSize', { headingOffset: v })} />
-                  <SteppedSlider label="Entry Header" value={c.fontSize.entryHeaderOffset} displayValue={`+${c.fontSize.entryHeaderOffset}pt`} min={0} max={4} step={0.5} onChange={(v) => patchCustomize('fontSize', { entryHeaderOffset: v })} />
+                  <PillSlider label="Base Font Size" value={c.fontSize.base} defaultValue={sliderDefaults.fontSize.base} unit="pt" min={8} max={13} step={0.5} onChange={(v) => patchCustomize('fontSize', { base: v })} />
+                  <PillSlider label="Full Name" value={c.fontSize.fullNameOffset} defaultValue={sliderDefaults.fontSize.fullNameOffset} unit="pt" showPlusPrefix min={6} max={20} step={1} onChange={(v) => patchCustomize('fontSize', { fullNameOffset: v })} />
+                  <PillSlider label="Professional Title" value={c.fontSize.titleOffset} defaultValue={sliderDefaults.fontSize.titleOffset} unit="pt" showPlusPrefix min={0} max={10} step={0.5} onChange={(v) => patchCustomize('fontSize', { titleOffset: v })} />
+                  <PillSlider label="Section Headings" value={c.fontSize.headingOffset} defaultValue={sliderDefaults.fontSize.headingOffset} unit="pt" showPlusPrefix min={0} max={6} step={0.5} onChange={(v) => patchCustomize('fontSize', { headingOffset: v })} />
+                  <PillSlider label="Entry Header" value={c.fontSize.entryHeaderOffset} defaultValue={sliderDefaults.fontSize.entryHeaderOffset} unit="pt" showPlusPrefix min={0} max={4} step={0.5} onChange={(v) => patchCustomize('fontSize', { entryHeaderOffset: v })} />
                 </div>
 
                 {/* 5. SPACING */}
                 <div id="cust-spacing" className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-4">
                   <h2 className="text-lg font-extrabold text-[#18152B]">Spacing</h2>
-                  <SteppedSlider label="Line Height" value={c.spacing.lineHeight} displayValue={c.spacing.lineHeight.toFixed(2)} min={1.05} max={1.7} step={0.05} onChange={(v) => patchCustomize('spacing', { lineHeight: v })} />
-                  <SteppedSlider label="Space Between Elements" value={c.spacing.elementGap} displayValue={`${c.spacing.elementGap}px`} min={4} max={20} step={2} onChange={(v) => patchCustomize('spacing', { elementGap: v })} />
-                  <SteppedSlider label="Left & Right Margin" value={c.spacing.marginX} displayValue={`${c.spacing.marginX}mm`} min={8} max={26} step={2} onChange={(v) => patchCustomize('spacing', { marginX: v })} />
-                  <SteppedSlider label="Top & Bottom Margin" value={c.spacing.marginY} displayValue={`${c.spacing.marginY}mm`} min={8} max={26} step={2} onChange={(v) => patchCustomize('spacing', { marginY: v })} />
+                  <PillSlider label="Line Height" value={c.spacing.lineHeight} defaultValue={sliderDefaults.spacing.lineHeight} precision={2} min={1.05} max={1.7} step={0.05} onChange={(v) => patchCustomize('spacing', { lineHeight: v })} />
+                  <PillSlider label="Space Between Elements" value={c.spacing.elementGap} defaultValue={sliderDefaults.spacing.elementGap} unit="px" min={4} max={20} step={2} onChange={(v) => patchCustomize('spacing', { elementGap: v })} />
+                  <PillSlider label="Left & Right Margin" value={c.spacing.marginX} defaultValue={sliderDefaults.spacing.marginX} unit="mm" min={8} max={26} step={2} onChange={(v) => patchCustomize('spacing', { marginX: v })} />
+                  <PillSlider label="Top & Bottom Margin" value={c.spacing.marginY} defaultValue={sliderDefaults.spacing.marginY} unit="mm" min={8} max={26} step={2} onChange={(v) => patchCustomize('spacing', { marginY: v })} />
                 </div>
 
                 {/* 6. ENTRIES */}
@@ -3895,7 +4106,7 @@ function ResumeFlowStudio() {
                       ))}
                     </div>
                   </div>
-                  <button onClick={() => setAdvancedEntryOpen((o) => !o)} className="w-full px-3.5 py-2.5 rounded-xl bg-[#F3F2F7] text-xs font-semibold text-slate-700 flex items-center justify-between">
+                  <button onClick={() => setAdvancedEntryOpen((o) => !o)} className="w-full px-3.5 py-2.5 rounded-xl bg-[#F3F2F7] text-xs font-bold text-[#18152B] flex items-center justify-between">
                     <span>Advanced settings</span>
                     <ChevronDown className={`w-4 h-4 transition-transform ${advancedEntryOpen ? 'rotate-180' : ''}`} />
                   </button>
@@ -4009,7 +4220,7 @@ function ResumeFlowStudio() {
                       </button>
                     ))}
                   </div>
-                  <button onClick={() => setAdvancedHeaderOpen((o) => !o)} className="w-full px-3.5 py-2.5 rounded-xl bg-[#F3F2F7] text-xs font-semibold text-slate-700 flex items-center justify-between">
+                  <button onClick={() => setAdvancedHeaderOpen((o) => !o)} className="w-full px-3.5 py-2.5 rounded-xl bg-[#F3F2F7] text-xs font-bold text-[#18152B] flex items-center justify-between">
                     <span>Advanced Settings</span>
                     <ChevronDown className={`w-4 h-4 transition-transform ${advancedHeaderOpen ? 'rotate-180' : ''}`} />
                   </button>
@@ -4035,7 +4246,7 @@ function ResumeFlowStudio() {
                     </p>
                   ) : (
                     <div className="space-y-4">
-                      <SteppedSlider label="Photo Size" value={c.photo.size} displayValue={`${c.photo.size}px`} min={48} max={112} step={8} onChange={(v) => patchCustomize('photo', { size: v })} />
+                      <PillSlider label="Photo Size" value={c.photo.size} defaultValue={sliderDefaults.photo.size} unit="px" min={48} max={112} step={8} onChange={(v) => patchCustomize('photo', { size: v })} />
                       <div className="grid grid-cols-3 gap-2">
                         {['circle', 'rounded', 'square'].map((sh) => (
                           <button key={sh} onClick={() => patchCustomize('photo', { shape: sh })} className={`py-2 rounded-xl border text-xs font-semibold capitalize ${c.photo.shape === sh ? 'border-[#5B45FF] bg-[#F3F0FF] text-[#5B45FF]' : 'border-slate-200 text-slate-600'}`}>
@@ -4115,7 +4326,7 @@ function ResumeFlowStudio() {
                         );
                         return (
                           <div key={sec.id} role="group" aria-label={`${sec.title} customisations`} className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-3">
-                            <h3 className="text-base font-extrabold text-[#18152B] wrap-break-word">{sec.title}</h3>
+                            <h3 className="text-lg font-extrabold text-[#18152B] wrap-break-word">{sec.title}</h3>
 
                             {controls.summary && (
                               <div className="space-y-2.5">
@@ -4192,8 +4403,8 @@ function ResumeFlowStudio() {
                   )}
                 </div>
 
-                {/* Floating Undo / Redo Pill */}
-                <div className="sticky bottom-3 left-0 right-0 flex justify-center pointer-events-none pt-2">
+                {/* Floating Undo / Redo Pill (Desktop; on mobile Undo/Redo lives in the editor header across all views) */}
+                <div className="hidden lg:flex sticky bottom-3 left-0 right-0 justify-center pointer-events-none pt-2">
                   <div className="pointer-events-auto bg-white border border-slate-200 shadow-lg rounded-full px-2 py-1.5 flex items-center gap-1">
                     <button onClick={handleUndo} disabled={history.past.length === 0} className="p-2 rounded-full hover:bg-slate-100 text-slate-700 disabled:opacity-30 transition" title="Undo (Cmd/Ctrl+Z)">
                       <Undo2 className="w-4 h-4" />
@@ -4210,7 +4421,7 @@ function ResumeFlowStudio() {
 
           {/* AI TOOLS PANEL */}
           {view === 'ai' && (
-            <aside className="editor-panel no-print w-full lg:w-[500px] xl:w-[540px] shrink-0 h-1/2 lg:h-full overflow-y-auto overscroll-contain thin-scroll p-4 sm:p-5 space-y-4">
+            <aside className="editor-panel no-print w-full lg:w-[500px] xl:w-[540px] shrink-0 flex-1 lg:flex-none lg:h-full overflow-y-auto overscroll-contain thin-scroll p-4 sm:p-5 pb-mobile-bar lg:pb-5 space-y-4">
               <div className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs overflow-hidden">
                 <button onClick={() => setByokOpen((o) => !o)} className="w-full px-4 py-3 flex items-center justify-between text-xs font-semibold text-[#18152B] hover:bg-slate-50 transition">
                   <span className="flex items-center gap-2">
@@ -4319,7 +4530,7 @@ function ResumeFlowStudio() {
                             <span className="text-[9px] font-bold uppercase text-slate-400">ATS Fit</span>
                           </div>
                         </div>
-                        <div className="text-xs text-slate-600 leading-relaxed">
+                        <div className="text-xs text-slate-500 leading-relaxed">
                           <div className="font-bold text-[#18152B] text-sm mb-0.5">{jdResult.score >= 75 ? 'Strong Match' : jdResult.score >= 50 ? 'Moderate Match' : 'Needs Tailoring'}</div>
                           Click any missing keyword below to add it directly to your Skills section.
                         </div>
@@ -4529,8 +4740,8 @@ function ResumeFlowStudio() {
             </aside>
           )}
 
-          {/* STICKY LIVE RESUME PREVIEW */}
-          <main id="print-container" className="flex-1 min-h-0 min-w-0 bg-[#F3EFEA] overflow-auto overscroll-contain thin-scroll p-4 sm:p-6 flex flex-col items-center relative">
+          {/* STICKY LIVE RESUME PREVIEW (Desktop lg+ only; mobile uses MobilePreviewModal on demand) */}
+          <main id="print-container" className="hidden lg:flex flex-1 min-h-0 min-w-0 bg-[#F3EFEA] overflow-auto overscroll-contain thin-scroll p-4 sm:p-6 flex-col items-center relative print:block print:bg-white">
             <div className="no-print sticky top-0 z-20 mb-4 bg-white/95 backdrop-blur border border-slate-200 shadow-xs rounded-full px-3 py-1.5 flex items-center gap-2 text-xs font-semibold text-slate-700">
               <button onClick={() => setZoom((z) => Math.max(0.4, +(z - 0.08).toFixed(2)))} className="p-1 rounded-full hover:bg-slate-100" title="Zoom Out">
                 <ZoomOut className="w-3.5 h-3.5" />
@@ -4545,101 +4756,134 @@ function ResumeFlowStudio() {
               </button>
             </div>
             <div className="pb-20 flex justify-center w-full print:block print:pb-0">
-              <ResumePreview resume={shownResume} zoom={zoom} />
+              {isDesktop && <ResumePreview resume={shownResume} zoom={zoom} />}
             </div>
           </main>
         </div>
       )}
 
-      {/* APPLY A DESIGN TEMPLATE MODAL */}
-      {templateModalOpen && (
-        <div className="no-print fixed inset-0 z-50 bg-[#18152B]/45 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6">
-          <div className="bg-[#F6F5F8] rounded-3xl shadow-2xl border border-[#ECE7E4] max-w-6xl w-full max-h-[90vh] flex flex-col overflow-hidden">
-            <div className="px-6 sm:px-8 pt-6 pb-4 flex flex-col gap-4 border-b border-slate-200/70 bg-[#F6F5F8]">
-              <div className="flex items-center justify-between gap-4">
-                <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#18152B]">Apply a design template</h2>
-                <button onClick={() => setTemplateModalOpen(false)} className="w-9 h-9 rounded-xl bg-white border border-slate-200 hover:bg-slate-100 text-slate-600 flex items-center justify-center transition">
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                {[
-                  { id: 'All Templates', icon: null },
-                  { id: 'Popular', icon: Star },
-                  { id: 'Simple', icon: Briefcase },
-                  { id: 'Modern', icon: Layers },
-                  { id: 'Creative', icon: Palette },
-                ].map((cat) => {
-                  const Icon = cat.icon;
-                  const active = templateFilter === cat.id;
-                  return (
-                    <button
-                      key={cat.id}
-                      onClick={() => setTemplateFilter(cat.id)}
-                      className={`px-4 py-2 rounded-full text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition border ${
-                        active ? 'bg-white border-[#5B45FF] text-[#18152B] shadow-xs ring-2 ring-[#5B45FF]/15' : 'bg-white/70 border-slate-200/90 text-slate-600 hover:bg-white hover:text-[#18152B]'
-                      }`}
-                    >
-                      {Icon && <Icon className="w-3.5 h-3.5 text-slate-500" />}
-                      <span>{cat.id}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+      {/* MOBILE FULL-SCREEN RESUME PREVIEW MODAL (mounts ResumePreview only while open) */}
+      {!isDesktop && view !== 'overview' && mobilePreviewOpen && (
+        <Suspense fallback={null}>
+          <MobilePreviewModal
+            open={mobilePreviewOpen}
+            onOpenChange={setMobilePreviewOpen}
+            resumeName={activeResume.name}
+            pageFormat={c.document.pageFormat}
+            onDownload={handleDownloadPdf}
+            onOpenTemplates={() => setTemplateModalOpen(true)}
+            returnFocusRef={previewButtonRef}
+            renderPreview={({ zoom: modalZoom, onPageCountChange }) => (
+              <ResumePreview
+                resume={shownResume}
+                zoom={modalZoom}
+                printable={true}
+                onPageCountChange={onPageCountChange}
+              />
+            )}
+          />
+        </Suspense>
+      )}
 
-            <div className="flex-1 overflow-y-auto thin-scroll p-6 sm:p-8">
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-                {DESIGN_TEMPLATES.filter((t) => templateFilter === 'All Templates' || t.categories.includes(templateFilter)).map((tpl) => {
-                  const isSelected = c.template === tpl.id;
-                  return (
-                    <button
-                      key={tpl.id}
-                      onClick={() => {
-                        updateActiveResume((r) => ({
-                          ...r,
-                          customize: {
-                            ...r.customize,
-                            ...tpl.patch,
-                            layout: { ...r.customize.layout, ...tpl.patch.layout },
-                            font: { ...r.customize.font, ...tpl.patch.font },
-                            fontSize: { ...r.customize.fontSize, ...tpl.patch.fontSize },
-                            spacing: { ...r.customize.spacing, ...tpl.patch.spacing },
-                            colors: { ...r.customize.colors, ...tpl.patch.colors },
-                            headings: { ...r.customize.headings, ...tpl.patch.headings },
-                            entries: { ...r.customize.entries, ...tpl.patch.entries },
-                            header: { ...r.customize.header, ...tpl.patch.header },
-                            photo: { ...r.customize.photo, ...tpl.patch.photo },
-                          },
-                        }));
-                        setTemplateModalOpen(false);
-                        showToast(`Applied ${tpl.name} template (Cmd/Ctrl+Z to undo)`);
-                      }}
-                      className="group text-left flex flex-col gap-2.5 focus:outline-none"
-                    >
-                      <div
-                        className={`relative aspect-[1/1.41] w-full rounded-xl overflow-hidden bg-white shadow-sm group-hover:shadow-xl group-hover:-translate-y-0.5 transition duration-200 border-2 ${
-                          isSelected ? 'border-[#5B45FF] ring-4 ring-[#5B45FF]/15' : 'border-slate-200/80 group-hover:border-[#5B45FF]/50'
-                        }`}
-                      >
-                        <TemplateMiniPreview template={tpl} />
-                        {isSelected && (
-                          <span className="absolute top-2.5 right-2.5 px-2.5 py-1 rounded-full bg-[#5B45FF] text-white text-[10px] font-bold shadow-sm flex items-center gap-1">
-                            <Check className="w-3 h-3" /> Active
-                          </span>
-                        )}
-                      </div>
-                      <span className={`text-xs font-extrabold tracking-wide uppercase px-0.5 ${isSelected ? 'text-[#5B45FF]' : 'text-[#18152B]'}`}>
-                        {tpl.name}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
+      {/* ON-DEMAND PRINT HOST: ensures mobile Download works even when the preview modal is closed */}
+      {!isDesktop && !mobilePreviewOpen && mobilePrintPending && (
+        <div
+          aria-hidden="true"
+          className="mobile-print-host fixed -left-[9999px] top-0 opacity-0 pointer-events-none"
+        >
+          <ResumePreview resume={shownResume} zoom={1} printable={true} />
         </div>
       )}
+
+      {/* APPLY A DESIGN TEMPLATE MODAL (Shared accessible full-screen modal on mobile) */}
+      <ResponsiveModal
+        open={templateModalOpen}
+        onOpenChange={setTemplateModalOpen}
+        title="Apply a design template"
+        variant="fullscreen"
+        historyKey="template-gallery"
+        className="bg-[#F6F5F8] dark:bg-background"
+        contentClassName="flex flex-col overflow-hidden p-0"
+      >
+        <div className="px-4 sm:px-6 lg:px-8 py-3 border-b border-slate-200/70 dark:border-border bg-[#F6F5F8] dark:bg-background shrink-0 overflow-x-auto no-scrollbar">
+          <div className="flex items-center gap-2 min-w-max sm:flex-wrap sm:min-w-0">
+            {[
+              { id: 'All Templates', icon: null },
+              { id: 'Popular', icon: Star },
+              { id: 'Simple', icon: Briefcase },
+              { id: 'Modern', icon: Layers },
+              { id: 'Creative', icon: Palette },
+            ].map((cat) => {
+              const Icon = cat.icon;
+              const active = templateFilter === cat.id;
+              return (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => setTemplateFilter(cat.id)}
+                  className={`min-h-[40px] px-4 py-2 rounded-full text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition border cursor-pointer ${
+                    active ? 'bg-white border-[#5B45FF] text-[#18152B] shadow-xs ring-2 ring-[#5B45FF]/15' : 'bg-white/70 border-slate-200/90 text-slate-600 hover:bg-white hover:text-[#18152B]'
+                  }`}
+                >
+                  {Icon && <Icon className="w-3.5 h-3.5 text-slate-500" />}
+                  <span>{cat.id}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="flex-1 overflow-y-auto overscroll-contain thin-scroll p-4 sm:p-6 lg:p-8 pb-safe">
+          <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+            {DESIGN_TEMPLATES.filter((t) => templateFilter === 'All Templates' || t.categories.includes(templateFilter)).map((tpl) => {
+              const isSelected = c.template === tpl.id;
+              return (
+                <button
+                  key={tpl.id}
+                  type="button"
+                  onClick={() => {
+                    updateActiveResume((r) => ({
+                      ...r,
+                      customize: {
+                        ...r.customize,
+                        ...tpl.patch,
+                        layout: { ...r.customize.layout, ...tpl.patch.layout },
+                        font: { ...r.customize.font, ...tpl.patch.font },
+                        fontSize: { ...r.customize.fontSize, ...tpl.patch.fontSize },
+                        spacing: { ...r.customize.spacing, ...tpl.patch.spacing },
+                        colors: { ...r.customize.colors, ...tpl.patch.colors },
+                        headings: { ...r.customize.headings, ...tpl.patch.headings },
+                        entries: { ...r.customize.entries, ...tpl.patch.entries },
+                        header: { ...r.customize.header, ...tpl.patch.header },
+                        photo: { ...r.customize.photo, ...tpl.patch.photo },
+                      },
+                    }));
+                    setTemplateModalOpen(false);
+                    showToast(`Applied ${tpl.name} template (Cmd/Ctrl+Z to undo)`);
+                  }}
+                  className="group text-left flex flex-col gap-2 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-[#5B45FF] rounded-xl cursor-pointer"
+                >
+                  <div
+                    className={`relative w-full rounded-xl overflow-hidden bg-white shadow-sm group-hover:shadow-xl group-hover:-translate-y-0.5 transition duration-200 border-2 ${
+                      isSelected ? 'border-[#5B45FF] ring-4 ring-[#5B45FF]/15' : 'border-slate-200/80 group-hover:border-[#5B45FF]/50'
+                    }`}
+                  >
+                    <TemplateMiniPreview template={tpl} />
+                    {isSelected && (
+                      <span className="absolute top-2 right-2 px-2 py-0.5 rounded-full bg-[#5B45FF] text-white text-[10px] font-bold shadow-sm flex items-center gap-1">
+                        <Check className="w-3 h-3" /> Active
+                      </span>
+                    )}
+                  </div>
+                  <span className={`text-xs font-extrabold tracking-wide uppercase px-0.5 ${isSelected ? 'text-[#5B45FF]' : 'text-[#18152B] dark:text-foreground'}`}>
+                    {tpl.name}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </ResponsiveModal>
 
       {/* ADD CONTENT WINDOW */}
       <AddContentDialog
@@ -4650,56 +4894,60 @@ function ResumeFlowStudio() {
         importing={importing}
       />
 
-      {/* RENAME MODAL */}
-      {renamingId && (
-        <div className="no-print fixed inset-0 z-50 bg-[#18152B]/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-xl border border-[#ECE7E4] max-w-sm w-full p-6">
-            <h3 className="text-lg font-extrabold text-[#18152B] mb-3">Rename Resume</h3>
-            <input
-              type="text"
-              autoFocus
-              value={renameDraft}
-              onChange={(e) => setRenameDraft(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && renameDraft.trim()) {
-                  setResumes((prev) => prev.map((r) => (r.id === renamingId ? { ...r, name: renameDraft.trim(), updatedAt: new Date().toISOString() } : r)));
-                  setRenamingId(null);
-                  showToast('Resume renamed');
-                }
-              }}
-              className="w-full px-3.5 py-2.5 rounded-xl bg-[#F3F2F7] text-sm focus:outline-none focus:ring-2 focus:ring-[#5B45FF] mb-5"
-            />
-            <div className="flex justify-end gap-2">
-              <button onClick={() => setRenamingId(null)} className="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100">Cancel</button>
-              <button
-                onClick={() => {
-                  if (!renameDraft.trim()) return;
-                  setResumes((prev) => prev.map((r) => (r.id === renamingId ? { ...r, name: renameDraft.trim(), updatedAt: new Date().toISOString() } : r)));
-                  setRenamingId(null);
-                  showToast('Resume renamed');
-                }}
-                className="px-4 py-2 rounded-xl text-sm font-semibold bg-[#5B45FF] text-white hover:brightness-105"
-              >
-                Save
-              </button>
-            </div>
-          </div>
+      {/* RENAME MODAL (Shared accessible sheet/dialog) */}
+      <ResponsiveModal
+        open={Boolean(renamingId)}
+        onOpenChange={(next) => !next && setRenamingId(null)}
+        title="Rename Resume"
+        variant="sheet"
+        contentClassName="p-5 space-y-5"
+      >
+        <input
+          type="text"
+          aria-label="Resume name"
+          autoFocus
+          value={renameDraft}
+          onChange={(e) => setRenameDraft(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && renameDraft.trim()) {
+              setResumes((prev) => prev.map((r) => (r.id === renamingId ? { ...r, name: renameDraft.trim(), updatedAt: new Date().toISOString() } : r)));
+              setRenamingId(null);
+              showToast('Resume renamed');
+            }
+          }}
+          className="w-full px-3.5 py-3 rounded-xl bg-[#F3F2F7] dark:bg-muted text-base sm:text-sm focus:outline-hidden focus:ring-2 focus:ring-[#5B45FF]"
+        />
+        <div className="flex justify-end gap-2">
+          <button type="button" onClick={() => setRenamingId(null)} className="touch-target px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer">Cancel</button>
+          <button
+            type="button"
+            onClick={() => {
+              if (!renameDraft.trim()) return;
+              setResumes((prev) => prev.map((r) => (r.id === renamingId ? { ...r, name: renameDraft.trim(), updatedAt: new Date().toISOString() } : r)));
+              setRenamingId(null);
+              showToast('Resume renamed');
+            }}
+            className="touch-target px-5 py-2.5 rounded-xl text-sm font-semibold bg-[#5B45FF] text-white hover:brightness-105 cursor-pointer"
+          >
+            Save
+          </button>
         </div>
-      )}
+      </ResponsiveModal>
 
-      {/* CONFIRMATION MODAL */}
-      {confirmState && (
-        <div className="no-print fixed inset-0 z-50 bg-[#18152B]/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-xl border border-[#ECE7E4] max-w-sm w-full p-6">
-            <h3 className="text-lg font-extrabold text-[#18152B] mb-2">{confirmState.title}</h3>
-            <p className="text-sm text-slate-600 mb-6">{confirmState.message}</p>
-            <div className="flex justify-end gap-2">
-              <button onClick={() => setConfirmState(null)} className="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100">Cancel</button>
-              <button onClick={confirmState.onConfirm} className="px-4 py-2 rounded-xl text-sm font-semibold bg-rose-600 text-white hover:bg-rose-700">Confirm</button>
-            </div>
-          </div>
+      {/* CONFIRMATION MODAL (Shared accessible dialog) */}
+      <ResponsiveModal
+        open={Boolean(confirmState)}
+        onOpenChange={(next) => !next && setConfirmState(null)}
+        title={confirmState?.title || 'Confirm action'}
+        variant="dialog"
+        contentClassName="p-5 space-y-5"
+      >
+        <p className="text-sm text-muted-foreground">{confirmState?.message}</p>
+        <div className="flex justify-end gap-2">
+          <button type="button" onClick={() => setConfirmState(null)} className="touch-target px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer">Cancel</button>
+          <button type="button" onClick={() => confirmState?.onConfirm?.()} className="touch-target px-4 py-2.5 rounded-xl text-sm font-semibold bg-rose-600 text-white hover:bg-rose-700 cursor-pointer">Confirm</button>
         </div>
-      )}
+      </ResponsiveModal>
 
       {/* TOAST */}
       {toast && (

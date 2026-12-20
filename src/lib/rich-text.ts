@@ -1,7 +1,8 @@
 // Inline formatting for resume text. Text is stored with light markers
 // (**bold**, *italic*, ***both***, <u>underline</u>); the editor shows formatting, not markers.
 
-export type TextRun = { text: string; bold: boolean; italic: boolean; underline?: boolean; href?: string; align?: "left" | "center" | "right" };
+export type TextAlign = "left" | "center" | "right" | "justify";
+export type TextRun = { text: string; bold: boolean; italic: boolean; underline?: boolean; href?: string; align?: TextAlign };
 
 const RICH_PREFIX = "@resume-rich:";
 
@@ -12,8 +13,8 @@ export function safeLink(value: string): string | null {
   } catch { return null; }
 }
 
-export function textParagraphs(runs: TextRun[]): { align: "left" | "center" | "right"; runs: TextRun[] }[] {
-  const paragraphs: { align: "left" | "center" | "right"; runs: TextRun[] }[] = [{ align: "left", runs: [] }];
+export function textParagraphs(runs: TextRun[]): { align: TextAlign; runs: TextRun[] }[] {
+  const paragraphs: { align: TextAlign; runs: TextRun[] }[] = [{ align: "left", runs: [] }];
   for (const run of runs) {
     run.text.split("\n").forEach((text, index) => {
       if (index > 0) paragraphs.push({ align: run.align ?? "left", runs: [] });
@@ -37,7 +38,7 @@ export function parseInlineMarks(text: string): TextRun[] {
         if (!run || typeof run !== "object" || !("text" in run) || typeof run.text !== "string") return [];
         const r = run as Record<string, unknown>;
         const href = typeof r["href"] === "string" ? safeLink(r["href"]) : null;
-        const align = r["align"] === "center" || r["align"] === "right" ? r["align"] : "left";
+        const align: TextAlign = r["align"] === "center" || r["align"] === "right" || r["align"] === "justify" ? r["align"] : "left";
         return [{ text: run.text, bold: r["bold"] === true, italic: r["italic"] === true, underline: r["underline"] === true, align, ...(href ? { href } : {}) }];
       });
     } catch { /* Malformed imports remain plain text. */ }
@@ -176,7 +177,7 @@ export function domToRuns(root: Node): TextRun[] {
       const block = BLOCK_TAGS.has(child.tagName);
       if (block && !endsWithBreak()) runs.push({ text: "\n", bold: false, italic: false });
       const alignment = child.style.textAlign;
-      const nextAlign = alignment === "left" || alignment === "center" || alignment === "right" ? alignment : align;
+      const nextAlign: TextRun["align"] = alignment === "left" || alignment === "center" || alignment === "right" || alignment === "justify" ? alignment : align;
       const nextHref = child.tagName === "A" ? safeLink(child.getAttribute("href") ?? "") ?? undefined : href;
       walk(child, bold || isBold(child), italic || isItalic(child), underline || isUnderline(child), nextAlign, nextHref);
       if (block && !endsWithBreak()) runs.push({ text: "\n", bold: false, italic: false });

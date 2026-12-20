@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { Bold, Italic, Underline, List, AlignLeft, AlignCenter, AlignRight, Link } from "lucide-react";
+import { Bold, Italic, Underline, List, AlignLeft, AlignCenter, AlignRight, AlignJustify, Link } from "lucide-react";
 import { domToMarkdown, domToRuns, markdownToHtml, runsToMarkdown, safeLink } from "@/lib/rich-text";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -60,7 +60,15 @@ export function RichTextField({
       italic: document.queryCommandState("italic"),
       underline: document.queryCommandState("underline"),
     };
-    setAlignment(document.queryCommandState("justifyCenter") ? "center" : document.queryCommandState("justifyRight") ? "right" : "left");
+    setAlignment(
+      document.queryCommandState("justifyFull")
+        ? "justify"
+        : document.queryCommandState("justifyCenter")
+          ? "center"
+          : document.queryCommandState("justifyRight")
+            ? "right"
+            : "left"
+    );
     setActive((prev) => (prev.bold === next.bold && prev.italic === next.italic && prev.underline === next.underline ? prev : next));
   }, []);
 
@@ -79,7 +87,7 @@ export function RichTextField({
     onChange(next);
   }, [onChange]);
 
-  const run = (command: "bold" | "italic" | "underline" | "justifyLeft" | "justifyCenter" | "justifyRight") => {
+  const run = (command: "bold" | "italic" | "underline" | "justifyLeft" | "justifyCenter" | "justifyRight" | "justifyFull") => {
     const el = editorRef.current;
     if (!el) return;
     if (document.activeElement !== el) el.focus();
@@ -144,13 +152,15 @@ export function RichTextField({
   };
 
   const buttonClass = (on: boolean) =>
-    `w-9 h-9 rounded-lg flex items-center justify-center transition ${
-      on ? "bg-[#5B45FF] text-white" : "text-[#18152B] hover:bg-white"
+    `touch-target w-9 h-9 lg:w-8 lg:h-8 rounded-[8px] flex items-center justify-center transition-colors cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#5B45FF] ${
+      on
+        ? "bg-[#5B45FF] text-white shadow-2xs"
+        : "text-slate-600 hover:text-[#18152B] hover:bg-white"
     }`;
 
   return (
-    <div className="rounded-xl bg-[#F3F2F7] border border-transparent focus-within:border-[#5B45FF] transition">
-      <div className="flex items-center justify-between gap-2 flex-wrap px-2 py-1.5 border-b border-slate-200">
+    <div className="rounded-[10px] bg-white border border-slate-200 focus-within:border-[#5B45FF] focus-within:ring-[3px] focus-within:ring-[#5B45FF]/15 transition-[border-color,box-shadow]">
+      <div className="flex items-center justify-between gap-2 flex-wrap px-2 py-1.5 border-b border-[#ECE7E4] bg-[#F3F2F7]/70 rounded-t-[9px]">
         <div className="flex items-center gap-1 flex-wrap">
           <button
             type="button"
@@ -189,6 +199,7 @@ export function RichTextField({
             ["left", "justifyLeft", AlignLeft],
             ["center", "justifyCenter", AlignCenter],
             ["right", "justifyRight", AlignRight],
+            ["justify", "justifyFull", AlignJustify],
           ] as const).map(([align, command, Icon]) => (
             <button key={align} type="button" aria-label={`Align ${align}`} title={`Align ${align}`}
               aria-pressed={alignment === align} onMouseDown={(e) => e.preventDefault()}
@@ -215,7 +226,7 @@ export function RichTextField({
         </div>
         {toolbarEnd}
       </div>
-      {linkError && !linkOpen && <p role="alert" className="px-3 text-sm text-red-700">{linkError}</p>}
+      {linkError && !linkOpen && <p role="alert" className="px-3 py-1.5 text-xs text-rose-600">{linkError}</p>}
       <Dialog open={linkOpen} onOpenChange={setLinkOpen}>
         <DialogContent onCloseAutoFocus={(e) => { e.preventDefault(); editorRef.current?.focus(); }}>
           <DialogTitle>{existingLink ? "Edit link" : "Insert link"}</DialogTitle>
@@ -224,18 +235,18 @@ export function RichTextField({
             <label className="block text-sm font-medium">Link address
               <Input aria-label="Link address" value={linkUrl} onChange={(e) => setLinkUrl(e.target.value)} placeholder="https://example.com" autoFocus />
             </label>
-            {linkError && <p role="alert" className="text-sm text-red-700">{linkError}</p>}
-            <div className="flex justify-end gap-3">
-              {existingLink && <button type="button" onClick={() => applyLink(true)}>Remove link</button>}
-              <button type="button" onClick={() => setLinkOpen(false)}>Cancel</button>
-              <button type="submit" className="rounded-lg bg-[#5B45FF] text-white px-4 py-2">Apply link</button>
+            {linkError && <p role="alert" className="text-xs text-rose-600">{linkError}</p>}
+            <div className="flex justify-end gap-2">
+              {existingLink && <button type="button" onClick={() => applyLink(true)} className="h-9 px-3 rounded-[10px] text-sm font-medium text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer">Remove link</button>}
+              <button type="button" onClick={() => setLinkOpen(false)} className="h-9 px-3.5 rounded-[10px] border border-slate-200 bg-white text-sm font-semibold text-[#18152B] hover:bg-[#F3F2F7] transition-colors cursor-pointer">Cancel</button>
+              <button type="submit" className="h-9 px-4 rounded-[10px] bg-[#18152B] hover:bg-[#272245] text-white text-sm font-semibold transition-colors cursor-pointer">Apply link</button>
             </div>
           </form>
         </DialogContent>
       </Dialog>
       <div className="relative">
         {empty && placeholder && (
-          <div className="absolute inset-0 px-3.5 py-3 text-sm leading-relaxed text-slate-400 pointer-events-none whitespace-pre-wrap">
+          <div className="absolute inset-0 px-3.5 py-2.5 text-sm leading-relaxed text-slate-400 pointer-events-none whitespace-pre-wrap">
             {placeholder}
           </div>
         )}
@@ -274,7 +285,7 @@ export function RichTextField({
           }}
           onDrop={(e) => e.preventDefault()}
           style={{ minHeight }}
-          className="relative px-3.5 py-3 text-sm leading-relaxed text-[#18152B] whitespace-pre-wrap break-words outline-hidden"
+          className="relative px-3.5 py-2.5 text-sm leading-relaxed text-[#18152B] whitespace-pre-wrap break-words outline-hidden"
         />
       </div>
     </div>

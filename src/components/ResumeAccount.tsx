@@ -109,7 +109,7 @@ export function AccountDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-sm">
+      <DialogContent className="w-[calc(100%-1.5rem)] sm:max-w-sm max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{TITLES[mode]}</DialogTitle>
           <DialogDescription>
@@ -215,7 +215,7 @@ export function AccountButton({
         type="button"
         onClick={onLogin}
         aria-label="Log in"
-        className="h-9 px-2.5 shrink-0 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 flex items-center gap-2 text-sm font-semibold text-[#18152B] transition"
+        className="h-9 px-3 shrink-0 rounded-[10px] border border-slate-200 bg-white hover:bg-[#F3F2F7] flex items-center gap-2 text-sm font-semibold text-[#18152B] shadow-xs transition-colors cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#5B45FF]"
       >
         <UserRound className="w-4 h-4" />
         <span className="hidden lg:inline">Log in</span>
@@ -228,9 +228,9 @@ export function AccountButton({
         <button
           type="button"
           aria-label="Account"
-          className="h-9 shrink-0 rounded-full border border-slate-200 bg-white hover:bg-slate-50 pl-1 pr-1 lg:pr-3 flex items-center gap-2 text-sm font-semibold text-[#18152B] transition"
+          className="h-9 shrink-0 rounded-[10px] border border-slate-200 bg-white hover:bg-[#F3F2F7] pl-1.5 pr-1.5 lg:pr-3 flex items-center gap-2 text-sm font-semibold text-[#18152B] shadow-xs transition-colors cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#5B45FF]"
         >
-          <span className="w-7 h-7 rounded-full bg-[#18152B] text-white text-xs font-bold uppercase flex items-center justify-center">
+          <span className="w-6 h-6 rounded-[7px] bg-[#18152B] text-white text-xs font-bold uppercase flex items-center justify-center">
             {(user.name || user.email).charAt(0) || "?"}
           </span>
           <span data-testid="account-name" className="hidden lg:inline max-w-32 truncate">
@@ -241,9 +241,9 @@ export function AccountButton({
       <DropdownMenuContent align="end" className="w-64">
         <DropdownMenuLabel className="truncate">
           {user.name || user.email}
-          {user.name && <span className="block truncate text-xs font-normal text-muted-foreground">{user.email}</span>}
+          {user.name && <span className="block truncate text-xs font-normal text-slate-400">{user.email}</span>}
         </DropdownMenuLabel>
-        <p className="px-2 pb-1.5 text-xs text-muted-foreground">{ACCOUNT_STATUS_TEXT[status]}</p>
+        <p className="px-2.5 pb-1.5 text-xs text-slate-400">{ACCOUNT_STATUS_TEXT[status]}</p>
         <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={onLogout}>
           <LogOut className="w-4 h-4" /> Log out

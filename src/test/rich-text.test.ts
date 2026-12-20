@@ -8,7 +8,7 @@ const fromHtml = (html: string) => {
 };
 
 describe("resume text formatting", () => {
-  it.each(["left", "center", "right"])("preserves %s paragraph alignment through reload", (align) => {
+  it.each(["left", "center", "right", "justify"])("preserves %s paragraph alignment through reload", (align) => {
     const stored = fromHtml(`<div style="text-align:${align}"><b>First</b> paragraph</div><div>Second</div>`);
     const restored = document.createElement("div");
     restored.innerHTML = markdownToHtml(stored);
