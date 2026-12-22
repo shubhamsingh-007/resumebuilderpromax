@@ -82,6 +82,7 @@ import {
   upsertJobOffer,
   type BoardResumeSummary,
 } from "@/lib/job-tracker/jobs.functions";
+import { GUEST_PREVIEW_JOBS, GUEST_PREVIEW_STAGES } from "@/lib/job-tracker/guest-preview";
 import {
   DEFAULT_BOARD_FILTERS,
   PRIORITIES,
@@ -431,18 +432,32 @@ export function JobTrackerBoard() {
     }
   }, [runFetchBoard]);
 
+  const promptSignIn = useCallback(
+    (message: string, mode: "login" | "signup" = "login") => {
+      setAccountMode(mode);
+      setAccountOpen(true);
+      showToast(message);
+    },
+    [showToast],
+  );
+
   useEffect(() => {
     if (authReady && user) {
       void loadBoard();
     } else if (authReady && !user) {
+      setStages(GUEST_PREVIEW_STAGES);
+      setJobs(GUEST_PREVIEW_JOBS);
+      setResumes([]);
+      setAddDefaultStageId(GUEST_PREVIEW_STAGES[0]?.id ?? "");
+      setBulkMoveStageId(GUEST_PREVIEW_STAGES[0]?.id ?? "");
       setLoading(false);
     }
   }, [authReady, user, loadBoard]);
 
   const handleSignOut = async () => {
     await supabase.auth.signOut();
-    setStages([]);
-    setJobs([]);
+    setStages(GUEST_PREVIEW_STAGES);
+    setJobs(GUEST_PREVIEW_JOBS);
     setResumes([]);
   };
 
@@ -504,8 +519,13 @@ export function JobTrackerBoard() {
     const targetStage = stages.find((s) => s.id === targetStageId);
     const { nextJobs } = moveJobInBoard(jobs, jobId, targetStageId, targetIndex);
 
-    // Optimistic update
+    // Optimistic update (also lets guests try drag-and-drop in preview mode)
     setJobs(nextJobs);
+
+    if (!user) {
+      showToast("Preview mode — sign in to save your board");
+      return;
+    }
 
     try {
       await runMoveJob({ data: { jobId, targetStageId, targetIndex } });
@@ -594,6 +614,10 @@ export function JobTrackerBoard() {
   };
 
   const handleBulkAction = async (action: "move" | "archive" | "restore" | "delete") => {
+    if (!user) {
+      promptSignIn("Sign in to save changes to your job board.");
+      return;
+    }
     const ids = [...selectedIds];
     if (ids.length === 0) return;
     try {
@@ -676,32 +700,38 @@ export function JobTrackerBoard() {
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            {user && (
-              <>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="rounded-xl gap-1.5"
-                  onClick={() => setStageMgrOpen(true)}
-                >
-                  <Settings2 className="w-4 h-4" />
-                  <span className="hidden md:inline">Stages</span>
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  className="rounded-xl bg-[#F43F7A] hover:bg-[#e12e68] text-white gap-1.5"
-                  onClick={() => {
-                    setAddDefaultStageId(orderedStages[0]?.id ?? "");
-                    setAddOpen(true);
-                  }}
-                >
-                  <Plus className="w-4 h-4" />
-                  <span>Add Job</span>
-                </Button>
-              </>
-            )}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="rounded-xl gap-1.5"
+              onClick={() => {
+                if (!user) {
+                  promptSignIn("Sign in to customize stages and save your board.");
+                  return;
+                }
+                setStageMgrOpen(true);
+              }}
+            >
+              <Settings2 className="w-4 h-4" />
+              <span className="hidden md:inline">Stages</span>
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              className="rounded-xl bg-[#F43F7A] hover:bg-[#e12e68] text-white gap-1.5"
+              onClick={() => {
+                if (!user) {
+                  promptSignIn("Sign in to add jobs and save your board.");
+                  return;
+                }
+                setAddDefaultStageId(orderedStages[0]?.id ?? "");
+                setAddOpen(true);
+              }}
+            >
+              <Plus className="w-4 h-4" />
+              <span>Add Job</span>
+            </Button>
           </div>
         </header>
 
@@ -714,43 +744,53 @@ export function JobTrackerBoard() {
             <Loader2 className="w-4 h-4 animate-spin" /> Checking account…
           </div>
         </main>
-      ) : !user ? (
-        <main className="flex-1 flex items-center justify-center p-6">
-          <div className="max-w-md w-full bg-white rounded-3xl border border-[#ECE7E4] shadow-sm p-8 text-center space-y-4">
-            <div className="w-12 h-12 rounded-2xl bg-[#FFF0F5] text-[#F43F7A] flex items-center justify-center mx-auto">
-              <Briefcase className="w-6 h-6" />
-            </div>
-            <h1 className="text-2xl font-extrabold text-[#18152B]">Track every job application</h1>
-            <p className="text-sm text-slate-600 leading-relaxed">
-              Sign in to save your Kanban board, interview rounds, salary notes, attachments, and frozen resume snapshots privately to your account. Free for all job seekers.
-            </p>
-            <div className="flex items-center justify-center gap-2.5 pt-2">
-              <Button
-                type="button"
-                className="rounded-xl bg-[#F43F7A] hover:bg-[#e12e68] text-white px-6"
-                onClick={() => {
-                  setAccountMode("login");
-                  setAccountOpen(true);
-                }}
-              >
-                Sign In
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                className="rounded-xl px-6"
-                onClick={() => {
-                  setAccountMode("signup");
-                  setAccountOpen(true);
-                }}
-              >
-                Create Free Account
-              </Button>
-            </div>
-          </div>
-        </main>
       ) : (
         <main className="flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 py-5 space-y-4">
+          {!user && (
+            <div
+              data-testid="job-tracker-signin-banner"
+              className="bg-white rounded-2xl border border-[#F43F7A]/25 bg-linear-to-r from-[#FFF0F5]/80 to-white px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-xs"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <span className="w-9 h-9 rounded-xl bg-[#FFF0F5] text-[#F43F7A] flex items-center justify-center shrink-0">
+                  <Briefcase className="w-4 h-4" />
+                </span>
+                <div className="min-w-0">
+                  <div className="text-xs sm:text-sm font-extrabold text-[#18152B]">
+                    Sign in to save your Job Board &amp; Resume Versions
+                  </div>
+                  <p className="text-[11px] sm:text-xs text-slate-600">
+                    You&apos;re viewing a sample preview. Sign in free to track your own applications, interview rounds, and frozen resume snapshots.
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <Button
+                  type="button"
+                  size="sm"
+                  className="rounded-xl bg-[#F43F7A] hover:bg-[#e12e68] text-white px-4 text-xs"
+                  onClick={() => {
+                    setAccountMode("login");
+                    setAccountOpen(true);
+                  }}
+                >
+                  Sign In
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="rounded-xl px-3.5 text-xs"
+                  onClick={() => {
+                    setAccountMode("signup");
+                    setAccountOpen(true);
+                  }}
+                >
+                  Create Free Account
+                </Button>
+              </div>
+            </div>
+          )}
           {error && (
             <div
               role="alert"
@@ -1115,11 +1155,27 @@ export function JobTrackerBoard() {
                           selectedIds={selectedIds}
                           onToggleSelect={toggleSelect}
                           onAddInStage={(sid) => {
+                            if (!user) {
+                              promptSignIn("Sign in to add jobs and save your board.");
+                              return;
+                            }
                             setAddDefaultStageId(sid);
                             setAddOpen(true);
                           }}
-                          onOpenDetail={(id) => setDetailJobId(id)}
-                          onOpenSnapshot={(snap) => setViewingSnapshot(snap)}
+                          onOpenDetail={(id) => {
+                            if (!user) {
+                              promptSignIn("Sign in to open full job details, interviews, and notes.");
+                              return;
+                            }
+                            setDetailJobId(id);
+                          }}
+                          onOpenSnapshot={(snap) => {
+                            if (!user) {
+                              promptSignIn("Sign in to view and manage frozen resume snapshots.");
+                              return;
+                            }
+                            setViewingSnapshot(snap);
+                          }}
                           onQuickStageChange={handleQuickStageChange}
                         />
                       );

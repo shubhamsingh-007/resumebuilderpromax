@@ -63,6 +63,7 @@ import {
   Columns,
   ChevronLeft,
   GripVertical,
+  ArrowDown,
 } from 'lucide-react';
 import { Link } from '@tanstack/react-router';
 import { useResumeAccount } from '@/hooks/use-resume-account';
@@ -71,6 +72,7 @@ import { ConflictDialog, ResumeSyncBadge, SyncStatus } from '@/components/Resume
 import { RESUME_AI_MAX_PROMPT_CHARS } from '@/lib/resume-ai';
 import { IMPORT_RESUME_AI_SYSTEM_PROMPT, callByokAI, defaultByokConfig, isByokConfigured, loadByokConfig, saveByokConfig, testByokConnection } from '@/lib/byok-ai';
 import { ByokSettingsCard } from '@/components/ByokSettingsCard';
+import { AiToolsHub, AiToolHeaderBar, type AiToolId, type AiToolBadgeInfo } from '@/components/AiToolsHub';
 import { usePagedLayout } from '@/lib/resume-pagination';
 import { AppSidebar } from '@/components/AppSidebar';
 import { AddContentDialog, ScaledPage, SectionIcon, StartScreen } from '@/components/ResumeStart';
@@ -99,6 +101,7 @@ import { MonthPicker } from '@/components/ui/date-pickers';
 import { NAME_FONTS, ensureFontLoaded, fontStack } from '@/lib/resume-fonts';
 import { normalizeHeadingStyle } from '@/lib/section-heading-styles';
 import { normalizeHeaderConfig } from '@/lib/header-style';
+import { readStudioNavState, writeStudioNavState, type StudioView } from '@/lib/studio-nav-state';
 import { DATE_FORMAT_OPTIONS, formatDateRange } from '@/lib/resume-dates';
 import { useClickOutside } from '@/hooks/use-click-outside';
 import { FontPicker } from '@/components/FontPicker';
@@ -2092,13 +2095,26 @@ function ResumeFlowStudio() {
     return [createBlankResume()];
   });
 
-  const [activeId, setActiveId] = useState(() => resumes[0]?.id || 'resume-ba-default');
-  const [view, setView] = useState('overview');
+  const initialNav = useMemo(
+    () => readStudioNavState(resumes.map((r) => r.id).filter(Boolean)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
+  const [activeId, setActiveId] = useState(() => initialNav.activeId || resumes[0]?.id || 'resume-ba-default');
+  const [view, setView] = useState<StudioView>(() => initialNav.view);
   const [overviewMenuId, setOverviewMenuId] = useState(null);
   const [editingSectionId, setEditingSectionId] = useState(null);
   const [editingSubheadingId, setEditingSubheadingId] = useState(null);
   const [headingEditorOpen, setHeadingEditorOpen] = useState(false);
-  const [activeCustomizeNav, setActiveCustomizeNav] = useState('document');
+  const [activeCustomizeNav, setActiveCustomizeNav] = useState(() => initialNav.customizeNav || 'document');
+
+  useEffect(() => {
+    writeStudioNavState({
+      view,
+      activeId: activeId || null,
+      customizeNav: activeCustomizeNav || null,
+    });
+  }, [view, activeId, activeCustomizeNav]);
   const [fontPreview, setFontPreview] = useState(null);
   const [sectionCustomOpen, setSectionCustomOpen] = useState(true);
   const subheadingSensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
@@ -2152,9 +2168,10 @@ function ResumeFlowStudio() {
   }, [mobilePrintPending]);
 
   // AI Tools & Multi-Provider Local BYOK State
-  const [aiSubTab, setAiSubTab] = useState('jd-match');
+  const [aiSubTab, setAiSubTab] = useState<AiToolId>('audit');
+  const [aiHubScreen, setAiHubScreen] = useState<'home' | 'tool'>('home');
   const [byokConfig, setByokConfig] = useState(() => loadByokConfig());
-  const [byokOpen, setByokOpen] = useState(() => !isByokConfigured(loadByokConfig()));
+  const [byokOpen, setByokOpen] = useState(false);
   const [byokSaving, setByokSaving] = useState(false);
   const [byokTestStatus, setByokTestStatus] = useState(null);
   const [lastImportedSource, setLastImportedSource] = useState(null);
@@ -2172,6 +2189,8 @@ function ResumeFlowStudio() {
   const [bulletLoading, setBulletLoading] = useState(false);
   const [bulletResult, setBulletResult] = useState('');
   const [bulletError, setBulletError] = useState('');
+  const [bulletDiffMode, setBulletDiffMode] = useState<'compare' | 'after'>('compare');
+  const [bulletUndoSnapshot, setBulletUndoSnapshot] = useState<{ key: string; prevDescription: string } | null>(null);
 
   const [summaryFocus, setSummaryFocus] = useState('');
   const [summaryLoading, setSummaryLoading] = useState(false);
@@ -2836,6 +2855,7 @@ function ResumeFlowStudio() {
         byokConfig,
       });
       setBulletResult(text.trim());
+      setBulletUndoSnapshot(null);
     } catch (err) {
       setBulletError(err.message || 'Could not rewrite bullets.');
     } finally {
@@ -2846,6 +2866,9 @@ function ResumeFlowStudio() {
   const applyPolishedBullets = () => {
     const entry = experienceEntries.find((e) => e.key === selectedEntryKey);
     if (!entry || !bulletResult.trim()) return;
+    if (bulletUndoSnapshot?.key !== entry.key) {
+      setBulletUndoSnapshot({ key: entry.key, prevDescription: entry.description });
+    }
     updateActiveResume((r) => ({
       ...r,
       sections: r.sections.map((s) =>
@@ -2854,7 +2877,23 @@ function ResumeFlowStudio() {
           : s
       ),
     }));
-    showToast('Applied polished bullets (Cmd/Ctrl+Z to undo)');
+    showToast('Applied polished bullets');
+  };
+
+  const undoPolishedBullets = () => {
+    if (!bulletUndoSnapshot) return;
+    const entry = experienceEntries.find((e) => e.key === bulletUndoSnapshot.key);
+    if (!entry) return;
+    updateActiveResume((r) => ({
+      ...r,
+      sections: r.sections.map((s) =>
+        s.id === entry.secId
+          ? { ...s, items: s.items.map((it) => (it.id === entry.itemId ? { ...it, description: bulletUndoSnapshot.prevDescription } : it)) }
+          : s
+      ),
+    }));
+    setBulletUndoSnapshot(null);
+    showToast('Restored original bullets');
   };
 
   const runSummaryGenerator = async () => {
@@ -4765,9 +4804,28 @@ function ResumeFlowStudio() {
           )}
 
           {/* AI TOOLS PANEL */}
-          {view === 'ai' && (
+          {view === 'ai' && (() => {
+            const byokReady = isByokConfigured(byokConfig);
+            const selectedExpEntry = experienceEntries.find((e) => e.key === selectedEntryKey) ?? null;
+            const isBulletApplied = Boolean(bulletUndoSnapshot && bulletUndoSnapshot.key === selectedEntryKey);
+            const bulletBeforeText = isBulletApplied
+              ? bulletUndoSnapshot.prevDescription
+              : (selectedExpEntry?.description ?? '');
+            const aiHubBadges: Partial<Record<AiToolId, AiToolBadgeInfo>> = {
+              ...(auditResult?.grade ? { audit: { label: `Grade ${auditResult.grade}`, tone: 'emerald' as const } } : {}),
+              ...(jdResult?.score != null ? { 'jd-match': { label: `${jdResult.score}% match`, tone: 'emerald' as const } } : {}),
+              ...(bulletUndoSnapshot
+                ? { bullets: { label: 'Applied', tone: 'emerald' as const } }
+                : bulletResult
+                  ? { bullets: { label: 'Draft ready', tone: 'indigo' as const } }
+                  : {}),
+              ...(summaryResults.length > 0 ? { summary: { label: `${summaryResults.length} drafts`, tone: 'indigo' as const } } : {}),
+              ...(coverResult ? { 'cover-letter': { label: 'Draft ready', tone: 'indigo' as const } } : {}),
+            };
+            return (
             <aside className="editor-panel no-print w-full lg:w-[500px] xl:w-[540px] shrink-0 flex-1 lg:flex-none lg:h-full overflow-y-auto overscroll-contain thin-scroll p-4 sm:p-5 pb-mobile-bar lg:pb-5 space-y-4">
               <ByokSettingsCard
+                mode={byokReady ? 'pill' : 'gate'}
                 config={byokConfig}
                 open={byokOpen}
                 onToggleOpen={() => setByokOpen((o) => !o)}
@@ -4781,34 +4839,32 @@ function ResumeFlowStudio() {
                 onClear={() => {
                   setByokConfig(defaultByokConfig(byokConfig.provider));
                   setByokTestStatus(null);
+                  setAiHubScreen('home');
                   showToast('Cleared custom API key');
                 }}
               />
 
-              <div className="flex flex-wrap gap-1.5">
-                {[
-                  { id: 'jd-match', label: 'JD Matcher', icon: Target },
-                  { id: 'bullets', label: 'Bullet Polisher', icon: Sparkles },
-                  { id: 'summary', label: 'Summary', icon: FileText },
-                  { id: 'audit', label: 'Resume Audit', icon: ClipboardCheck },
-                  { id: 'cover-letter', label: 'Cover Letter', icon: MailPlus },
-                ].map((tab) => {
-                  const Icon = tab.icon;
-                  const active = aiSubTab === tab.id;
-                  return (
-                    <button
-                      key={tab.id}
-                      onClick={() => setAiSubTab(tab.id)}
-                      className={`px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition border ${
-                        active ? 'bg-[#18152B] text-white border-[#18152B] shadow-xs' : 'bg-white text-slate-600 border-[#ECE7E4] hover:border-slate-300 hover:text-[#18152B]'
-                      }`}
-                    >
-                      <Icon className="w-3.5 h-3.5" />
-                      <span>{tab.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
+              {!byokReady && (
+                <AiToolsHub
+                  locked
+                  badges={{}}
+                  onSelectTool={() => {}}
+                />
+              )}
+
+              {byokReady && aiHubScreen === 'home' && (
+                <AiToolsHub
+                  badges={aiHubBadges}
+                  onSelectTool={(id) => {
+                    setAiSubTab(id);
+                    setAiHubScreen('tool');
+                  }}
+                />
+              )}
+
+              {byokReady && aiHubScreen === 'tool' && (
+                <>
+                  <AiToolHeaderBar toolId={aiSubTab} onBack={() => setAiHubScreen('home')} />
 
               {aiSubTab === 'jd-match' && (
                 <div className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-4">
@@ -4896,7 +4952,7 @@ function ResumeFlowStudio() {
                   <div className="space-y-3">
                     <div>
                       <label className="block text-xs font-bold text-[#18152B] mb-1">Select Experience Entry</label>
-                      <select value={selectedEntryKey} onChange={(e) => { setSelectedEntryKey(e.target.value); setBulletResult(''); }} className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-xs font-medium focus:outline-none focus:border-[#5B45FF]">
+                      <select value={selectedEntryKey} onChange={(e) => { setSelectedEntryKey(e.target.value); setBulletResult(''); setBulletUndoSnapshot(null); }} className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-xs font-medium focus:outline-none focus:border-[#5B45FF]">
                         {experienceEntries.length === 0 && <option value="">No experience entries found</option>}
                         {experienceEntries.map((e) => <option key={e.key} value={e.key}>{e.label}</option>)}
                       </select>
@@ -4923,14 +4979,67 @@ function ResumeFlowStudio() {
                     <span>{bulletLoading ? 'Rewriting Bullets...' : 'Rewrite Bullets'}</span>
                   </button>
                   {bulletResult && (
-                    <div className="pt-3 border-t border-slate-100 space-y-3">
-                      <div className="p-3.5 rounded-xl bg-[#F3F0FF]/60 border border-[#5B45FF]/20 text-xs text-slate-800 space-y-1.5 leading-relaxed">
-                        <div className="text-[10px] font-bold uppercase tracking-wider text-[#5B45FF]">AI-Improved Bullets</div>
+                    <div className="pt-3 border-t border-slate-100 space-y-3" data-testid="bullet-diff-container">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-bold text-[#18152B]">Review Changes</span>
+                        <div className="inline-flex rounded-lg bg-[#F3F2F7] p-0.5 border border-slate-200/70">
+                          <button
+                            type="button"
+                            data-testid="bullet-diff-toggle-compare"
+                            onClick={() => setBulletDiffMode('compare')}
+                            className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition cursor-pointer ${bulletDiffMode === 'compare' ? 'bg-white text-[#18152B] shadow-2xs' : 'text-slate-500 hover:text-[#18152B]'}`}
+                          >
+                            Compare
+                          </button>
+                          <button
+                            type="button"
+                            data-testid="bullet-diff-toggle-after"
+                            onClick={() => setBulletDiffMode('after')}
+                            className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition cursor-pointer ${bulletDiffMode === 'after' ? 'bg-white text-[#18152B] shadow-2xs' : 'text-slate-500 hover:text-[#18152B]'}`}
+                          >
+                            After Only
+                          </button>
+                        </div>
+                      </div>
+
+                      {bulletDiffMode === 'compare' && bulletBeforeText.trim() && (
+                        <>
+                          <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600 space-y-1.5 leading-relaxed" data-testid="bullet-before-card">
+                            <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Current (Before)</div>
+                            {bulletBeforeText.split('\n').filter(Boolean).map((line, i) => <div key={i}>{renderInlineRichText(line)}</div>)}
+                          </div>
+                          <div className="flex justify-center">
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#F3F0FF] border border-[#DDD6FE] text-[10px] font-bold text-[#5B45FF]">
+                              <ArrowDown className="w-3 h-3" /> AI Rewrite
+                            </span>
+                          </div>
+                        </>
+                      )}
+
+                      <div className="p-3.5 rounded-xl bg-[#F3F0FF]/60 border border-[#5B45FF]/25 text-xs text-slate-800 space-y-1.5 leading-relaxed" data-testid="bullet-after-card">
+                        <div className="text-[10px] font-bold uppercase tracking-wider text-[#5B45FF]">AI Improved (After)</div>
                         {bulletResult.split('\n').filter(Boolean).map((line, i) => <div key={i}>{renderInlineRichText(line)}</div>)}
                       </div>
-                      <button onClick={applyPolishedBullets} className="w-full py-2.5 rounded-xl bg-[#F43F7A] hover:bg-[#e12e68] text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition">
-                        <Check className="w-4 h-4" /> Apply to Resume
-                      </button>
+
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={applyPolishedBullets}
+                          className="flex-1 py-2.5 rounded-xl bg-[#F43F7A] hover:bg-[#e12e68] text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition cursor-pointer"
+                        >
+                          <Check className="w-4 h-4" /> {isBulletApplied ? 'Applied to Resume' : 'Apply to Resume'}
+                        </button>
+                        {isBulletApplied && (
+                          <button
+                            type="button"
+                            data-testid="bullet-undo-btn"
+                            onClick={undoPolishedBullets}
+                            className="px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 hover:border-slate-300 text-[#18152B] text-xs font-bold inline-flex items-center gap-1.5 shadow-2xs transition cursor-pointer"
+                          >
+                            <Undo2 className="w-3.5 h-3.5" /> Undo
+                          </button>
+                        )}
+                      </div>
                     </div>
                   )}
                 </div>
@@ -5049,8 +5158,11 @@ function ResumeFlowStudio() {
                   )}
                 </div>
               )}
+                </>
+              )}
             </aside>
-          )}
+            );
+          })()}
 
           {/* STICKY LIVE RESUME PREVIEW (Desktop lg+ only; mobile uses MobilePreviewModal on demand) */}
           <main ref={previewPaneRef} id="print-container" className="hidden lg:flex flex-1 min-h-0 min-w-0 bg-[#F3EFEA] overflow-auto overscroll-contain thin-scroll p-4 sm:p-6 flex-col items-center relative print:block print:bg-white">

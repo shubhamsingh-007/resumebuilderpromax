@@ -5,6 +5,7 @@ import {
   BYOK_STORAGE_KEY,
   callByokAI,
   defaultByokConfig,
+  formatProviderApiError,
   isByokConfigured,
   loadByokConfig,
   migrateDeprecatedModel,
@@ -261,5 +262,36 @@ describe("multi-provider BYOK AI engine", () => {
     await expect(
       testByokConnection({ ...defaultByokConfig("gemini"), apiKey: "AIza-test-key" }, emptyFetch),
     ).rejects.toThrow(/did not return a valid reply/i);
+  });
+
+  it("parses JSON error payloads cleanly across Gemini, Cloudflare, and plain-text errors", async () => {
+    const gemini503 = JSON.stringify({
+      error: {
+        code: 503,
+        message: "This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.",
+        status: "UNAVAILABLE",
+      },
+    });
+    expect(formatProviderApiError("Gemini", 503, gemini503)).toBe(
+      "Gemini API error (503): This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.",
+    );
+
+    const cfError = JSON.stringify({ errors: [{ code: 10000, message: "Authentication error" }] });
+    expect(formatProviderApiError("Cloudflare AI", 401, cfError)).toBe(
+      "Cloudflare AI API error (401): Authentication error",
+    );
+
+    expect(formatProviderApiError("OpenAI", 500, "")).toBe("OpenAI API error (500): Request failed");
+
+    const fail503Fetch = vi.fn(async () => ({
+      ok: false,
+      status: 503,
+      text: async () => gemini503,
+    })) as unknown as typeof fetch;
+    await expect(
+      callByokAI({ config: { ...defaultByokConfig("gemini"), apiKey: "AIza-key" }, prompt: "Hi", fetchImpl: fail503Fetch }),
+    ).rejects.toThrow(
+      "Gemini API error (503): This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.",
+    );
   });
 });

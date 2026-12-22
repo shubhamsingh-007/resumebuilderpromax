@@ -32,6 +32,7 @@ export interface ProviderPreset {
   keyPlaceholder: string;
   keyLabel: string;
   keyRequired: boolean;
+  keyUrl?: string;
   needsAccountId?: boolean;
   needsBaseUrl?: boolean;
   optionalBaseUrl?: boolean;
@@ -55,6 +56,7 @@ export const BYOK_PROVIDERS: ProviderPreset[] = [
     keyPlaceholder: "AIzaSy...",
     keyLabel: "Gemini API Key",
     keyRequired: true,
+    keyUrl: "https://aistudio.google.com/apikey",
     helpText: "Create a free or paid key in Google AI Studio. Sent directly to Google's API.",
   },
   {
@@ -71,6 +73,7 @@ export const BYOK_PROVIDERS: ProviderPreset[] = [
     keyPlaceholder: "sk-...",
     keyLabel: "OpenAI API Key",
     keyRequired: true,
+    keyUrl: "https://platform.openai.com/api-keys",
     helpText: "Sent directly from your browser to api.openai.com.",
   },
   {
@@ -87,6 +90,7 @@ export const BYOK_PROVIDERS: ProviderPreset[] = [
     keyPlaceholder: "sk-ant-...",
     keyLabel: "Anthropic API Key",
     keyRequired: true,
+    keyUrl: "https://console.anthropic.com/settings/keys",
     helpText: "Uses Anthropic's direct browser access header. Key never touches our server.",
   },
   {
@@ -104,6 +108,7 @@ export const BYOK_PROVIDERS: ProviderPreset[] = [
     keyPlaceholder: "sk-or-v1-...",
     keyLabel: "OpenRouter API Key",
     keyRequired: true,
+    keyUrl: "https://openrouter.ai/keys",
     helpText: "Access 200+ models (including free tiers) through openrouter.ai.",
   },
   {
@@ -120,6 +125,7 @@ export const BYOK_PROVIDERS: ProviderPreset[] = [
     keyPlaceholder: "Cloudflare API Token (optional for custom Worker)",
     keyLabel: "API Token",
     keyRequired: false,
+    keyUrl: "https://dash.cloudflare.com/profile/api-tokens",
     needsAccountId: true,
     optionalBaseUrl: true,
     baseUrlPlaceholder: "https://your-worker.workers.dev/v1 (optional wrapper/gateway URL)",
@@ -310,6 +316,49 @@ function buildChatCompletionsUrl(baseUrl: string): string {
   return `${clean}/chat/completions`;
 }
 
+/**
+ * Extracts a clean, human-readable error message from JSON or plain-text API error payloads
+ * across Gemini, OpenAI, Anthropic, OpenRouter, Cloudflare Workers AI, and custom endpoints.
+ */
+export function formatProviderApiError(providerLabel: string, status: number, rawBody: string): string {
+  const trimmed = rawBody.trim();
+  let detail = "";
+
+  if (trimmed) {
+    try {
+      const parsed = JSON.parse(trimmed) as Record<string, unknown>;
+      const errObj = parsed["error"];
+      const errsArr = parsed["errors"];
+      if (errObj && typeof errObj === "object" && typeof (errObj as Record<string, unknown>)["message"] === "string") {
+        detail = String((errObj as Record<string, unknown>)["message"]).trim();
+      } else if (typeof errObj === "string" && errObj.trim()) {
+        detail = errObj.trim();
+      } else if (
+        Array.isArray(errsArr) &&
+        errsArr.length > 0 &&
+        errsArr[0] &&
+        typeof errsArr[0] === "object" &&
+        typeof (errsArr[0] as Record<string, unknown>)["message"] === "string"
+      ) {
+        detail = String((errsArr[0] as Record<string, unknown>)["message"]).trim();
+      } else if (typeof parsed["message"] === "string" && parsed["message"].trim()) {
+        detail = parsed["message"].trim();
+      } else if (typeof parsed["detail"] === "string" && parsed["detail"].trim()) {
+        detail = parsed["detail"].trim();
+      }
+    } catch {
+      // Not JSON — fall back to collapsed plain text
+    }
+
+    if (!detail) {
+      const singleLine = trimmed.replace(/\s+/g, " ");
+      detail = singleLine.length > 240 ? `${singleLine.slice(0, 237)}...` : singleLine;
+    }
+  }
+
+  return `${providerLabel} API error (${status}): ${detail || "Request failed"}`;
+}
+
 export interface CallByokAIOptions {
   config: ByokConfig;
   systemPrompt?: string;
@@ -363,7 +412,7 @@ export async function callByokAI({
     });
     if (!response.ok) {
       const errText = await response.text().catch(() => "");
-      throw new Error(`Gemini API error (${response.status}): ${errText.slice(0, 160) || "Request failed"}`);
+      throw new Error(formatProviderApiError("Gemini", response.status, errText));
     }
     const data = (await response.json()) as {
       candidates?: { content?: { parts?: { text?: string }[] } }[];
@@ -392,7 +441,7 @@ export async function callByokAI({
     });
     if (!response.ok) {
       const errText = await response.text().catch(() => "");
-      throw new Error(`Anthropic API error (${response.status}): ${errText.slice(0, 160) || "Request failed"}`);
+      throw new Error(formatProviderApiError("Anthropic", response.status, errText));
     }
     const data = (await response.json()) as {
       content?: { type?: string; text?: string }[];
@@ -451,7 +500,7 @@ export async function callByokAI({
   });
   if (!response.ok) {
     const errText = await response.text().catch(() => "");
-    throw new Error(`${preset.shortLabel} API error (${response.status}): ${errText.slice(0, 160) || "Request failed"}`);
+    throw new Error(formatProviderApiError(preset.shortLabel, response.status, errText));
   }
   const data = (await response.json()) as {
     choices?: { message?: { content?: string } }[];
