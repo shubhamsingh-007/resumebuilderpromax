@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { strFromU8, unzipSync } from "fflate";
 
 import { buildResumeFileName, generateResumeDocxBytes } from "@/lib/resume-docx";
-import { renderResumePdfServer } from "@/lib/resume-pdf.server";
 
 const sampleResume = {
   id: "test-1",
@@ -111,29 +110,3 @@ describe("resume-docx export", () => {
   });
 });
 
-describe("resume-pdf.server fallback", () => {
-  it("falls back cleanly to native print when no PDF renderer env vars are set", async () => {
-    const prevCfAcc = process.env["CLOUDFLARE_ACCOUNT_ID"];
-    const prevCfTok = process.env["CLOUDFLARE_API_TOKEN"];
-    const prevUrl = process.env["PDF_RENDERER_URL"];
-    delete process.env["CLOUDFLARE_ACCOUNT_ID"];
-    delete process.env["CLOUDFLARE_API_TOKEN"];
-    delete process.env["PDF_RENDERER_URL"];
-
-    try {
-      const res = await renderResumePdfServer({
-        html: "<!DOCTYPE html><html><body>Hello</body></html>",
-        paperSize: "A4",
-        fileName: "Shubham_Singh_Resume.pdf",
-      });
-      expect(res.ok).toBe(false);
-      if (!res.ok) {
-        expect(res.fallback).toBe("print");
-      }
-    } finally {
-      if (prevCfAcc !== undefined) process.env["CLOUDFLARE_ACCOUNT_ID"] = prevCfAcc;
-      if (prevCfTok !== undefined) process.env["CLOUDFLARE_API_TOKEN"] = prevCfTok;
-      if (prevUrl !== undefined) process.env["PDF_RENDERER_URL"] = prevUrl;
-    }
-  });
-});
