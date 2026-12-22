@@ -44,12 +44,13 @@ export const BYOK_PROVIDERS: ProviderPreset[] = [
     id: "gemini",
     label: "Google Gemini",
     shortLabel: "Gemini",
-    defaultModel: "gemini-2.5-flash",
+    defaultModel: "gemini-helium",
     models: [
-      { value: "gemini-2.5-flash", label: "gemini-2.5-flash (Recommended)" },
-      { value: "gemini-2.5-flash-lite", label: "gemini-2.5-flash-lite (Fast)" },
-      { value: "gemini-2.5-pro", label: "gemini-2.5-pro" },
-      { value: "gemini-3-flash-preview", label: "gemini-3-flash-preview" },
+      { value: "gemini-helium", label: "gemini-helium (Recommended)" },
+      { value: "gemini-3.5-flash-lite", label: "gemini-3.5-flash-lite (Fast & Lowest Cost)" },
+      { value: "gemini-3.8-flash", label: "gemini-3.8-flash (Fast)" },
+      { value: "gemini-4-carbon", label: "gemini-4-carbon (Flagship)" },
+      { value: "gemini-4-neon", label: "gemini-4-neon (Deep Reasoning)" },
     ],
     keyPlaceholder: "AIzaSy...",
     keyLabel: "Gemini API Key",
@@ -60,12 +61,12 @@ export const BYOK_PROVIDERS: ProviderPreset[] = [
     id: "openai",
     label: "OpenAI (GPT)",
     shortLabel: "OpenAI",
-    defaultModel: "gpt-4o-mini",
+    defaultModel: "gpt-6-luna",
     models: [
-      { value: "gpt-4o-mini", label: "gpt-4o-mini (Fast & Affordable)" },
-      { value: "gpt-4o", label: "gpt-4o" },
-      { value: "gpt-4.1-mini", label: "gpt-4.1-mini" },
-      { value: "gpt-4.1", label: "gpt-4.1" },
+      { value: "gpt-6-luna", label: "gpt-6-luna (Fast & Affordable)" },
+      { value: "gpt-6.1-terra", label: "gpt-6.1-terra (Balanced)" },
+      { value: "gpt-6.2-sol", label: "gpt-6.2-sol (Flagship)" },
+      { value: "gpt-6.2-astra", label: "gpt-6.2-astra (Deep Reasoning)" },
     ],
     keyPlaceholder: "sk-...",
     keyLabel: "OpenAI API Key",
@@ -76,11 +77,12 @@ export const BYOK_PROVIDERS: ProviderPreset[] = [
     id: "anthropic",
     label: "Anthropic (Claude)",
     shortLabel: "Claude",
-    defaultModel: "claude-3-5-haiku-latest",
+    defaultModel: "claude-haiku-5-5",
     models: [
-      { value: "claude-3-5-haiku-latest", label: "claude-3-5-haiku-latest (Fast)" },
-      { value: "claude-sonnet-4-20250514", label: "claude-sonnet-4-20250514" },
-      { value: "claude-3-7-sonnet-latest", label: "claude-3-7-sonnet-latest" },
+      { value: "claude-haiku-5-5", label: "claude-haiku-5-5 (Fast)" },
+      { value: "claude-sonnet-5-5", label: "claude-sonnet-5-5 (Balanced)" },
+      { value: "claude-opus-5-5", label: "claude-opus-5-5 (Flagship)" },
+      { value: "claude-fable-5-2", label: "claude-fable-5-2 (Deep Reasoning)" },
     ],
     keyPlaceholder: "sk-ant-...",
     keyLabel: "Anthropic API Key",
@@ -91,12 +93,13 @@ export const BYOK_PROVIDERS: ProviderPreset[] = [
     id: "openrouter",
     label: "OpenRouter",
     shortLabel: "OpenRouter",
-    defaultModel: "google/gemini-2.5-flash",
+    defaultModel: "google/gemini-3.7-flash",
     models: [
-      { value: "google/gemini-2.5-flash", label: "google/gemini-2.5-flash" },
-      { value: "openai/gpt-4o-mini", label: "openai/gpt-4o-mini" },
-      { value: "anthropic/claude-3.5-haiku", label: "anthropic/claude-3.5-haiku" },
-      { value: "meta-llama/llama-3.3-70b-instruct:free", label: "llama-3.3-70b-instruct (Free)" },
+      { value: "google/gemini-3.7-flash", label: "google/gemini-3.7-flash (Recommended)" },
+      { value: "openai/gpt-6-luna", label: "openai/gpt-6-luna" },
+      { value: "anthropic/claude-sonnet-5", label: "anthropic/claude-sonnet-5" },
+      { value: "anthropic/claude-opus-5", label: "anthropic/claude-opus-5" },
+      { value: "openrouter/free", label: "openrouter/free (Free Models Router)" },
     ],
     keyPlaceholder: "sk-or-v1-...",
     keyLabel: "OpenRouter API Key",
@@ -107,11 +110,11 @@ export const BYOK_PROVIDERS: ProviderPreset[] = [
     id: "cloudflare",
     label: "Cloudflare Workers AI",
     shortLabel: "Cloudflare AI",
-    defaultModel: "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+    defaultModel: "@cf/meta/llama-4-scout-17b-16e-instruct",
     models: [
+      { value: "@cf/meta/llama-4-scout-17b-16e-instruct", label: "Llama 4 Scout 17B 16E (Recommended)" },
+      { value: "@cf/qwen/qwen3.8-27b", label: "Qwen 3.8 27B" },
       { value: "@cf/meta/llama-3.3-70b-instruct-fp8-fast", label: "Llama 3.3 70B Instruct (Fast)" },
-      { value: "@cf/meta/llama-3.1-8b-instruct", label: "Llama 3.1 8B Instruct" },
-      { value: "@cf/qwen/qwen2.5-coder-32b-instruct", label: "Qwen 2.5 32B Instruct" },
       { value: "@cf/mistralai/mistral-small-3.1-24b-instruct", label: "Mistral Small 3.1 24B" },
     ],
     keyPlaceholder: "Cloudflare API Token (optional for custom Worker)",
@@ -130,6 +133,7 @@ export const BYOK_PROVIDERS: ProviderPreset[] = [
     models: [
       { value: "llama-3.3-70b-versatile", label: "Groq: llama-3.3-70b-versatile" },
       { value: "mistral-small-latest", label: "Mistral: mistral-small-latest" },
+      { value: "mistral-large-latest", label: "Mistral: mistral-large-latest" },
       { value: "llama3.2", label: "Ollama: llama3.2" },
     ],
     keyPlaceholder: "API key (leave blank for local Ollama)",
@@ -140,6 +144,48 @@ export const BYOK_PROVIDERS: ProviderPreset[] = [
     helpText: "Works with Groq, Mistral, Together, Fireworks, local Ollama, or LM Studio.",
   },
 ];
+
+const DEPRECATED_MODEL_MIGRATIONS: Record<ByokProvider, Record<string, string>> = {
+  gemini: {
+    "gemini-2.5-pro": "gemini-4-carbon",
+    "gemini-2.5-flash": "gemini-helium",
+    "gemini-2.5-flash-lite": "gemini-3.5-flash-lite",
+    "gemini-3-flash-preview": "gemini-3.8-flash",
+    "gemini-2.0-flash": "gemini-helium",
+    "gemini-1.5-pro": "gemini-4-carbon",
+    "gemini-1.5-flash": "gemini-helium",
+  },
+  openai: {
+    "gpt-4o-mini": "gpt-6-luna",
+    "gpt-4o": "gpt-6.2-sol",
+    "gpt-4.1-mini": "gpt-6-luna",
+    "gpt-4.1": "gpt-6.2-sol",
+  },
+  anthropic: {
+    "claude-3-5-haiku-latest": "claude-haiku-5-5",
+    "claude-3-7-sonnet-latest": "claude-sonnet-5-5",
+    "claude-sonnet-4-20250514": "claude-sonnet-5-5",
+  },
+  openrouter: {
+    "google/gemini-2.5-flash": "google/gemini-3.7-flash",
+    "openai/gpt-4o-mini": "openai/gpt-6-luna",
+    "anthropic/claude-3.5-haiku": "anthropic/claude-sonnet-5",
+    "meta-llama/llama-3.3-70b-instruct:free": "openrouter/free",
+  },
+  cloudflare: {
+    "@cf/meta/llama-3.1-8b-instruct": "@cf/meta/llama-4-scout-17b-16e-instruct",
+    "@cf/qwen/qwen2.5-coder-32b-instruct": "@cf/qwen/qwen3.8-27b",
+    "@cf/qwen/qwen3-30b-a3b-fp8": "@cf/qwen/qwen3.8-27b",
+  },
+  custom: {},
+};
+
+export function migrateDeprecatedModel(provider: ByokProvider, model: string): string {
+  const trimmed = model.trim();
+  if (!trimmed) return getProviderPreset(provider).defaultModel;
+  const replacement = DEPRECATED_MODEL_MIGRATIONS[provider]?.[trimmed.toLowerCase()];
+  return replacement ?? trimmed;
+}
 
 export const BYOK_STORAGE_KEY = "resumeflow_byok_config_v2";
 const LEGACY_KEY_STORAGE = "resumeflow_byok_key_v1";
@@ -169,22 +215,23 @@ export function loadByokConfig(): ByokConfig {
         ? (parsed.provider as ByokProvider)
         : "gemini";
       const preset = getProviderPreset(provider);
+      const savedModel = typeof parsed.model === "string" && parsed.model.trim() ? parsed.model.trim() : preset.defaultModel;
       return {
         provider,
         apiKey: typeof parsed.apiKey === "string" ? parsed.apiKey : "",
-        model: typeof parsed.model === "string" && parsed.model.trim() ? parsed.model.trim() : preset.defaultModel,
+        model: migrateDeprecatedModel(provider, savedModel),
         accountId: typeof parsed.accountId === "string" ? parsed.accountId : "",
         baseUrl: typeof parsed.baseUrl === "string" ? parsed.baseUrl : "",
       };
     }
     // Migrate legacy Gemini-only localStorage settings if present
     const legacyKey = localStorage.getItem(LEGACY_KEY_STORAGE) || "";
-    const legacyModel = localStorage.getItem(LEGACY_MODEL_STORAGE) || "gemini-2.5-flash";
+    const legacyModel = localStorage.getItem(LEGACY_MODEL_STORAGE) || "gemini-helium";
     if (legacyKey) {
       return {
         provider: "gemini",
         apiKey: legacyKey,
-        model: legacyModel,
+        model: migrateDeprecatedModel("gemini", legacyModel),
         accountId: "",
         baseUrl: "",
       };
@@ -413,6 +460,45 @@ export async function callByokAI({
   const text = data?.choices?.[0]?.message?.content ?? data?.result?.response;
   if (!text) throw new Error(`Empty response from ${preset.shortLabel}.`);
   return expectJson ? parseJsonFromModelText(text) : text;
+}
+
+export interface ByokConnectionTestResult {
+  ok: true;
+  provider: ByokProvider;
+  providerLabel: string;
+  model: string;
+  reply: string;
+  message: string;
+}
+
+export async function testByokConnection(
+  config: ByokConfig,
+  fetchImpl: typeof fetch = fetch,
+): Promise<ByokConnectionTestResult> {
+  if (!isByokConfigured(config)) {
+    throw new Error("Please enter your API key (or endpoint URL) before saving.");
+  }
+  const preset = getProviderPreset(config.provider);
+  const model = config.model.trim() || preset.defaultModel;
+  const raw = await callByokAI({
+    config: { ...config, model },
+    systemPrompt: "You are a connectivity check. Reply briefly.",
+    prompt: "Reply with OK.",
+    expectJson: false,
+    fetchImpl,
+  });
+  const reply = typeof raw === "string" ? raw.trim() : "";
+  if (!reply) {
+    throw new Error(`${preset.shortLabel} did not return a valid reply.`);
+  }
+  return {
+    ok: true,
+    provider: config.provider,
+    providerLabel: preset.shortLabel,
+    model,
+    reply,
+    message: `API Settings Configured — ${preset.shortLabel} Active`,
+  };
 }
 
 export const IMPORT_RESUME_AI_SYSTEM_PROMPT =

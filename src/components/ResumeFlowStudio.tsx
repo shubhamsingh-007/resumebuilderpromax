@@ -69,7 +69,7 @@ import { useResumeAccount } from '@/hooks/use-resume-account';
 import { AccountButton, AccountDialog, ACCOUNT_STATUS_TEXT } from '@/components/ResumeAccount';
 import { ConflictDialog, ResumeSyncBadge, SyncStatus } from '@/components/ResumeSync';
 import { RESUME_AI_MAX_PROMPT_CHARS } from '@/lib/resume-ai';
-import { IMPORT_RESUME_AI_SYSTEM_PROMPT, callByokAI, defaultByokConfig, isByokConfigured, loadByokConfig, saveByokConfig } from '@/lib/byok-ai';
+import { IMPORT_RESUME_AI_SYSTEM_PROMPT, callByokAI, defaultByokConfig, isByokConfigured, loadByokConfig, saveByokConfig, testByokConnection } from '@/lib/byok-ai';
 import { ByokSettingsCard } from '@/components/ByokSettingsCard';
 import { usePagedLayout } from '@/lib/resume-pagination';
 import { AppSidebar } from '@/components/AppSidebar';
@@ -96,10 +96,14 @@ import {
 import { FORMAT_LABELS, groupByEmployer, hasSectionControls, resolveSectionOptions, sectionControls, splitSkillLevel } from '@/lib/resume-section-options';
 import { getSectionFieldConfig } from '@/lib/section-field-config';
 import { MonthPicker } from '@/components/ui/date-pickers';
-import { ensureFontLoaded, fontStack } from '@/lib/resume-fonts';
+import { NAME_FONTS, ensureFontLoaded, fontStack } from '@/lib/resume-fonts';
+import { normalizeHeadingStyle } from '@/lib/section-heading-styles';
+import { normalizeHeaderConfig } from '@/lib/header-style';
 import { DATE_FORMAT_OPTIONS, formatDateRange } from '@/lib/resume-dates';
 import { useClickOutside } from '@/hooks/use-click-outside';
 import { FontPicker } from '@/components/FontPicker';
+import { SectionHeadingStylePicker } from '@/components/SectionHeadingStylePicker';
+import { ContactIconBadge, HeaderCustomizer } from '@/components/HeaderCustomizer';
 import { DarkSectionIcon } from '@/components/DarkSectionIcon';
 import { LayoutEditor } from '@/components/LayoutEditor';
 import { EntryLayoutEditor } from '@/components/EntryLayoutEditor';
@@ -475,6 +479,9 @@ const DEFAULT_CUSTOMIZE = {
     alignment: 'left',
     arrangement: 'inline',
     separator: 'bar',
+    iconStyle: 'plain',
+    nameStyle: 'bold',
+    titleStyle: 'italic',
     sameLineTitle: true,
     photoPos: 'right',
   },
@@ -896,26 +903,51 @@ export function ResumePreview({ resume, zoom = 1, printable = true, onPageCountC
     .filter((item) => item.value && item.value.trim() !== '');
 
   const renderHeading = (sec, inverted = false) => {
-    const styleIdx = c.headings.style;
+    const styleIdx = normalizeHeadingStyle(c.headings.style);
     const isUpper = c.headings.capitalization === 'uppercase';
     const textTransform = isUpper ? 'uppercase' : 'capitalize';
     const isCentered = Boolean(c.headings.centered && !inverted);
     const activePrimary = inverted ? '#ffffff' : primaryColor;
     const baseTextColor = inverted ? '#ffffff' : styleIdx === 5 ? primaryColor : '#0f172a';
+    const isSolidBanner = styleIdx === 10;
+
+    const iconColor = isSolidBanner
+      ? inverted
+        ? c.headings.icons === 'filled'
+          ? '#ffffff'
+          : primaryColor
+        : c.headings.icons === 'filled'
+        ? primaryColor
+        : '#ffffff'
+      : inverted
+      ? '#1b365d'
+      : c.headings.icons === 'filled'
+      ? '#ffffff'
+      : primaryColor;
+
+    const iconBg = isSolidBanner
+      ? inverted
+        ? c.headings.icons === 'filled'
+          ? primaryColor
+          : 'transparent'
+        : c.headings.icons === 'filled'
+        ? '#ffffff'
+        : 'transparent'
+      : inverted
+      ? '#ffffff'
+      : c.headings.icons === 'filled'
+      ? primaryColor
+      : 'transparent';
 
     const iconEl =
       c.headings.icons !== 'none' ? (
         <span
           className="inline-flex items-center justify-center mr-1.5"
           style={{
-            color: inverted ? '#1b365d' : c.headings.icons === 'filled' ? '#ffffff' : primaryColor,
-            backgroundColor: inverted
-              ? '#ffffff'
-              : c.headings.icons === 'filled'
-              ? primaryColor
-              : 'transparent',
+            color: iconColor,
+            backgroundColor: iconBg,
             borderRadius: '4px',
-            padding: c.headings.icons === 'filled' || inverted ? '2px' : '0px',
+            padding: c.headings.icons === 'filled' || (inverted && !isSolidBanner) ? '2px' : '0px',
           }}
         >
           {getSectionIcon(sec.kind || sec.type, 'w-3.5 h-3.5')}
@@ -1001,11 +1033,86 @@ export function ResumePreview({ resume, zoom = 1, printable = true, onPageCountC
         </h2>
       );
     }
+    if (styleIdx === 7) {
+      return (
+        <h2 style={{ ...baseStyle, borderBottom: `1.5px dotted ${activePrimary}`, paddingBottom: '2px' }}>
+          {iconEl}
+          {sec.title}
+        </h2>
+      );
+    }
+    if (styleIdx === 8) {
+      const ruleColor = inverted ? 'rgba(255,255,255,0.45)' : activePrimary;
+      return (
+        <h2 style={{ ...baseStyle, color: activePrimary, justifyContent: 'center', gap: '8px' }}>
+          <span style={{ flex: 1, height: '1px', backgroundColor: ruleColor }} />
+          <span className="inline-flex items-center shrink-0">
+            {iconEl}
+            {sec.title}
+          </span>
+          <span style={{ flex: 1, height: '1px', backgroundColor: ruleColor }} />
+        </h2>
+      );
+    }
+    if (styleIdx === 9) {
+      const isHex6 = /^#[0-9a-fA-F]{6}$/.test(primaryColor);
+      return (
+        <h2
+          style={{
+            ...baseStyle,
+            backgroundColor: inverted ? 'rgba(255,255,255,0.16)' : isHex6 ? `${primaryColor}14` : '#eff6ff',
+            border: `1px solid ${inverted ? 'rgba(255,255,255,0.28)' : isHex6 ? `${primaryColor}33` : '#bfdbfe'}`,
+            color: activePrimary,
+            justifyContent: 'center',
+            padding: '3.5px 8px',
+            borderRadius: '3px',
+          }}
+        >
+          {iconEl}
+          {sec.title}
+        </h2>
+      );
+    }
+    if (styleIdx === 10) {
+      return (
+        <h2
+          style={{
+            ...baseStyle,
+            backgroundColor: inverted ? '#ffffff' : primaryColor,
+            color: inverted ? primaryColor : '#ffffff',
+            padding: '3.5px 8px',
+            borderRadius: '3px',
+          }}
+        >
+          {iconEl}
+          {sec.title}
+        </h2>
+      );
+    }
     return (
-      <h2 style={{ ...baseStyle, borderBottom: `1.5px dotted ${activePrimary}`, paddingBottom: '2px' }}>
-        {iconEl}
-        {sec.title}
-      </h2>
+      <div style={{ marginBottom: `${Math.max(4, c.spacing.elementGap * 0.6)}px` }}>
+        <h2 style={{ ...baseStyle, marginBottom: '2px' }}>
+          {iconEl}
+          {sec.title}
+        </h2>
+        <svg
+          width="100%"
+          height="5"
+          viewBox="0 0 240 5"
+          preserveAspectRatio="none"
+          aria-hidden="true"
+          style={{ display: 'block', width: '100%', height: '5px' }}
+        >
+          <path
+            d="M0 2.5 Q3 0.5 6 2.5 T12 2.5 T18 2.5 T24 2.5 T30 2.5 T36 2.5 T42 2.5 T48 2.5 T54 2.5 T60 2.5 T66 2.5 T72 2.5 T78 2.5 T84 2.5 T90 2.5 T96 2.5 T102 2.5 T108 2.5 T114 2.5 T120 2.5 T126 2.5 T132 2.5 T138 2.5 T144 2.5 T150 2.5 T156 2.5 T162 2.5 T168 2.5 T174 2.5 T180 2.5 T186 2.5 T192 2.5 T198 2.5 T204 2.5 T210 2.5 T216 2.5 T222 2.5 T228 2.5 T234 2.5 T240 2.5"
+            fill="none"
+            stroke={activePrimary}
+            strokeWidth="1.2"
+            strokeLinecap="round"
+            vectorEffect="non-scaling-stroke"
+          />
+        </svg>
+      </div>
     );
   };
 
@@ -1501,29 +1608,72 @@ export function ResumePreview({ resume, zoom = 1, printable = true, onPageCountC
     const sbTextColor = c.sidebarText || (sbInverted ? '#ffffff' : '#1f2937');
     const sbPos = layoutCfg.headerPosition;
 
+    const sbHeaderCfg = normalizeHeaderConfig(c.header);
+    const sbShowIcon = sbHeaderCfg.separator === 'icon' || c.links.showIcons;
+    const sbNameWeight = sbHeaderCfg.nameStyle === 'normal' ? 400 : 700;
+    const sbTitleStyle = sbHeaderCfg.titleStyle;
+    const sbIconAccent = sbInverted ? sbBg : primaryColor;
+
     const renderSidebarPersonal = (horizontal = false) => (
-      <div className={horizontal ? 'flex items-center justify-between gap-4' : 'flex flex-col gap-4'}>
+      <div
+        className={horizontal ? 'flex items-center justify-between gap-4' : 'flex flex-col gap-4'}
+        style={{ textAlign: sbHeaderCfg.alignment }}
+      >
         <div className="min-w-0 flex-1">
-          <h1 style={{ fontFamily: nameFont, fontSize: `${namePt * (horizontal ? 1 : 0.85)}pt`, fontWeight: 700, lineHeight: 1.15, color: sbTextColor }}>
-            {personal.fullName || 'Your Name'}
-          </h1>
-          {personal.title && (
-            <div style={{ fontSize: `${titlePt * (horizontal ? 1 : 0.9)}pt`, fontStyle: 'italic', opacity: 0.88, marginTop: '3px' }}>
-              {personal.title}
-            </div>
-          )}
+          <div
+            className={
+              sbHeaderCfg.sameLineTitle
+                ? `flex flex-wrap items-baseline gap-x-2.5 ${sbHeaderCfg.alignment === 'center' ? 'justify-center' : ''}`
+                : ''
+            }
+          >
+            <h1 style={{ fontFamily: nameFont, fontSize: `${namePt * (horizontal ? 1 : 0.85)}pt`, fontWeight: sbNameWeight, lineHeight: 1.15, color: sbTextColor }}>
+              {personal.fullName || 'Your Name'}
+            </h1>
+            {personal.title && (
+              <div style={{ fontSize: `${titlePt * (horizontal ? 1 : 0.9)}pt`, fontStyle: sbTitleStyle, opacity: 0.88, marginTop: sbHeaderCfg.sameLineTitle ? '0px' : '3px' }}>
+                {personal.title}
+              </div>
+            )}
+          </div>
           {headerSummaries.map((sec) => (
             <p key={sec.id} data-testid="header-summary" className="mt-2 text-[0.92em]">{renderInlineRichText(sec.summaryText)}</p>
           ))}
           {horizontal && activeContacts.length > 0 && (
-            <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[0.88em]">
-              {activeContacts.map((item) => {
-                const IconComp = item.icon;
+            <div
+              className={`mt-2 text-[0.88em] ${
+                sbHeaderCfg.arrangement === 'stacked'
+                  ? 'flex flex-col gap-1'
+                  : sbHeaderCfg.arrangement === 'two-col'
+                  ? 'grid grid-cols-2 gap-x-4 gap-y-1'
+                  : `flex flex-wrap items-center gap-y-1 ${sbHeaderCfg.alignment === 'center' ? 'justify-center' : ''}`
+              }`}
+            >
+              {activeContacts.map((item, idx) => {
+                const sepChar =
+                  sbHeaderCfg.arrangement === 'inline' && idx > 0
+                    ? sbHeaderCfg.separator === 'bar'
+                      ? '|'
+                      : sbHeaderCfg.separator === 'bullet'
+                      ? '•'
+                      : ''
+                    : '';
                 return (
-                  <span key={item.key} className="inline-flex items-center gap-1.5">
-                    <IconComp className="w-3.5 h-3.5 shrink-0 opacity-80" />
-                    <span>{item.value}</span>
-                  </span>
+                  <React.Fragment key={item.key}>
+                    {sepChar && <span className="mx-2 opacity-50 select-none">{sepChar}</span>}
+                    {sbHeaderCfg.arrangement === 'inline' && !sepChar && idx > 0 && <span className="mx-2" />}
+                    <span className="inline-flex items-center gap-1.5">
+                      {sbShowIcon && (
+                        <ContactIconBadge
+                          icon={item.icon}
+                          iconStyle={sbHeaderCfg.iconStyle}
+                          accentColor={sbIconAccent}
+                          inverted={sbInverted}
+                        />
+                      )}
+                      <span>{item.value}</span>
+                    </span>
+                  </React.Fragment>
                 );
               })}
             </div>
@@ -1549,15 +1699,19 @@ export function ResumePreview({ resume, zoom = 1, printable = true, onPageCountC
 
         {!horizontal && activeContacts.length > 0 && (
           <div className="space-y-1.5 text-[0.88em]">
-            {activeContacts.map((item) => {
-              const IconComp = item.icon;
-              return (
-                <div key={item.key} data-pb="" className="flex items-start gap-2 break-all">
-                  <IconComp className="w-3.5 h-3.5 shrink-0 mt-0.5 opacity-80" />
-                  <span>{item.value}</span>
-                </div>
-              );
-            })}
+            {activeContacts.map((item) => (
+              <div key={item.key} data-pb="" className="flex items-center gap-2 break-all">
+                {sbShowIcon && (
+                  <ContactIconBadge
+                    icon={item.icon}
+                    iconStyle={sbHeaderCfg.iconStyle}
+                    accentColor={sbIconAccent}
+                    inverted={sbInverted}
+                  />
+                )}
+                <span>{item.value}</span>
+              </div>
+            ))}
           </div>
         )}
       </div>
@@ -1667,10 +1821,11 @@ export function ResumePreview({ resume, zoom = 1, printable = true, onPageCountC
   }
 
   // STANDARD & TOP-BANNER TEMPLATES
+  const headerCfg = normalizeHeaderConfig(c.header);
   const isSideHeader = layoutCfg.columns !== 'one' && layoutCfg.headerPosition !== 'top';
   const headerBg = !isSideHeader && isDarkBanner ? c.bannerBg || primaryColor : !isSideHeader && isSoftBanner ? c.bannerBg || '#f3f4f6' : 'transparent';
   const headerLightText = !isSideHeader && isDarkBanner;
-  const photoPos = c.header.photoPos || 'right';
+  const photoPos = headerCfg.photoPos || 'right';
 
   const photoEl = personal.photo ? (
     <img
@@ -1698,12 +1853,12 @@ export function ResumePreview({ resume, zoom = 1, printable = true, onPageCountC
             : `${c.spacing.marginY}mm ${c.spacing.marginX}mm ${c.spacing.elementGap * 0.8}px`,
         backgroundColor: inColumn ? 'transparent' : headerBg,
         color: !inColumn && headerLightText ? '#ffffff' : '#0f172a',
-        textAlign: c.header.alignment,
+        textAlign: headerCfg.alignment,
       }}
     >
       <div
         className={`flex items-center gap-4 ${
-          c.header.alignment === 'center' || photoPos === 'top' || inColumn
+          headerCfg.alignment === 'center' || photoPos === 'top' || inColumn
             ? 'flex-col justify-center'
             : photoPos === 'left'
             ? 'flex-row-reverse justify-end'
@@ -1715,8 +1870,8 @@ export function ResumePreview({ resume, zoom = 1, printable = true, onPageCountC
         <div className="flex-1 min-w-0 w-full">
           <div
             className={
-              c.header.sameLineTitle
-                ? `flex flex-wrap items-baseline gap-x-2.5 ${c.header.alignment === 'center' ? 'justify-center' : ''}`
+              headerCfg.sameLineTitle
+                ? `flex flex-wrap items-baseline gap-x-2.5 ${headerCfg.alignment === 'center' ? 'justify-center' : ''}`
                 : ''
             }
           >
@@ -1724,7 +1879,7 @@ export function ResumePreview({ resume, zoom = 1, printable = true, onPageCountC
               style={{
                 fontFamily: nameFont,
                 fontSize: `${inColumn ? namePt * 0.92 : namePt}pt`,
-                fontWeight: 700,
+                fontWeight: headerCfg.nameStyle === 'normal' ? 400 : 700,
                 lineHeight: 1.15,
                 color: !inColumn && headerLightText ? '#ffffff' : primaryColor,
               }}
@@ -1736,7 +1891,7 @@ export function ResumePreview({ resume, zoom = 1, printable = true, onPageCountC
                 style={{
                   fontSize: `${titlePt}pt`,
                   fontWeight: 400,
-                  fontStyle: 'italic',
+                  fontStyle: headerCfg.titleStyle,
                   color: !inColumn && headerLightText ? 'rgba(255,255,255,0.88)' : secondaryColor,
                 }}
               >
@@ -1748,29 +1903,35 @@ export function ResumePreview({ resume, zoom = 1, printable = true, onPageCountC
           {activeContacts.length > 0 && (
             <div
               className={`mt-2 text-[0.92em] ${
-                c.header.arrangement === 'stacked'
-                  ? 'flex flex-col gap-0.5'
-                  : c.header.arrangement === 'two-col'
-                  ? 'grid grid-cols-2 gap-x-4 gap-y-0.5'
-                  : `flex flex-wrap items-center gap-y-1 ${c.header.alignment === 'center' ? 'justify-center' : ''}`
+                headerCfg.arrangement === 'stacked'
+                  ? `flex flex-col gap-1 ${headerCfg.alignment === 'center' ? 'items-center' : ''}`
+                  : headerCfg.arrangement === 'two-col'
+                  ? 'grid grid-cols-2 gap-x-4 gap-y-1'
+                  : `flex flex-wrap items-center gap-y-1 ${headerCfg.alignment === 'center' ? 'justify-center' : ''}`
               }`}
               style={{ color: !inColumn && headerLightText ? 'rgba(255,255,255,0.92)' : '#1e293b' }}
             >
               {activeContacts.map((item, idx) => {
-                const IconComp = item.icon;
-                const showIcon = c.header.separator === 'icon' || c.links.showIcons;
+                const showIcon = headerCfg.separator === 'icon' || c.links.showIcons;
                 const sepChar =
-                  c.header.arrangement === 'inline' && idx > 0
-                    ? c.header.separator === 'bar'
+                  headerCfg.arrangement === 'inline' && idx > 0
+                    ? headerCfg.separator === 'bar'
                       ? '|'
-                      : c.header.separator === 'bullet'
+                      : headerCfg.separator === 'bullet'
                       ? '•'
                       : ''
                     : '';
 
                 const inner = (
-                  <span className="inline-flex items-center gap-1">
-                    {showIcon && <IconComp className="w-3 h-3 shrink-0 opacity-80" />}
+                  <span className="inline-flex items-center gap-1.5">
+                    {showIcon && (
+                      <ContactIconBadge
+                        icon={item.icon}
+                        iconStyle={headerCfg.iconStyle}
+                        accentColor={primaryColor}
+                        inverted={!inColumn && headerLightText}
+                      />
+                    )}
                     <span>{item.value}</span>
                   </span>
                 );
@@ -1778,7 +1939,7 @@ export function ResumePreview({ resume, zoom = 1, printable = true, onPageCountC
                 return (
                   <React.Fragment key={item.key}>
                     {sepChar && <span className="mx-2 opacity-50 select-none">{sepChar}</span>}
-                    {c.header.arrangement === 'inline' && !sepChar && idx > 0 && <span className="mx-2" />}
+                    {headerCfg.arrangement === 'inline' && !sepChar && idx > 0 && <span className="mx-2" />}
                     {c.links.clickable && item.href ? (
                       <a href={item.href} target="_blank" rel="noreferrer" className="hover:underline" style={{ color: 'inherit' }}>
                         {inner}
@@ -1994,6 +2155,8 @@ function ResumeFlowStudio() {
   const [aiSubTab, setAiSubTab] = useState('jd-match');
   const [byokConfig, setByokConfig] = useState(() => loadByokConfig());
   const [byokOpen, setByokOpen] = useState(() => !isByokConfigured(loadByokConfig()));
+  const [byokSaving, setByokSaving] = useState(false);
+  const [byokTestStatus, setByokTestStatus] = useState(null);
   const [lastImportedSource, setLastImportedSource] = useState(null);
   const [reparsingWithAi, setReparsingWithAi] = useState(false);
   const [inlineAiLoadingId, setInlineAiLoadingId] = useState(null);
@@ -2579,10 +2742,24 @@ function ResumeFlowStudio() {
   };
 
   // AI Actions
-  const saveByokSettings = () => {
-    saveByokConfig(byokConfig);
-    showToast('Local API settings saved');
-    setByokOpen(false);
+  const saveByokSettings = async () => {
+    if (byokSaving) return;
+    setByokSaving(true);
+    setByokTestStatus(null);
+    try {
+      const result = await testByokConnection(byokConfig);
+      saveByokConfig(byokConfig);
+      setByokTestStatus({ type: 'success', message: result.message });
+      showToast(result.message);
+      setByokOpen(false);
+    } catch (err) {
+      setByokTestStatus({
+        type: 'error',
+        message: err?.message || 'Connection test failed. Please check your API key and model.',
+      });
+    } finally {
+      setByokSaving(false);
+    }
   };
 
   const runJdMatch = async () => {
@@ -4324,26 +4501,29 @@ function ResumeFlowStudio() {
                 {/* 7. HEADINGS */}
                 <div id="cust-headings" className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-4">
                   <h2 className="text-lg font-extrabold text-[#18152B]">Section Headings</h2>
-                  <div className="grid grid-cols-4 gap-2">
-                    {['Line', 'Short', 'Accent', 'Top/Bot', 'Left Bar', 'Band', 'Plain', 'Dotted'].map((lbl, idx) => (
-                      <button key={lbl} onClick={() => patchCustomize('headings', { style: idx })} className={`py-2.5 px-1 rounded-xl border-2 text-[11px] font-semibold transition ${c.headings.style === idx ? 'border-[#5B45FF] bg-[#F3F0FF] text-[#5B45FF]' : 'border-slate-200 text-slate-600 hover:bg-slate-50'}`}>
-                        {lbl}
-                      </button>
-                    ))}
+                  <SectionHeadingStylePicker
+                    value={c.headings.style}
+                    onChange={(style) => patchCustomize('headings', { style })}
+                  />
+                  <div>
+                    <span className="block text-xs font-bold text-[#18152B] mb-2">Capitalization</span>
+                    <div className="grid grid-cols-2 gap-2">
+                      {['capitalize', 'uppercase'].map((cap) => (
+                        <button key={cap} type="button" onClick={() => patchCustomize('headings', { capitalization: cap })} className={`py-2 rounded-xl border text-xs font-semibold capitalize transition cursor-pointer ${c.headings.capitalization === cap ? 'border-[#5B45FF] bg-[#F3F0FF] text-[#5B45FF]' : 'border-slate-200 text-slate-600 hover:bg-slate-50'}`}>
+                          {cap}
+                        </button>
+                      ))}
+                    </div>
                   </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    {['capitalize', 'uppercase'].map((cap) => (
-                      <button key={cap} onClick={() => patchCustomize('headings', { capitalization: cap })} className={`py-2 rounded-xl border text-xs font-semibold capitalize transition ${c.headings.capitalization === cap ? 'border-[#5B45FF] bg-[#F3F0FF] text-[#5B45FF]' : 'border-slate-200 text-slate-600'}`}>
-                        {cap}
-                      </button>
-                    ))}
-                  </div>
-                  <div className="grid grid-cols-3 gap-2">
-                    {['none', 'outline', 'filled'].map((ic) => (
-                      <button key={ic} onClick={() => patchCustomize('headings', { icons: ic })} className={`py-2 rounded-xl border text-xs font-semibold capitalize transition ${c.headings.icons === ic ? 'border-[#5B45FF] bg-[#F3F0FF] text-[#5B45FF]' : 'border-slate-200 text-slate-600'}`}>
-                        {ic}
-                      </button>
-                    ))}
+                  <div>
+                    <span className="block text-xs font-bold text-[#18152B] mb-2">Icons</span>
+                    <div className="grid grid-cols-3 gap-2">
+                      {['none', 'outline', 'filled'].map((ic) => (
+                        <button key={ic} type="button" onClick={() => patchCustomize('headings', { icons: ic })} className={`py-2 rounded-xl border text-xs font-semibold capitalize transition cursor-pointer ${c.headings.icons === ic ? 'border-[#5B45FF] bg-[#F3F0FF] text-[#5B45FF]' : 'border-slate-200 text-slate-600 hover:bg-slate-50'}`}>
+                          {ic}
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 </div>
 
@@ -4359,6 +4539,7 @@ function ResumeFlowStudio() {
                   <FontPicker
                     label="Name Font"
                     value={c.font.name}
+                    fonts={NAME_FONTS}
                     sameOption={{ value: 'same', label: 'Same as body font', previewFont: c.font.body }}
                     onSelect={(font) => patchCustomize('font', { name: font })}
                     onPreview={(font) => setFontPreview(font ? { name: font } : null)}
@@ -4390,42 +4571,13 @@ function ResumeFlowStudio() {
                 </div>
 
                 {/* 10. HEADER */}
-                <div id="cust-header" className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-4">
-                  <h2 className="text-lg font-extrabold text-[#18152B]">Header</h2>
-                  <div className="grid grid-cols-2 gap-2">
-                    {['left', 'center'].map((al) => (
-                      <button key={al} onClick={() => patchCustomize('header', { alignment: al })} className={`py-2.5 rounded-xl border-2 text-xs font-semibold capitalize transition ${c.header.alignment === al ? 'border-[#5B45FF] bg-[#F3F0FF] text-[#5B45FF]' : 'border-slate-200 text-slate-600'}`}>
-                        {al}
-                      </button>
-                    ))}
-                  </div>
-                  <div className="grid grid-cols-3 gap-2">
-                    {[{ id: 'inline', label: 'Inline' }, { id: 'stacked', label: 'Stacked' }, { id: 'two-col', label: '2-Column' }].map((opt) => (
-                      <button key={opt.id} onClick={() => patchCustomize('header', { arrangement: opt.id })} className={`py-2 rounded-xl border text-xs font-semibold transition ${c.header.arrangement === opt.id ? 'border-[#5B45FF] bg-[#F3F0FF] text-[#5B45FF]' : 'border-slate-200 text-slate-600'}`}>
-                        {opt.label}
-                      </button>
-                    ))}
-                  </div>
-                  <div className="grid grid-cols-3 gap-2">
-                    {[{ id: 'icon', label: 'Icon' }, { id: 'bullet', label: '• Bullet' }, { id: 'bar', label: '| Bar' }].map((opt) => (
-                      <button key={opt.id} onClick={() => patchCustomize('header', { separator: opt.id })} className={`py-2 rounded-xl border text-xs font-semibold transition ${c.header.separator === opt.id ? 'border-[#5B45FF] bg-[#F3F0FF] text-[#5B45FF]' : 'border-slate-200 text-slate-600'}`}>
-                        {opt.label}
-                      </button>
-                    ))}
-                  </div>
-                  <button onClick={() => setAdvancedHeaderOpen((o) => !o)} className="w-full px-3.5 py-2.5 rounded-xl bg-[#F3F2F7] text-xs font-bold text-[#18152B] flex items-center justify-between">
-                    <span>Advanced Settings</span>
-                    <ChevronDown className={`w-4 h-4 transition-transform ${advancedHeaderOpen ? 'rotate-180' : ''}`} />
-                  </button>
-                  {advancedHeaderOpen && (
-                    <div className="p-3 rounded-xl bg-[#F8F7FA] text-xs">
-                      <label className="flex items-center justify-between cursor-pointer">
-                        <span className="font-medium text-slate-700">Name & Title on same line</span>
-                        <input type="checkbox" checked={c.header.sameLineTitle} onChange={(e) => patchCustomize('header', { sameLineTitle: e.target.checked })} className="accent-[#5B45FF]" />
-                      </label>
-                    </div>
-                  )}
-                </div>
+                <HeaderCustomizer
+                  header={c.header}
+                  linksShowIcons={c.links.showIcons}
+                  advancedOpen={advancedHeaderOpen}
+                  onToggleAdvanced={() => setAdvancedHeaderOpen((o) => !o)}
+                  onPatchHeader={(patch) => patchCustomize('header', patch)}
+                />
 
                 {/* 11. PHOTO */}
                 <div id="cust-photo" className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-3">
@@ -4619,10 +4771,16 @@ function ResumeFlowStudio() {
                 config={byokConfig}
                 open={byokOpen}
                 onToggleOpen={() => setByokOpen((o) => !o)}
-                onChange={setByokConfig}
+                onChange={(next) => {
+                  setByokConfig(next);
+                  setByokTestStatus(null);
+                }}
                 onSave={saveByokSettings}
+                saving={byokSaving}
+                testStatus={byokTestStatus}
                 onClear={() => {
                   setByokConfig(defaultByokConfig(byokConfig.provider));
+                  setByokTestStatus(null);
                   showToast('Cleared custom API key');
                 }}
               />

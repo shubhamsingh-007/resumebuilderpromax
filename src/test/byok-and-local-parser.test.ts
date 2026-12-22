@@ -1,10 +1,15 @@
 import { describe, expect, it, vi } from "vitest";
 
 import {
+  BYOK_PROVIDERS,
+  BYOK_STORAGE_KEY,
   callByokAI,
   defaultByokConfig,
   isByokConfigured,
+  loadByokConfig,
+  migrateDeprecatedModel,
   parseJsonFromModelText,
+  testByokConnection,
 } from "@/lib/byok-ai";
 import { isLocalParseWeak, parseResumeTextLocally } from "@/lib/resume-local-parser";
 
@@ -161,5 +166,100 @@ describe("multi-provider BYOK AI engine", () => {
 
   it("parses raw or markdown-fenced JSON cleanly", () => {
     expect(parseJsonFromModelText('Here is JSON:\n```json\n{"grade":"A"}\n```')).toEqual({ grade: "A" });
+  });
+
+  it("uses current latest default models for all providers", () => {
+    const defaults = Object.fromEntries(BYOK_PROVIDERS.map((p) => [p.id, p.defaultModel]));
+    expect(defaults).toMatchObject({
+      gemini: "gemini-helium",
+      openai: "gpt-6-luna",
+      anthropic: "claude-haiku-5-5",
+      openrouter: "google/gemini-3.7-flash",
+      cloudflare: "@cf/meta/llama-4-scout-17b-16e-instruct",
+      custom: "llama-3.3-70b-versatile",
+    });
+  });
+
+  it("auto-migrates deprecated saved models while preserving custom model IDs", () => {
+    expect(migrateDeprecatedModel("gemini", "gemini-2.5-pro")).toBe("gemini-4-carbon");
+    expect(migrateDeprecatedModel("gemini", "gemini-2.5-flash")).toBe("gemini-helium");
+    expect(migrateDeprecatedModel("openai", "gpt-4o-mini")).toBe("gpt-6-luna");
+    expect(migrateDeprecatedModel("anthropic", "claude-3-5-haiku-latest")).toBe("claude-haiku-5-5");
+    expect(migrateDeprecatedModel("gemini", "my-custom-finetuned-model")).toBe("my-custom-finetuned-model");
+
+    const store = new Map<string, string>();
+    vi.stubGlobal("localStorage", {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => {
+        store.set(k, v);
+      },
+      removeItem: (k: string) => {
+        store.delete(k);
+      },
+    });
+    try {
+      localStorage.setItem(
+        BYOK_STORAGE_KEY,
+        JSON.stringify({
+          provider: "gemini",
+          apiKey: "test-key",
+          model: "gemini-2.5-pro",
+          accountId: "",
+          baseUrl: "",
+        }),
+      );
+      const loaded = loadByokConfig();
+      expect(loaded.model).toBe("gemini-4-carbon");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("tests live BYOK connection and returns confirmation on valid model reply", async () => {
+    const mockFetch = vi.fn(async () => ({
+      ok: true,
+      json: async () => ({
+        candidates: [{ content: { parts: [{ text: "OK" }] } }],
+      }),
+    })) as unknown as typeof fetch;
+
+    const result = await testByokConnection(
+      { ...defaultByokConfig("gemini"), apiKey: "AIza-test-key" },
+      mockFetch,
+    );
+    expect(result).toMatchObject({
+      ok: true,
+      provider: "gemini",
+      providerLabel: "Gemini",
+      model: "gemini-helium",
+      reply: "OK",
+      message: "API Settings Configured — Gemini Active",
+    });
+    expect(String((mockFetch as ReturnType<typeof vi.fn>).mock.calls[0]![0])).toContain(
+      "/models/gemini-helium:generateContent",
+    );
+  });
+
+  it("rejects connection test on API error, empty reply, or missing key", async () => {
+    await expect(testByokConnection(defaultByokConfig("gemini"))).rejects.toThrow(/enter your API key/i);
+
+    const failFetch = vi.fn(async () => ({
+      ok: false,
+      status: 404,
+      text: async () => "Model not found",
+    })) as unknown as typeof fetch;
+
+    await expect(
+      testByokConnection({ ...defaultByokConfig("gemini"), apiKey: "AIza-test-key" }, failFetch),
+    ).rejects.toThrow(/Gemini API error \(404\)/);
+
+    const emptyFetch = vi.fn(async () => ({
+      ok: true,
+      json: async () => ({ candidates: [{ content: { parts: [{ text: "   " }] } }] }),
+    })) as unknown as typeof fetch;
+
+    await expect(
+      testByokConnection({ ...defaultByokConfig("gemini"), apiKey: "AIza-test-key" }, emptyFetch),
+    ).rejects.toThrow(/did not return a valid reply/i);
   });
 });

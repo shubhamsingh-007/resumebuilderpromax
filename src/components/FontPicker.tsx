@@ -2,11 +2,19 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Check, ChevronDown } from "lucide-react";
 
 import { useClickOutside } from "@/hooks/use-click-outside";
-import { FONT_CATEGORIES, RESUME_FONTS, ensureAllFontsLoaded, fontStack } from "@/lib/resume-fonts";
+import {
+  FONT_CATEGORIES,
+  RESUME_FONTS,
+  ensureFontsLoaded,
+  fontStack,
+  type ResumeFont,
+} from "@/lib/resume-fonts";
 
 interface FontPickerProps {
   label: string;
   value: string;
+  /** Optional custom font list (renders as a flat list when provided, e.g. curated Name Fonts). */
+  fonts?: ResumeFont[];
   /** Extra first choice, such as "Same as body font". */
   sameOption?: { value: string; label: string; previewFont: string };
   onSelect: (font: string) => void;
@@ -14,10 +22,11 @@ interface FontPickerProps {
   onPreview: (font: string | null) => void;
 }
 
-export function FontPicker({ label, value, sameOption, onSelect, onPreview }: FontPickerProps) {
+export function FontPicker({ label, value, fonts, sameOption, onSelect, onPreview }: FontPickerProps) {
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const listId = useId();
+  const activeFonts = fonts ?? RESUME_FONTS;
 
   useClickOutside(
     containerRef,
@@ -29,8 +38,8 @@ export function FontPicker({ label, value, sameOption, onSelect, onPreview }: Fo
   );
 
   useEffect(() => {
-    if (open) ensureAllFontsLoaded();
-  }, [open]);
+    if (open) ensureFontsLoaded(activeFonts);
+  }, [open, activeFonts]);
 
   // Never leave a preview behind when the list goes away.
   useEffect(() => {
@@ -101,16 +110,22 @@ export function FontPicker({ label, value, sameOption, onSelect, onPreview }: Fo
           className="mt-1.5 max-h-64 overflow-y-auto overscroll-contain thin-scroll rounded-xl border border-slate-200 bg-white shadow-lg p-1.5"
         >
           {sameOption && option(sameOption.value, sameOption.label, sameOption.previewFont)}
-          {FONT_CATEGORIES.map((category) => (
-            <div key={category}>
-              <div className="px-3 pt-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                {category}
-              </div>
-              {RESUME_FONTS.filter((font) => font.category === category).map((font) =>
-                option(font.name, font.name, font.name),
-              )}
+          {fonts ? (
+            <div className="mt-0.5 space-y-0.5">
+              {fonts.map((font) => option(font.name, font.name, font.name))}
             </div>
-          ))}
+          ) : (
+            FONT_CATEGORIES.map((category) => (
+              <div key={category}>
+                <div className="px-3 pt-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  {category}
+                </div>
+                {RESUME_FONTS.filter((font) => font.category === category).map((font) =>
+                  option(font.name, font.name, font.name),
+                )}
+              </div>
+            ))
+          )}
           <p className="px-3 pt-2 pb-1 text-[11px] text-slate-400">
             Point at a font to try it on your resume.
           </p>

@@ -4,6 +4,8 @@ import { normalizeEntryLayoutConfig, entryListGlyph, type EntryTextStyle } from 
 import { formatDateRange } from "@/lib/resume-dates";
 import { parseInlineMarks, textParagraphs } from "@/lib/rich-text";
 import { isSectionVisible, isSubheadingVisible } from "@/lib/resume-content";
+import { normalizeHeadingStyle } from "@/lib/section-heading-styles";
+import { normalizeHeaderConfig } from "@/lib/header-style";
 
 export function buildResumeFileName(fullName?: string, resumeName?: string, ext: "pdf" | "docx" = "pdf"): string {
   const base = (fullName || resumeName || "Resume")
@@ -75,6 +77,20 @@ function richRunsToXml(
     .join("");
 }
 
+function blendHexWithWhite(hex: string, primaryWeight = 0.12): string {
+  const clean = hex.replace(/^#/, "").toUpperCase();
+  if (!/^[0-9A-F]{6}$/.test(clean)) return "EFF6FF";
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  const mix = (c: number) =>
+    Math.round(c * primaryWeight + 255 * (1 - primaryWeight))
+      .toString(16)
+      .padStart(2, "0")
+      .toUpperCase();
+  return `${mix(r)}${mix(g)}${mix(b)}`;
+}
+
 function makeParagraph(
   innerXml: string,
   opts: {
@@ -84,19 +100,30 @@ function makeParagraph(
     leftIndentTwips?: number;
     hangingTwips?: number;
     bottomBorderHex?: string;
+    pBdrXml?: string;
+    shadingFillHex?: string;
+    keepNext?: boolean;
     rightTabTwips?: number;
   } = {},
 ): string {
   const pPr: string[] = [];
-  if (opts.align && opts.align !== "left") {
-    pPr.push(`<w:jc w:val="${opts.align}"/>`);
+  if (opts.keepNext) {
+    pPr.push("<w:keepNext/>");
+  }
+  if (opts.pBdrXml) {
+    pPr.push(`<w:pBdr>${opts.pBdrXml}</w:pBdr>`);
+  } else if (opts.bottomBorderHex) {
+    const hex = opts.bottomBorderHex.replace(/^#/, "").toUpperCase();
+    pPr.push(`<w:pBdr><w:bottom w:val="single" w:sz="6" w:space="3" w:color="${hex}"/></w:pBdr>`);
+  }
+  if (opts.shadingFillHex) {
+    const fill = opts.shadingFillHex.replace(/^#/, "").toUpperCase();
+    if (/^[0-9A-F]{6}$/.test(fill)) {
+      pPr.push(`<w:shd w:val="clear" w:color="auto" w:fill="${fill}"/>`);
+    }
   }
   if (opts.rightTabTwips) {
     pPr.push(`<w:tabs><w:tab w:val="right" w:pos="${opts.rightTabTwips}"/></w:tabs>`);
-  }
-  if (opts.bottomBorderHex) {
-    const hex = opts.bottomBorderHex.replace(/^#/, "").toUpperCase();
-    pPr.push(`<w:pBdr><w:bottom w:val="single" w:sz="6" w:space="3" w:color="${hex}"/></w:pBdr>`);
   }
   if (opts.spaceBefore !== undefined || opts.spaceAfter !== undefined) {
     const before = opts.spaceBefore !== undefined ? ` w:before="${Math.round(opts.spaceBefore)}"` : "";
@@ -107,6 +134,9 @@ function makeParagraph(
     const left = opts.leftIndentTwips ? ` w:left="${Math.round(opts.leftIndentTwips)}"` : "";
     const hanging = opts.hangingTwips ? ` w:hanging="${Math.round(opts.hangingTwips)}"` : "";
     pPr.push(`<w:ind${left}${hanging}/>`);
+  }
+  if (opts.align && opts.align !== "left") {
+    pPr.push(`<w:jc w:val="${opts.align}"/>`);
   }
   const pPrXml = pPr.length > 0 ? `<w:pPr>${pPr.join("")}</w:pPr>` : "";
   return `<w:p>${pPrXml}${innerXml}</w:p>`;
@@ -125,6 +155,8 @@ export function generateResumeDocxBytes(resume: any): Uint8Array {
   const bulletGlyph = entryListGlyph(entryCfg.listStyle, customize.sections?.bulletStyle || "•");
 
   const bodyFont = fontCfg.body || "Calibri";
+  const nameFont = fontCfg.name && fontCfg.name !== "same" ? fontCfg.name : bodyFont;
+  const headingStyle = normalizeHeadingStyle(headingCfg.style);
   const primaryHex = (colorCfg.primary || "#1B365D").replace(/^#/, "").toUpperCase();
   const bodySizeHalfPt = Math.max(16, Math.round((Number(sizeCfg.base) || 10) * 2));
   const nameSizeHalfPt = bodySizeHalfPt + Math.round((Number(sizeCfg.fullNameOffset) || 10) * 2);
@@ -149,32 +181,134 @@ export function generateResumeDocxBytes(resume: any): Uint8Array {
 
   const paragraphs: string[] = [];
 
+  const makeHeadingParagraph = (headingText: string): string => {
+    const baseAlign: "left" | "center" = headingCfg.centered ? "center" : "left";
+    const baseOpts = { spaceBefore: 160, spaceAfter: 80, keepNext: true };
+
+    switch (headingStyle) {
+      case 0: // Line: full bottom primary border
+        return makeParagraph(
+          makeRunXml(headingText, { bold: true, sizeHalfPt: headingSizeHalfPt, colorHex: "0F172A", font: bodyFont }),
+          { ...baseOpts, align: baseAlign, pBdrXml: `<w:bottom w:val="single" w:sz="8" w:space="3" w:color="${primaryHex}"/>` },
+        );
+      case 1: // Short: thicker accent underline
+        return makeParagraph(
+          makeRunXml(headingText, { bold: true, sizeHalfPt: headingSizeHalfPt, colorHex: "0F172A", font: bodyFont }),
+          { ...baseOpts, align: baseAlign, pBdrXml: `<w:bottom w:val="single" w:sz="14" w:space="3" w:color="${primaryHex}"/>` },
+        );
+      case 2: // Accent: primary text + subtle slate divider
+        return makeParagraph(
+          makeRunXml(headingText, { bold: true, sizeHalfPt: headingSizeHalfPt, colorHex: primaryHex, font: bodyFont }),
+          { ...baseOpts, align: baseAlign, pBdrXml: `<w:bottom w:val="single" w:sz="4" w:space="3" w:color="CBD5E1"/>` },
+        );
+      case 3: // Top & Bottom: primary rules above and below
+        return makeParagraph(
+          makeRunXml(headingText, { bold: true, sizeHalfPt: headingSizeHalfPt, colorHex: "0F172A", font: bodyFont }),
+          {
+            ...baseOpts,
+            align: baseAlign,
+            pBdrXml: `<w:top w:val="single" w:sz="6" w:space="3" w:color="${primaryHex}"/><w:bottom w:val="single" w:sz="6" w:space="3" w:color="${primaryHex}"/>`,
+          },
+        );
+      case 4: // Left Bar: bold left primary border
+        return makeParagraph(
+          makeRunXml(headingText, { bold: true, sizeHalfPt: headingSizeHalfPt, colorHex: primaryHex, font: bodyFont }),
+          { ...baseOpts, align: baseAlign, pBdrXml: `<w:left w:val="single" w:sz="24" w:space="6" w:color="${primaryHex}"/>` },
+        );
+      case 5: // Band: neutral light slate shading
+        return makeParagraph(
+          makeRunXml(headingText, { bold: true, sizeHalfPt: headingSizeHalfPt, colorHex: "1E293B", font: bodyFont }),
+          { ...baseOpts, align: baseAlign, shadingFillHex: "F1F5F9" },
+        );
+      case 6: // Plain: primary text, no border
+        return makeParagraph(
+          makeRunXml(headingText, { bold: true, sizeHalfPt: headingSizeHalfPt, colorHex: primaryHex, font: bodyFont }),
+          { ...baseOpts, align: baseAlign },
+        );
+      case 7: // Dotted: dotted primary underline
+        return makeParagraph(
+          makeRunXml(headingText, { bold: true, sizeHalfPt: headingSizeHalfPt, colorHex: "0F172A", font: bodyFont }),
+          { ...baseOpts, align: baseAlign, pBdrXml: `<w:bottom w:val="dotted" w:sz="8" w:space="3" w:color="${primaryHex}"/>` },
+        );
+      case 8: // Side Lines: centered title flanked by horizontal rules
+        return makeParagraph(
+          makeRunXml(`──────  ${headingText}  ──────`, { bold: true, sizeHalfPt: headingSizeHalfPt, colorHex: primaryHex, font: bodyFont }),
+          { ...baseOpts, align: "center" },
+        );
+      case 9: { // Tinted Band: soft primary-tinted full-width band
+        const tintFill = blendHexWithWhite(primaryHex, 0.1);
+        const tintBorder = blendHexWithWhite(primaryHex, 0.28);
+        return makeParagraph(
+          makeRunXml(headingText, { bold: true, sizeHalfPt: headingSizeHalfPt, colorHex: primaryHex, font: bodyFont }),
+          {
+            ...baseOpts,
+            align: "center",
+            shadingFillHex: tintFill,
+            pBdrXml: `<w:top w:val="single" w:sz="4" w:space="2" w:color="${tintBorder}"/><w:bottom w:val="single" w:sz="4" w:space="2" w:color="${tintBorder}"/><w:left w:val="single" w:sz="4" w:space="4" w:color="${tintBorder}"/><w:right w:val="single" w:sz="4" w:space="4" w:color="${tintBorder}"/>`,
+          },
+        );
+      }
+      case 10: // Solid Banner: solid primary fill with white text
+        return makeParagraph(
+          makeRunXml(headingText, { bold: true, sizeHalfPt: headingSizeHalfPt, colorHex: "FFFFFF", font: bodyFont }),
+          { ...baseOpts, align: baseAlign, shadingFillHex: primaryHex },
+        );
+      case 11: // Wavy: native OOXML wave bottom border
+      default:
+        return makeParagraph(
+          makeRunXml(headingText, { bold: true, sizeHalfPt: headingSizeHalfPt, colorHex: "0F172A", font: bodyFont }),
+          { ...baseOpts, align: baseAlign, pBdrXml: `<w:bottom w:val="wave" w:sz="8" w:space="3" w:color="${primaryHex}"/>` },
+        );
+    }
+  };
+
   // 1. Personal Header
-  if (personal.fullName) {
-    paragraphs.push(
-      makeParagraph(
-        makeRunXml(personal.fullName, {
-          bold: true,
-          sizeHalfPt: nameSizeHalfPt,
-          colorHex: primaryHex,
-          font: bodyFont,
-        }),
-        { align: headerAlign, spaceAfter: 40 },
-      ),
-    );
-  }
-  if (personal.title) {
-    paragraphs.push(
-      makeParagraph(
-        makeRunXml(personal.title, {
-          italic: true,
-          sizeHalfPt: titleSizeHalfPt,
-          colorHex: "334155",
-          font: bodyFont,
-        }),
-        { align: headerAlign, spaceAfter: 80 },
-      ),
-    );
+  const headerCfg = normalizeHeaderConfig(customize.header);
+  const nameBold = headerCfg.nameStyle !== "normal";
+  const titleItalic = headerCfg.titleStyle !== "normal";
+
+  if (personal.fullName && personal.title && headerCfg.sameLineTitle) {
+    const nameRun = makeRunXml(personal.fullName, {
+      bold: nameBold,
+      sizeHalfPt: nameSizeHalfPt,
+      colorHex: primaryHex,
+      font: nameFont,
+    });
+    const spacerRun = makeRunXml("   ", { sizeHalfPt: titleSizeHalfPt, font: bodyFont });
+    const titleRun = makeRunXml(personal.title, {
+      italic: titleItalic,
+      sizeHalfPt: titleSizeHalfPt,
+      colorHex: "334155",
+      font: bodyFont,
+    });
+    paragraphs.push(makeParagraph(nameRun + spacerRun + titleRun, { align: headerAlign, spaceAfter: 80 }));
+  } else {
+    if (personal.fullName) {
+      paragraphs.push(
+        makeParagraph(
+          makeRunXml(personal.fullName, {
+            bold: nameBold,
+            sizeHalfPt: nameSizeHalfPt,
+            colorHex: primaryHex,
+            font: nameFont,
+          }),
+          { align: headerAlign, spaceAfter: 40 },
+        ),
+      );
+    }
+    if (personal.title) {
+      paragraphs.push(
+        makeParagraph(
+          makeRunXml(personal.title, {
+            italic: titleItalic,
+            sizeHalfPt: titleSizeHalfPt,
+            colorHex: "334155",
+            font: bodyFont,
+          }),
+          { align: headerAlign, spaceAfter: 80 },
+        ),
+      );
+    }
   }
 
   const contactValues = [
@@ -187,9 +321,15 @@ export function generateResumeDocxBytes(resume: any): Uint8Array {
   ].filter((v) => typeof v === "string" && v.trim() !== "");
 
   if (contactValues.length > 0) {
+    const contactSep =
+      headerCfg.separator === "bullet"
+        ? "  •  "
+        : headerCfg.separator === "bar"
+          ? "  |  "
+          : "   ";
     paragraphs.push(
       makeParagraph(
-        makeRunXml(contactValues.join("  |  "), {
+        makeRunXml(contactValues.join(contactSep), {
           sizeHalfPt: Math.max(16, bodySizeHalfPt - 2),
           colorHex: "475569",
           font: bodyFont,
@@ -306,22 +446,7 @@ export function generateResumeDocxBytes(resume: any): Uint8Array {
     if (sec.type === "summary") {
       if (!sec.summaryText || !String(sec.summaryText).trim()) continue;
       if (opts.showHeading && headingText) {
-        paragraphs.push(
-          makeParagraph(
-            makeRunXml(headingText, {
-              bold: true,
-              sizeHalfPt: headingSizeHalfPt,
-              colorHex: primaryHex,
-              font: bodyFont,
-            }),
-            {
-              align: headingCfg.centered ? "center" : "left",
-              spaceBefore: 160,
-              spaceAfter: 80,
-              bottomBorderHex: primaryHex,
-            },
-          ),
-        );
+        paragraphs.push(makeHeadingParagraph(headingText));
       }
       // Summary is intentionally NEVER indented by Description Indentation
       paragraphs.push(
@@ -341,22 +466,7 @@ export function generateResumeDocxBytes(resume: any): Uint8Array {
       const groups = (sec.skills || []).filter(isSubheadingVisible);
       if (groups.length === 0) continue;
       if (headingText) {
-        paragraphs.push(
-          makeParagraph(
-            makeRunXml(headingText, {
-              bold: true,
-              sizeHalfPt: headingSizeHalfPt,
-              colorHex: primaryHex,
-              font: bodyFont,
-            }),
-            {
-              align: headingCfg.centered ? "center" : "left",
-              spaceBefore: 160,
-              spaceAfter: 80,
-              bottomBorderHex: primaryHex,
-            },
-          ),
-        );
+        paragraphs.push(makeHeadingParagraph(headingText));
       }
       for (const g of groups) {
         const label = g.group ? makeRunXml(`${g.group}: `, { bold: true, sizeHalfPt: bodySizeHalfPt, font: bodyFont, colorHex: "0F172A" }) : "";
@@ -380,22 +490,7 @@ export function generateResumeDocxBytes(resume: any): Uint8Array {
     if (items.length === 0) continue;
 
     if (headingText) {
-      paragraphs.push(
-        makeParagraph(
-          makeRunXml(headingText, {
-            bold: true,
-            sizeHalfPt: headingSizeHalfPt,
-            colorHex: primaryHex,
-            font: bodyFont,
-          }),
-          {
-            align: headingCfg.centered ? "center" : "left",
-            spaceBefore: 160,
-            spaceAfter: 80,
-            bottomBorderHex: primaryHex,
-          },
-        ),
-      );
+      paragraphs.push(makeHeadingParagraph(headingText));
     }
 
     for (const item of items) {

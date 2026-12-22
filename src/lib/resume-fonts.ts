@@ -1,11 +1,18 @@
-export type FontCategory = "Sans serif" | "Serif" | "Monospace";
+export type FontCategory = "Sans serif" | "Serif" | "Monospace" | "Display" | "Handwriting";
 
 export interface ResumeFont {
   name: string;
   category: FontCategory;
   /** Already loaded with the page, so no extra request is needed. */
   bundled?: boolean;
+  /**
+   * Google Fonts CSS2 axis/weight suffix (without leading `:`), e.g. `"wght@400"` or `"wght@400;700"`.
+   * Defaults to regular + semibold + bold with italics for standard body fonts.
+   */
+  googleAxis?: string;
 }
+
+const DEFAULT_BODY_AXIS = "ital,wght@0,400;0,600;0,700;1,400;1,700";
 
 export const RESUME_FONTS: ResumeFont[] = [
   { name: "Source Sans 3", category: "Sans serif", bundled: true },
@@ -43,16 +50,47 @@ export const RESUME_FONTS: ResumeFont[] = [
   { name: "Source Code Pro", category: "Monospace" },
 ];
 
+/**
+ * Curated display, editorial, and handwritten fonts specifically for the resume Full Name,
+ * matching FlowCV's expressive Name Font catalog.
+ */
+export const NAME_FONTS: ResumeFont[] = [
+  { name: "Comfortaa", category: "Display", googleAxis: "wght@400;700" },
+  { name: "Abril Fatface", category: "Display", googleAxis: "wght@400" },
+  { name: "Amatic SC", category: "Handwriting", googleAxis: "wght@400;700" },
+  { name: "Bungee Shade", category: "Display", googleAxis: "wght@400" },
+  { name: "Caveat", category: "Handwriting", googleAxis: "wght@400;700" },
+  { name: "Caveat Brush", category: "Handwriting", googleAxis: "wght@400" },
+  { name: "Elsie", category: "Display", googleAxis: "wght@400;900" },
+  { name: "Lobster", category: "Handwriting", googleAxis: "wght@400" },
+  { name: "Pacifico", category: "Handwriting", googleAxis: "wght@400" },
+  { name: "Cinzel", category: "Display", googleAxis: "wght@400;700" },
+  { name: "DM Serif Display", category: "Display", googleAxis: "wght@400" },
+  { name: "Yeseva One", category: "Display", googleAxis: "wght@400" },
+  { name: "Bebas Neue", category: "Display", googleAxis: "wght@400" },
+  { name: "Righteous", category: "Display", googleAxis: "wght@400" },
+  { name: "Poiret One", category: "Display", googleAxis: "wght@400" },
+  { name: "Dancing Script", category: "Handwriting", googleAxis: "wght@400;700" },
+  { name: "Great Vibes", category: "Handwriting", googleAxis: "wght@400" },
+  { name: "Sacramento", category: "Handwriting", googleAxis: "wght@400" },
+  { name: "Satisfy", category: "Handwriting", googleAxis: "wght@400" },
+  { name: "Permanent Marker", category: "Handwriting", googleAxis: "wght@400" },
+];
+
+export const ALL_RESUME_FONTS: ResumeFont[] = [...RESUME_FONTS, ...NAME_FONTS];
+
 export const FONT_CATEGORIES: FontCategory[] = ["Sans serif", "Serif", "Monospace"];
 
 const FALLBACK: Record<FontCategory, string> = {
   "Sans serif": "system-ui, sans-serif",
   Serif: "Georgia, serif",
   Monospace: "ui-monospace, monospace",
+  Display: "Georgia, serif",
+  Handwriting: "cursive, sans-serif",
 };
 
 function findFont(name: string): ResumeFont | undefined {
-  return RESUME_FONTS.find((font) => font.name === name);
+  return ALL_RESUME_FONTS.find((font) => font.name === name);
 }
 
 /** CSS font-family value for a resume font, with a fallback of the same kind. */
@@ -62,13 +100,15 @@ export function fontStack(name: string): string {
 }
 
 export function fontStylesheetUrl(name: string): string {
+  const font = findFont(name);
   const family = name.trim().replace(/\s+/g, "+");
-  return `https://fonts.googleapis.com/css2?family=${family}:ital,wght@0,400;0,600;0,700;1,400;1,700&display=swap`;
+  const axis = font?.googleAxis ?? DEFAULT_BODY_AXIS;
+  return `https://fonts.googleapis.com/css2?family=${family}:${axis}&display=swap`;
 }
 
 export function bundledFontsStylesheetUrl(): string {
   const families = RESUME_FONTS.filter((f) => f.bundled)
-    .map((f) => `family=${f.name.trim().replace(/\s+/g, "+")}:ital,wght@0,400;0,600;0,700;1,400;1,700`)
+    .map((f) => `family=${f.name.trim().replace(/\s+/g, "+")}:${f.googleAxis ?? DEFAULT_BODY_AXIS}`)
     .join("&");
   return `https://fonts.googleapis.com/css2?${families}&display=swap`;
 }
@@ -86,6 +126,10 @@ export function ensureFontLoaded(name: string | null | undefined): void {
   document.head.appendChild(link);
 }
 
+export function ensureFontsLoaded(fonts: ResumeFont[]): void {
+  fonts.forEach((font) => ensureFontLoaded(font.name));
+}
+
 export function ensureAllFontsLoaded(): void {
-  RESUME_FONTS.forEach((font) => ensureFontLoaded(font.name));
+  ensureFontsLoaded(RESUME_FONTS);
 }
