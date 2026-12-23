@@ -4,6 +4,7 @@ import { MobileEditorBars } from '@/components/MobileEditorBars';
 import { MobilePreviewModal } from '@/components/MobilePreviewModal';
 import { DownloadMenu } from '@/components/DownloadMenu';
 import { buildResumeFileName, generateResumeDocxBytes, triggerBlobDownload } from '@/lib/resume-docx';
+import { persistResumesToStorage, processResumePhoto, ResumePhotoError, STORAGE_QUOTA_WARNING_MESSAGE } from '@/lib/resume-photo';
 import { ResponsiveModal } from '@/components/ui/responsive-modal';
 import { useIsDesktopLayout, useVirtualKeyboardOpen } from '@/hooks/use-media-query';
 import { RichTextField } from '@/components/RichTextField';
@@ -2239,18 +2240,24 @@ function ResumeFlowStudio() {
     [resumes, activeId]
   );
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(resumes));
-    } catch (e) {
-      console.warn('localStorage save failed:', e);
-    }
-  }, [resumes]);
-
   const showToast = useCallback((msg) => {
     setToast(msg);
     setTimeout(() => setToast((prev) => (prev === msg ? null : prev)), Math.max(2600, msg.length * 70));
   }, []);
+
+  const storageWarnedRef = useRef(false);
+  useEffect(() => {
+    const result = persistResumesToStorage(STORAGE_KEY, resumes);
+    if (result.ok) {
+      storageWarnedRef.current = false;
+      return;
+    }
+    console.warn('localStorage save failed:', result.error);
+    if (!storageWarnedRef.current) {
+      storageWarnedRef.current = true;
+      showToast(STORAGE_QUOTA_WARNING_MESSAGE);
+    }
+  }, [resumes, showToast]);
 
 
 
@@ -2748,16 +2755,21 @@ function ResumeFlowStudio() {
     setEditingSectionId(null);
   };
 
-  const handlePhotoUpload = (e) => {
+  const handlePhotoUpload = async (e) => {
     const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (ev) => {
-      updateActiveResume((r) => ({ ...r, personal: { ...r.personal, photo: ev.target.result } }));
-      showToast('Photo uploaded');
-    };
-    reader.readAsDataURL(file);
     e.target.value = '';
+    if (!file) return;
+    try {
+      const processed = await processResumePhoto(file);
+      updateActiveResume((r) => ({ ...r, personal: { ...r.personal, photo: processed.dataUrl } }));
+      showToast('Photo uploaded');
+    } catch (err) {
+      showToast(
+        err instanceof ResumePhotoError
+          ? err.message
+          : 'Could not process that image. Please try a JPG, PNG, or WebP photo.'
+      );
+    }
   };
 
   // AI Actions
