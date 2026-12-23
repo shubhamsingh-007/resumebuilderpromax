@@ -1,6 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
+z.config({ jitless: true });
+
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import {
   assertAllSupabaseResultsOk,
