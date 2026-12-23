@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  createUniqueId,
   isSectionVisible,
+  isValidResumeJson,
   normalizeSectionVisibility,
   reorderSectionSubheadings,
   updateSubheadingVisibility,
@@ -86,5 +88,31 @@ describe("Content subheading ordering", () => {
     expect(
       reorderSectionSubheadings(skills, "tools", "core").skills?.map((group) => group.id),
     ).toEqual(["tools", "core"]);
+  });
+});
+
+describe("JSON backup validation & collision-free IDs (F-15)", () => {
+  it("rejects primitives, arrays, and empty/unrelated objects", () => {
+    expect(isValidResumeJson(null)).toBe(false);
+    expect(isValidResumeJson("hello")).toBe(false);
+    expect(isValidResumeJson(123)).toBe(false);
+    expect(isValidResumeJson([])).toBe(false);
+    expect(isValidResumeJson({})).toBe(false);
+    expect(isValidResumeJson({ foo: "bar" })).toBe(false);
+    expect(isValidResumeJson({ personal: "invalid" })).toBe(false);
+  });
+
+  it("accepts valid ResumeFlow JSON backup objects", () => {
+    expect(isValidResumeJson({ personal: { fullName: "Alex" }, sections: [] })).toBe(true);
+    expect(isValidResumeJson({ sections: [] })).toBe(true);
+    expect(isValidResumeJson({ customize: { colors: { primary: "#000" } } })).toBe(true);
+  });
+
+  it("generates unique IDs even when called rapidly in the same millisecond", () => {
+    const ids = new Set(Array.from({ length: 50 }, () => createUniqueId("item")));
+    expect(ids.size).toBe(50);
+    for (const id of ids) {
+      expect(id.startsWith("item-")).toBe(true);
+    }
   });
 });

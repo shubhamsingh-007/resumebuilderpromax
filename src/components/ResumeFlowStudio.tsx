@@ -93,6 +93,8 @@ import {
   clampLeftWidth,
   normalizeLayoutConfig,
   removePageBreak,
+  createUniqueId,
+  isValidResumeJson,
   resolveSectionColumn,
   sectionsStartingNewPage,
 } from '@/lib/resume-content';
@@ -562,7 +564,7 @@ function templateSample(template) {
 // ============================================================================
 
 export function deepMergeResume(raw) {
-  const base = createSampleResume(raw?.id || `resume-${Date.now()}`, raw?.name || 'Untitled Resume');
+  const base = createSampleResume(raw?.id || createUniqueId('resume'), raw?.name || 'Untitled Resume');
   const rc = raw?.customize || {};
   return {
     ...base,
@@ -2283,10 +2285,7 @@ function ResumeFlowStudio() {
     resumes,
     setResumes,
     normalize: (r) => deepMergeResume(r),
-    isPristine: (r) => {
-      const strip = (x) => JSON.stringify({ ...x, updatedAt: null });
-      return isUntouchedBlank(r) || strip(deepMergeResume(r)) === strip(deepMergeResume(createSampleResume(r.id, r.name)));
-    },
+    isPristine: (r) => isUntouchedBlank(r),
     isPlaceholder: (r) => isUntouchedBlank(r),
     makeDefault: () => createBlankResume(),
     onReplaced: () => {
@@ -2310,7 +2309,7 @@ function ResumeFlowStudio() {
   // Puts a resume the person just made at the front, replacing the first-visit placeholder.
   // Works from the list as it is now, so resumes loaded or edited meanwhile are kept.
   const addOwnResume = (make) => {
-    const id = `resume-${Date.now()}`;
+    const id = createUniqueId('resume');
     setResumes((prev) => {
       const kept = prev.filter((r) => !(r.id === 'resume-new' && isUntouchedBlank(r)));
       return [make(id, `Resume ${kept.length + 1}`), ...kept];
@@ -2358,7 +2357,7 @@ function ResumeFlowStudio() {
           console.warn('BYOK AI import fallback failed, using local parse:', aiErr);
         }
       }
-      const content = importedToContent(parsed, Date.now().toString(36));
+      const content = importedToContent(parsed, createUniqueId('imp'));
       if (!content.personal.fullName && content.sections.length === 0) {
         throw new ResumeImportError('No resume content was found in this file.');
       }
@@ -2367,7 +2366,7 @@ function ResumeFlowStudio() {
       const asNew = (id, name) => ({ ...createBlankResume(id, fileName || name, true), ...content });
       let importedResumeId = fillId;
       if (target && target.started === true && isEmptyResume(target)) {
-        const newId = `resume-${Date.now()}`;
+        const newId = createUniqueId('resume');
         setResumes((prev) => {
           const current = prev.find((r) => r.id === fillId);
           if (!current || !isEmptyResume(current)) {
@@ -2415,7 +2414,7 @@ function ResumeFlowStudio() {
         prompt: lastImportedSource.text.slice(0, RESUME_AI_MAX_PROMPT_CHARS),
         expectJson: true,
       });
-      const content = importedToContent(aiParsed, Date.now().toString(36));
+      const content = importedToContent(aiParsed, createUniqueId('ai'));
       if (!content.personal.fullName && content.sections.length === 0) {
         throw new Error('AI could not extract resume content from the text.');
       }
@@ -2587,7 +2586,7 @@ function ResumeFlowStudio() {
     const src = resumes.find((r) => r.id === targetId);
     if (!src) return;
     const copy = JSON.parse(JSON.stringify(src));
-    copy.id = `resume-${Date.now()}`;
+    copy.id = createUniqueId('resume');
     copy.name = `${src.name} (Copy)`;
     copy.updatedAt = new Date().toISOString();
     setResumes((prev) => [copy, ...prev]);
@@ -2631,7 +2630,11 @@ function ResumeFlowStudio() {
     reader.onload = (ev) => {
       try {
         const parsed = JSON.parse(ev.target.result);
-        const imported = deepMergeResume({ ...parsed, id: `resume-${Date.now()}` });
+        if (!isValidResumeJson(parsed)) {
+          showToast('That file does not look like a valid ResumeFlow JSON backup.');
+          return;
+        }
+        const imported = deepMergeResume({ ...parsed, id: createUniqueId('resume') });
         setResumes((prev) => [imported, ...prev]);
         setActiveId(imported.id);
         setView('content');
@@ -2674,7 +2677,7 @@ function ResumeFlowStudio() {
   };
 
   const addNewSection = (option) => {
-    const built = buildSection(option, Date.now().toString());
+    const built = buildSection(option, createUniqueId('sec'));
     const newSec =
       (option.id === 'interests' || option.id === 'languages') && built.skills?.[0]
         ? { ...built, skills: [{ ...built.skills[0], group: '' }] }
@@ -2833,7 +2836,7 @@ function ResumeFlowStudio() {
           ...r,
           sections: [
             ...r.sections,
-            { id: `sec-skills-${Date.now()}`, type: 'skills', title: 'Skills', visible: true, column: 'sidebar', skills: [{ id: `sk-${Date.now()}`, group: 'Core Skills', items: keyword, visible: true }] },
+            { id: createUniqueId('sec-skills'), type: 'skills', title: 'Skills', visible: true, column: 'sidebar', skills: [{ id: createUniqueId('sk'), group: 'Core Skills', items: keyword, visible: true }] },
           ],
         };
       }
@@ -2841,7 +2844,7 @@ function ResumeFlowStudio() {
         ...r,
         sections: r.sections.map((s) => {
           if (s.type !== 'skills') return s;
-          const groups = s.skills && s.skills.length > 0 ? [...s.skills] : [{ id: `sk-${Date.now()}`, group: 'Core Skills', items: '', visible: true }];
+          const groups = s.skills && s.skills.length > 0 ? [...s.skills] : [{ id: createUniqueId('sk'), group: 'Core Skills', items: '', visible: true }];
           const existing = (groups[0].items || '').split(',').map((x) => x.trim()).filter(Boolean);
           if (!existing.some((x) => x.toLowerCase() === keyword.toLowerCase())) existing.push(keyword);
           groups[0] = { ...groups[0], items: existing.join(', '), visible: true };
@@ -2940,7 +2943,7 @@ function ResumeFlowStudio() {
       if (!hasSummary) {
         return {
           ...r,
-          sections: [{ id: `sec-summary-${Date.now()}`, type: 'summary', title: 'Summary', visible: true, column: 'main', summaryText: text, summaryVisible: true }, ...r.sections],
+          sections: [{ id: createUniqueId('sec-summary'), type: 'summary', title: 'Summary', visible: true, column: 'main', summaryText: text, summaryVisible: true }, ...r.sections],
         };
       }
       return { ...r, sections: r.sections.map((s) => (s.type === 'summary' ? { ...s, summaryText: text, visible: true, summaryVisible: true } : s)) };
@@ -3862,7 +3865,7 @@ function ResumeFlowStudio() {
                   };
 
                   const addEntry = () => {
-                    const id = `item-${Date.now()}`;
+                    const id = createUniqueId('item');
                     updateActiveResume((r) => ({
                       ...r,
                       sections: r.sections.map((s) =>
@@ -3879,7 +3882,7 @@ function ResumeFlowStudio() {
                   };
 
                   const addSkillGroup = () => {
-                    const id = `sk-${Date.now()}`;
+                    const id = createUniqueId('sk');
                     updateActiveResume((r) => ({
                       ...r,
                       sections: r.sections.map((s) =>

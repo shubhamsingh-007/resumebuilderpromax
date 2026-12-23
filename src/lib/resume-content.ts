@@ -374,3 +374,35 @@ export function sectionsStartingNewPage<T extends LayoutSection>(
   }
   return result;
 }
+
+let uniqueIdSeq = 0;
+
+/**
+ * Generates a collision-free identifier for resumes, sections, entries, and skill groups.
+ * Uses `crypto.randomUUID()` when available and falls back to a monotonic counter + timestamp.
+ */
+export function createUniqueId(prefix = "id"): string {
+  uniqueIdSeq += 1;
+  const cleanPrefix = prefix ? `${prefix}-` : "";
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return `${cleanPrefix}${crypto.randomUUID()}`;
+  }
+  return `${cleanPrefix}${Date.now().toString(36)}-${uniqueIdSeq.toString(36)}`;
+}
+
+/**
+ * Validates that a parsed JSON backup looks like a ResumeFlow resume object
+ * (plain object containing at least one of `personal`, `sections`, or `customize`).
+ */
+export function isValidResumeJson(value: unknown): value is Record<string, unknown> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return false;
+  }
+  const obj = value as Record<string, unknown>;
+  const hasPersonal =
+    typeof obj["personal"] === "object" && obj["personal"] !== null && !Array.isArray(obj["personal"]);
+  const hasSections = Array.isArray(obj["sections"]);
+  const hasCustomize =
+    typeof obj["customize"] === "object" && obj["customize"] !== null && !Array.isArray(obj["customize"]);
+  return hasPersonal || hasSections || hasCustomize;
+}
