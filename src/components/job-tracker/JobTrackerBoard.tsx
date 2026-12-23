@@ -431,8 +431,12 @@ export function JobTrackerBoard() {
       setResumes(payload.resumes);
       const firstStage = payload.stages[0];
       if (firstStage) {
-        setAddDefaultStageId((prev) => prev || firstStage.id);
-        setBulkMoveStageId((prev) => prev || firstStage.id);
+        setAddDefaultStageId((prev) =>
+          payload.stages.some((s) => s.id === prev) ? prev : firstStage.id,
+        );
+        setBulkMoveStageId((prev) =>
+          payload.stages.some((s) => s.id === prev) ? prev : firstStage.id,
+        );
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load your job board.");
@@ -452,6 +456,10 @@ export function JobTrackerBoard() {
 
   useEffect(() => {
     if (authReady && user) {
+      setStages([]);
+      setJobs([]);
+      setAddDefaultStageId("");
+      setBulkMoveStageId("");
       void loadBoard();
     } else if (authReady && !user) {
       setStages(GUEST_PREVIEW_STAGES);
@@ -730,6 +738,7 @@ export function JobTrackerBoard() {
             <Button
               type="button"
               size="sm"
+              disabled={Boolean(user && (loading || orderedStages.length === 0))}
               className="rounded-xl bg-[#F43F7A] hover:bg-[#e12e68] text-white gap-1.5"
               onClick={() => {
                 if (!user) {
