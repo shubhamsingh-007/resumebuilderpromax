@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { AlertTriangle, Globe, Link2, Loader2, Plus } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -76,6 +76,12 @@ export function AddJobDialog({
   const [notes, setNotes] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (open) {
+      setStageId(defaultStageId);
+    }
+  }, [open, defaultStageId]);
 
   const effectiveStageId = stages.some((s) => s.id === stageId)
     ? stageId
