@@ -93,7 +93,12 @@ describe("HeaderCustomizer UI", () => {
     // Switch to stacked: only Icon and None should show
     rerender(
       <HeaderCustomizer
-        header={{ alignment: "left", arrangement: "stacked", separator: "icon", iconStyle: "outline-rounded" }}
+        header={{
+          alignment: "left",
+          arrangement: "stacked",
+          separator: "icon",
+          iconStyle: "outline-rounded",
+        }}
         advancedOpen={false}
         onToggleAdvanced={() => {}}
         onPatchHeader={onPatch}

@@ -101,7 +101,9 @@ interface JobDetailSheetProps {
     category: AttachmentCategory;
     base64Content: string;
   }) => Promise<void>;
-  onGetSignedUrl: (attachmentId: string) => Promise<{ signedUrl: string; fileName: string; mimeType: string }>;
+  onGetSignedUrl: (
+    attachmentId: string,
+  ) => Promise<{ signedUrl: string; fileName: string; mimeType: string }>;
   onDeleteAttachment: (attachmentId: string, jobId: string) => Promise<void>;
   refreshToken: number;
 }
@@ -218,7 +220,9 @@ export function JobDetailSheet({
   const [attCategory, setAttCategory] = useState<AttachmentCategory>("cover_letter");
   const [uploadingAtt, setUploadingAtt] = useState(false);
   const [attError, setAttError] = useState<string | null>(null);
-  const [previewUrl, setPreviewUrl] = useState<{ url: string; name: string; mime: string } | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<{ url: string; name: string; mime: string } | null>(
+    null,
+  );
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const hydrateCoreForm = (data: JobDetailBundle) => {
@@ -289,10 +293,7 @@ export function JobDetailSheet({
     );
   };
 
-  const reload = async (
-    id: string,
-    opts: { forceCore?: boolean; forceOffer?: boolean } = {},
-  ) => {
+  const reload = async (id: string, opts: { forceCore?: boolean; forceOffer?: boolean } = {}) => {
     setLoading(true);
     setError(null);
     try {
@@ -462,7 +463,9 @@ export function JobDetailSheet({
       });
       await reload(bundle.job.id, { forceOffer: true });
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : "Could not save salary and offer details.");
+      setActionError(
+        err instanceof Error ? err.message : "Could not save salary and offer details.",
+      );
     } finally {
       setSavingOffer(false);
     }
@@ -588,7 +591,9 @@ export function JobDetailSheet({
                         await onArchiveToggle(bundle.job);
                         await reload(bundle.job.id);
                       } catch (err) {
-                        setActionError(err instanceof Error ? err.message : "Could not update archive status.");
+                        setActionError(
+                          err instanceof Error ? err.message : "Could not update archive status.",
+                        );
                       }
                     }}
                   >
@@ -639,28 +644,49 @@ export function JobDetailSheet({
                 <Loader2 className="w-4 h-4 animate-spin" /> Loading job details…
               </div>
             ) : error ? (
-              <div role="alert" className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700">
+              <div
+                role="alert"
+                className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700"
+              >
                 {error}
               </div>
             ) : bundle ? (
               <Tabs defaultValue="details" className="space-y-4">
                 <TabsList className="flex flex-nowrap sm:flex-wrap overflow-x-auto no-scrollbar justify-start w-full h-auto gap-1 bg-white border border-[#ECE7E4] p-1 rounded-xl">
-                  <TabsTrigger value="details" className="shrink-0 min-h-[38px] sm:min-h-0 text-xs gap-1">
+                  <TabsTrigger
+                    value="details"
+                    className="shrink-0 min-h-[38px] sm:min-h-0 text-xs gap-1"
+                  >
                     <Briefcase className="w-3.5 h-3.5" /> Details
                   </TabsTrigger>
-                  <TabsTrigger value="contacts" className="shrink-0 min-h-[38px] sm:min-h-0 text-xs gap-1">
+                  <TabsTrigger
+                    value="contacts"
+                    className="shrink-0 min-h-[38px] sm:min-h-0 text-xs gap-1"
+                  >
                     <Users className="w-3.5 h-3.5" /> Contacts ({bundle.contacts.length})
                   </TabsTrigger>
-                  <TabsTrigger value="interviews" className="shrink-0 min-h-[38px] sm:min-h-0 text-xs gap-1">
+                  <TabsTrigger
+                    value="interviews"
+                    className="shrink-0 min-h-[38px] sm:min-h-0 text-xs gap-1"
+                  >
                     <Calendar className="w-3.5 h-3.5" /> Interviews ({bundle.interviews.length})
                   </TabsTrigger>
-                  <TabsTrigger value="offer" className="shrink-0 min-h-[38px] sm:min-h-0 text-xs gap-1">
+                  <TabsTrigger
+                    value="offer"
+                    className="shrink-0 min-h-[38px] sm:min-h-0 text-xs gap-1"
+                  >
                     <DollarSign className="w-3.5 h-3.5" /> Salary & Offer
                   </TabsTrigger>
-                  <TabsTrigger value="attachments" className="shrink-0 min-h-[38px] sm:min-h-0 text-xs gap-1">
+                  <TabsTrigger
+                    value="attachments"
+                    className="shrink-0 min-h-[38px] sm:min-h-0 text-xs gap-1"
+                  >
                     <Paperclip className="w-3.5 h-3.5" /> Files ({bundle.attachments.length})
                   </TabsTrigger>
-                  <TabsTrigger value="activity" className="shrink-0 min-h-[38px] sm:min-h-0 text-xs gap-1">
+                  <TabsTrigger
+                    value="activity"
+                    className="shrink-0 min-h-[38px] sm:min-h-0 text-xs gap-1"
+                  >
                     <History className="w-3.5 h-3.5" /> Activity
                   </TabsTrigger>
                 </TabsList>
@@ -672,7 +698,8 @@ export function JobDetailSheet({
                       <div>
                         <h3 className="text-sm font-bold text-[#18152B]">Resume Sent</h3>
                         <p className="text-[11px] text-slate-600">
-                          Frozen snapshots captured at send time remain unchanged even if you edit the resume later.
+                          Frozen snapshots captured at send time remain unchanged even if you edit
+                          the resume later.
                         </p>
                       </div>
                       <Button
@@ -687,7 +714,9 @@ export function JobDetailSheet({
                     </div>
 
                     {bundle.snapshots.length === 0 ? (
-                      <p className="text-xs text-slate-400 italic">No resume snapshot attached yet.</p>
+                      <p className="text-xs text-slate-400 italic">
+                        No resume snapshot attached yet.
+                      </p>
                     ) : (
                       <div className="space-y-2">
                         {bundle.snapshots.map((snap) => (
@@ -698,7 +727,9 @@ export function JobDetailSheet({
                             <div className="min-w-0">
                               <div className="text-xs font-semibold text-[#18152B] truncate">
                                 {snap.resume_name}{" "}
-                                <span className="text-slate-400 font-normal">(Rev {snap.resume_revision})</span>
+                                <span className="text-slate-400 font-normal">
+                                  (Rev {snap.resume_revision})
+                                </span>
                               </div>
                               <div className="text-[11px] text-slate-600">
                                 Captured {new Date(snap.captured_at).toLocaleString()}
@@ -723,11 +754,19 @@ export function JobDetailSheet({
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div className="space-y-1">
                         <Label htmlFor="detail-title">Job Title</Label>
-                        <Input id="detail-title" value={title} onChange={(e) => setTitle(e.target.value)} />
+                        <Input
+                          id="detail-title"
+                          value={title}
+                          onChange={(e) => setTitle(e.target.value)}
+                        />
                       </div>
                       <div className="space-y-1">
                         <Label htmlFor="detail-company">Company</Label>
-                        <Input id="detail-company" value={company} onChange={(e) => setCompany(e.target.value)} />
+                        <Input
+                          id="detail-company"
+                          value={company}
+                          onChange={(e) => setCompany(e.target.value)}
+                        />
                       </div>
                     </div>
 
@@ -767,7 +806,11 @@ export function JobDetailSheet({
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <div className="space-y-1">
                         <Label htmlFor="detail-location">Location</Label>
-                        <Input id="detail-location" value={location} onChange={(e) => setLocation(e.target.value)} />
+                        <Input
+                          id="detail-location"
+                          value={location}
+                          onChange={(e) => setLocation(e.target.value)}
+                        />
                       </div>
                       <div className="space-y-1">
                         <Label htmlFor="detail-workmode">Work Mode</Label>
@@ -816,7 +859,12 @@ export function JobDetailSheet({
                             if (!safeUrl) return null;
                             return (
                               <Button type="button" variant="outline" size="icon" asChild>
-                                <a href={safeUrl} target="_blank" rel="noopener noreferrer" aria-label="Open job link">
+                                <a
+                                  href={safeUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  aria-label="Open job link"
+                                >
                                   <ExternalLink className="w-4 h-4" />
                                 </a>
                               </Button>
@@ -896,9 +944,15 @@ export function JobDetailSheet({
                 <TabsContent value="contacts" className="space-y-3">
                   <div className="flex items-center justify-between">
                     <p className="text-xs text-slate-600">
-                      Recruiters, hiring managers, and referrals for this role. Private to your account.
+                      Recruiters, hiring managers, and referrals for this role. Private to your
+                      account.
                     </p>
-                    <Button type="button" size="sm" onClick={() => openContactForm()} className="gap-1">
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => openContactForm()}
+                      className="gap-1"
+                    >
                       <Plus className="w-3.5 h-3.5" /> Add Contact
                     </Button>
                   </div>
@@ -909,11 +963,37 @@ export function JobDetailSheet({
                         {editingContactId ? "Edit Contact" : "New Contact"}
                       </h4>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <Input aria-label="Contact name" placeholder="Name *" value={cName} onChange={(e) => setCName(e.target.value)} />
-                        <Input aria-label="Contact role" placeholder="Role (e.g. Recruiter)" value={cRole} onChange={(e) => setCRole(e.target.value)} />
-                        <Input aria-label="Contact email" placeholder="Email" type="email" value={cEmail} onChange={(e) => setCEmail(e.target.value)} />
-                        <Input aria-label="Contact phone" placeholder="Phone" value={cPhone} onChange={(e) => setCPhone(e.target.value)} />
-                        <Input aria-label="Contact LinkedIn URL" placeholder="LinkedIn URL" value={cLinkedin} onChange={(e) => setCLinkedin(e.target.value)} />
+                        <Input
+                          aria-label="Contact name"
+                          placeholder="Name *"
+                          value={cName}
+                          onChange={(e) => setCName(e.target.value)}
+                        />
+                        <Input
+                          aria-label="Contact role"
+                          placeholder="Role (e.g. Recruiter)"
+                          value={cRole}
+                          onChange={(e) => setCRole(e.target.value)}
+                        />
+                        <Input
+                          aria-label="Contact email"
+                          placeholder="Email"
+                          type="email"
+                          value={cEmail}
+                          onChange={(e) => setCEmail(e.target.value)}
+                        />
+                        <Input
+                          aria-label="Contact phone"
+                          placeholder="Phone"
+                          value={cPhone}
+                          onChange={(e) => setCPhone(e.target.value)}
+                        />
+                        <Input
+                          aria-label="Contact LinkedIn URL"
+                          placeholder="LinkedIn URL"
+                          value={cLinkedin}
+                          onChange={(e) => setCLinkedin(e.target.value)}
+                        />
                         <div className="space-y-1">
                           <Label className="text-[11px] text-slate-600">Last Contacted</Label>
                           <DatePicker
@@ -924,12 +1004,28 @@ export function JobDetailSheet({
                           />
                         </div>
                       </div>
-                      <Textarea aria-label="Contact notes" rows={2} placeholder="Notes" value={cNotes} onChange={(e) => setCNotes(e.target.value)} />
+                      <Textarea
+                        aria-label="Contact notes"
+                        rows={2}
+                        placeholder="Notes"
+                        value={cNotes}
+                        onChange={(e) => setCNotes(e.target.value)}
+                      />
                       <div className="flex justify-end gap-2">
-                        <Button type="button" variant="outline" size="sm" onClick={() => setContactFormOpen(false)}>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setContactFormOpen(false)}
+                        >
                           Cancel
                         </Button>
-                        <Button type="button" size="sm" onClick={handleSaveContact} disabled={savingContact || !cName.trim()}>
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={handleSaveContact}
+                          disabled={savingContact || !cName.trim()}
+                        >
                           {savingContact ? "Saving…" : "Save Contact"}
                         </Button>
                       </div>
@@ -942,14 +1038,23 @@ export function JobDetailSheet({
                     </div>
                   ) : (
                     bundle.contacts.map((c) => (
-                      <div key={c.id} className="bg-white rounded-2xl border border-[#ECE7E4] p-4 space-y-1.5">
+                      <div
+                        key={c.id}
+                        className="bg-white rounded-2xl border border-[#ECE7E4] p-4 space-y-1.5"
+                      >
                         <div className="flex items-start justify-between gap-2">
                           <div>
                             <div className="text-sm font-bold text-[#18152B]">{c.name}</div>
                             {c.role && <div className="text-xs text-slate-600">{c.role}</div>}
                           </div>
                           <div className="flex items-center gap-1">
-                            <Button type="button" variant="ghost" size="sm" className="h-7 text-xs" onClick={() => openContactForm(c)}>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              className="h-7 text-xs"
+                              onClick={() => openContactForm(c)}
+                            >
                               Edit
                             </Button>
                             <Button
@@ -980,14 +1085,23 @@ export function JobDetailSheet({
                             const safeLinkedin = toSafeHttpUrl(c.linkedin_url);
                             if (!safeLinkedin) return null;
                             return (
-                              <a href={safeLinkedin} target="_blank" rel="noopener noreferrer" className="text-[#5B45FF] hover:underline">
+                              <a
+                                href={safeLinkedin}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-[#5B45FF] hover:underline"
+                              >
                                 LinkedIn
                               </a>
                             );
                           })()}
                           {c.last_contacted_at && <span>Last contact: {c.last_contacted_at}</span>}
                         </div>
-                        {c.notes && <p className="text-xs text-slate-600 whitespace-pre-line pt-1">{c.notes}</p>}
+                        {c.notes && (
+                          <p className="text-xs text-slate-600 whitespace-pre-line pt-1">
+                            {c.notes}
+                          </p>
+                        )}
                       </div>
                     ))
                   )}
@@ -996,8 +1110,15 @@ export function JobDetailSheet({
                 {/* INTERVIEW ROUNDS */}
                 <TabsContent value="interviews" className="space-y-3">
                   <div className="flex items-center justify-between">
-                    <p className="text-xs text-slate-600">Track each interview round, prep notes, and questions asked.</p>
-                    <Button type="button" size="sm" onClick={() => openInterviewForm()} className="gap-1">
+                    <p className="text-xs text-slate-600">
+                      Track each interview round, prep notes, and questions asked.
+                    </p>
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => openInterviewForm()}
+                      className="gap-1"
+                    >
                       <Plus className="w-3.5 h-3.5" /> Add Round
                     </Button>
                   </div>
@@ -1034,7 +1155,9 @@ export function JobDetailSheet({
                         />
                       </div>
                       <div className="space-y-1">
-                        <Label htmlFor="interview-outcome" className="text-xs">Outcome</Label>
+                        <Label htmlFor="interview-outcome" className="text-xs">
+                          Outcome
+                        </Label>
                         <select
                           id="interview-outcome"
                           value={iOutcome}
@@ -1048,11 +1171,34 @@ export function JobDetailSheet({
                           ))}
                         </select>
                       </div>
-                      <Textarea aria-label="Prep notes" rows={2} placeholder="Prep notes" value={iPrepNotes} onChange={(e) => setIPrepNotes(e.target.value)} />
-                      <Textarea aria-label="Questions asked" rows={2} placeholder="Questions asked" value={iQuestions} onChange={(e) => setIQuestions(e.target.value)} />
-                      <Textarea aria-label="Follow-up notes" rows={2} placeholder="Follow-up notes" value={iFollowUp} onChange={(e) => setIFollowUp(e.target.value)} />
+                      <Textarea
+                        aria-label="Prep notes"
+                        rows={2}
+                        placeholder="Prep notes"
+                        value={iPrepNotes}
+                        onChange={(e) => setIPrepNotes(e.target.value)}
+                      />
+                      <Textarea
+                        aria-label="Questions asked"
+                        rows={2}
+                        placeholder="Questions asked"
+                        value={iQuestions}
+                        onChange={(e) => setIQuestions(e.target.value)}
+                      />
+                      <Textarea
+                        aria-label="Follow-up notes"
+                        rows={2}
+                        placeholder="Follow-up notes"
+                        value={iFollowUp}
+                        onChange={(e) => setIFollowUp(e.target.value)}
+                      />
                       <div className="flex justify-end gap-2">
-                        <Button type="button" variant="outline" size="sm" onClick={() => setInterviewFormOpen(false)}>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setInterviewFormOpen(false)}
+                        >
                           Cancel
                         </Button>
                         <Button
@@ -1073,23 +1219,36 @@ export function JobDetailSheet({
                     </div>
                   ) : (
                     bundle.interviews.map((round) => (
-                      <div key={round.id} className="bg-white rounded-2xl border border-[#ECE7E4] p-4 space-y-2">
+                      <div
+                        key={round.id}
+                        className="bg-white rounded-2xl border border-[#ECE7E4] p-4 space-y-2"
+                      >
                         <div className="flex items-start justify-between gap-2">
                           <div>
                             <div className="flex items-center gap-2">
-                              <span className="text-sm font-bold text-[#18152B]">{round.round_type}</span>
+                              <span className="text-sm font-bold text-[#18152B]">
+                                {round.round_type}
+                              </span>
                               <Badge variant="secondary" className="text-[10px]">
                                 {INTERVIEW_OUTCOME_LABELS[round.outcome]}
                               </Badge>
                             </div>
                             <div className="text-xs text-slate-600 mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5">
-                              {round.scheduled_at && <span>{new Date(round.scheduled_at).toLocaleString()}</span>}
+                              {round.scheduled_at && (
+                                <span>{new Date(round.scheduled_at).toLocaleString()}</span>
+                              )}
                               {round.interviewer && <span>With {round.interviewer}</span>}
                               {round.format_or_link && <span>{round.format_or_link}</span>}
                             </div>
                           </div>
                           <div className="flex items-center gap-1">
-                            <Button type="button" variant="ghost" size="sm" className="h-7 text-xs" onClick={() => openInterviewForm(round)}>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              className="h-7 text-xs"
+                              onClick={() => openInterviewForm(round)}
+                            >
                               Edit
                             </Button>
                             <Button
@@ -1116,19 +1275,25 @@ export function JobDetailSheet({
                         {round.prep_notes && (
                           <div className="text-xs">
                             <span className="font-semibold text-[#18152B]">Prep: </span>
-                            <span className="text-slate-600 whitespace-pre-line">{round.prep_notes}</span>
+                            <span className="text-slate-600 whitespace-pre-line">
+                              {round.prep_notes}
+                            </span>
                           </div>
                         )}
                         {round.questions_asked && (
                           <div className="text-xs">
                             <span className="font-semibold text-[#18152B]">Questions: </span>
-                            <span className="text-slate-600 whitespace-pre-line">{round.questions_asked}</span>
+                            <span className="text-slate-600 whitespace-pre-line">
+                              {round.questions_asked}
+                            </span>
                           </div>
                         )}
                         {round.follow_up_notes && (
                           <div className="text-xs">
                             <span className="font-semibold text-[#18152B]">Follow-up: </span>
-                            <span className="text-slate-600 whitespace-pre-line">{round.follow_up_notes}</span>
+                            <span className="text-slate-600 whitespace-pre-line">
+                              {round.follow_up_notes}
+                            </span>
                           </div>
                         )}
                       </div>
@@ -1140,43 +1305,84 @@ export function JobDetailSheet({
                 <TabsContent value="offer">
                   <div className="bg-white rounded-2xl border border-[#ECE7E4] p-4 space-y-4">
                     <p className="text-xs text-slate-600">
-                      Compensation and offer details are private to your account and never logged in activity history.
+                      Compensation and offer details are private to your account and never logged in
+                      activity history.
                     </p>
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <div className="space-y-1">
                         <Label htmlFor="offer-currency">Currency</Label>
-                        <Input id="offer-currency" value={currency} onChange={(e) => setCurrency(e.target.value)} placeholder="USD" />
+                        <Input
+                          id="offer-currency"
+                          value={currency}
+                          onChange={(e) => setCurrency(e.target.value)}
+                          placeholder="USD"
+                        />
                       </div>
                       <div className="space-y-1">
                         <Label htmlFor="offer-posted-min">Posted Min</Label>
-                        <Input id="offer-posted-min" type="number" min="0" value={postedMin} onChange={(e) => setPostedMin(e.target.value)} />
+                        <Input
+                          id="offer-posted-min"
+                          type="number"
+                          min="0"
+                          value={postedMin}
+                          onChange={(e) => setPostedMin(e.target.value)}
+                        />
                       </div>
                       <div className="space-y-1">
                         <Label htmlFor="offer-posted-max">Posted Max</Label>
-                        <Input id="offer-posted-max" type="number" min="0" value={postedMax} onChange={(e) => setPostedMax(e.target.value)} />
+                        <Input
+                          id="offer-posted-max"
+                          type="number"
+                          min="0"
+                          value={postedMax}
+                          onChange={(e) => setPostedMax(e.target.value)}
+                        />
                       </div>
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <div className="space-y-1">
                         <Label htmlFor="offer-expected">Expected Salary</Label>
-                        <Input id="offer-expected" type="number" min="0" value={expectedSalary} onChange={(e) => setExpectedSalary(e.target.value)} />
+                        <Input
+                          id="offer-expected"
+                          type="number"
+                          min="0"
+                          value={expectedSalary}
+                          onChange={(e) => setExpectedSalary(e.target.value)}
+                        />
                       </div>
                       <div className="space-y-1">
                         <Label htmlFor="offer-base">Offered Base</Label>
-                        <Input id="offer-base" type="number" min="0" value={offeredBase} onChange={(e) => setOfferedBase(e.target.value)} />
+                        <Input
+                          id="offer-base"
+                          type="number"
+                          min="0"
+                          value={offeredBase}
+                          onChange={(e) => setOfferedBase(e.target.value)}
+                        />
                       </div>
                       <div className="space-y-1">
                         <Label htmlFor="offer-bonus">Offered Bonus</Label>
-                        <Input id="offer-bonus" type="number" min="0" value={offeredBonus} onChange={(e) => setOfferedBonus(e.target.value)} />
+                        <Input
+                          id="offer-bonus"
+                          type="number"
+                          min="0"
+                          value={offeredBonus}
+                          onChange={(e) => setOfferedBonus(e.target.value)}
+                        />
                       </div>
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div className="space-y-1">
                         <Label htmlFor="offer-equity">Equity / Stock</Label>
-                        <Input id="offer-equity" placeholder="e.g. $40k/yr RSUs, 4-year vest" value={offeredEquity} onChange={(e) => setOfferedEquity(e.target.value)} />
+                        <Input
+                          id="offer-equity"
+                          placeholder="e.g. $40k/yr RSUs, 4-year vest"
+                          value={offeredEquity}
+                          onChange={(e) => setOfferedEquity(e.target.value)}
+                        />
                       </div>
                       <div className="space-y-1">
                         <Label htmlFor="offer-deadline">Deadline to Respond</Label>
@@ -1192,12 +1398,23 @@ export function JobDetailSheet({
 
                     <div className="space-y-1">
                       <Label htmlFor="offer-benefits">Benefits</Label>
-                      <Textarea id="offer-benefits" rows={2} placeholder="Health, 401k match, PTO, remote stipend…" value={offeredBenefits} onChange={(e) => setOfferedBenefits(e.target.value)} />
+                      <Textarea
+                        id="offer-benefits"
+                        rows={2}
+                        placeholder="Health, 401k match, PTO, remote stipend…"
+                        value={offeredBenefits}
+                        onChange={(e) => setOfferedBenefits(e.target.value)}
+                      />
                     </div>
 
                     <div className="space-y-1">
                       <Label htmlFor="offer-neg">Negotiation Notes</Label>
-                      <Textarea id="offer-neg" rows={3} value={negotiationNotes} onChange={(e) => setNegotiationNotes(e.target.value)} />
+                      <Textarea
+                        id="offer-neg"
+                        rows={3}
+                        value={negotiationNotes}
+                        onChange={(e) => setNegotiationNotes(e.target.value)}
+                      />
                     </div>
 
                     <div className="flex justify-end">
@@ -1207,7 +1424,8 @@ export function JobDetailSheet({
                         disabled={savingOffer}
                         className="bg-[#18152B] hover:bg-[#272245] text-white gap-1.5"
                       >
-                        <Save className="w-3.5 h-3.5" /> {savingOffer ? "Saving…" : "Save Salary & Offer"}
+                        <Save className="w-3.5 h-3.5" />{" "}
+                        {savingOffer ? "Saving…" : "Save Salary & Offer"}
                       </Button>
                     </div>
                   </div>
@@ -1220,11 +1438,13 @@ export function JobDetailSheet({
                       <div>
                         <h3 className="text-sm font-bold text-[#18152B]">Upload Attachment</h3>
                         <p className="text-[11px] text-slate-600">
-                          PDF, DOCX, DOC, TXT, PNG, JPG, WEBP · Max {formatBytes(ATTACHMENT_MAX_FILE_BYTES)} per file
+                          PDF, DOCX, DOC, TXT, PNG, JPG, WEBP · Max{" "}
+                          {formatBytes(ATTACHMENT_MAX_FILE_BYTES)} per file
                         </p>
                       </div>
                       <div className="text-[11px] text-slate-600 tabular-nums">
-                        Storage: <strong>{formatBytes(bundle.userStorageUsedBytes)}</strong> / {formatBytes(ATTACHMENT_MAX_USER_BYTES)}
+                        Storage: <strong>{formatBytes(bundle.userStorageUsedBytes)}</strong> /{" "}
+                        {formatBytes(ATTACHMENT_MAX_USER_BYTES)}
                       </div>
                     </div>
 
@@ -1262,13 +1482,20 @@ export function JobDetailSheet({
                         onClick={() => fileInputRef.current?.click()}
                         className="gap-1.5"
                       >
-                        {uploadingAtt ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
+                        {uploadingAtt ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <Upload className="w-3.5 h-3.5" />
+                        )}
                         {uploadingAtt ? "Uploading…" : "Choose File"}
                       </Button>
                     </div>
 
                     {attError && (
-                      <div role="alert" className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-700">
+                      <div
+                        role="alert"
+                        className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-700"
+                      >
                         {attError}
                       </div>
                     )}
@@ -1276,7 +1503,8 @@ export function JobDetailSheet({
 
                   {bundle.attachments.length === 0 ? (
                     <div className="bg-white rounded-2xl border border-[#ECE7E4] p-8 text-center text-xs text-slate-600">
-                      No files attached yet. Upload cover letters, offer letters, or take-home assignments.
+                      No files attached yet. Upload cover letters, offer letters, or take-home
+                      assignments.
                     </div>
                   ) : (
                     bundle.attachments.map((att) => (
@@ -1285,7 +1513,9 @@ export function JobDetailSheet({
                         className="bg-white rounded-2xl border border-[#ECE7E4] p-3.5 flex items-center justify-between gap-3"
                       >
                         <div className="min-w-0">
-                          <div className="text-sm font-semibold text-[#18152B] truncate">{att.file_name}</div>
+                          <div className="text-sm font-semibold text-[#18152B] truncate">
+                            {att.file_name}
+                          </div>
                           <div className="text-[11px] text-slate-600 flex items-center gap-2">
                             <span>{ATTACHMENT_CATEGORY_LABELS[att.category]}</span>
                             <span>·</span>
@@ -1295,7 +1525,8 @@ export function JobDetailSheet({
                           </div>
                         </div>
                         <div className="flex items-center gap-1 shrink-0">
-                          {(att.mime_type.startsWith("image/") || att.mime_type === "application/pdf") && (
+                          {(att.mime_type.startsWith("image/") ||
+                            att.mime_type === "application/pdf") && (
                             <Button
                               type="button"
                               variant="outline"
@@ -1344,7 +1575,9 @@ export function JobDetailSheet({
                 <TabsContent value="activity">
                   <div className="bg-white rounded-2xl border border-[#ECE7E4] p-4">
                     {bundle.activities.length === 0 ? (
-                      <p className="text-xs text-slate-600 text-center py-6">No activity recorded yet.</p>
+                      <p className="text-xs text-slate-600 text-center py-6">
+                        No activity recorded yet.
+                      </p>
                     ) : (
                       <ol className="space-y-3 border-l-2 border-[#ECE7E4] pl-4 ml-1">
                         {bundle.activities.map((ev) => (
@@ -1352,7 +1585,8 @@ export function JobDetailSheet({
                             <span className="absolute -left-[21px] top-1.5 w-2.5 h-2.5 rounded-full bg-[#5B45FF] ring-4 ring-white" />
                             <div className="text-xs font-semibold text-[#18152B]">{ev.summary}</div>
                             <div className="text-[11px] text-slate-400 flex items-center gap-1 mt-0.5">
-                              <Clock className="w-3 h-3" /> {new Date(ev.created_at).toLocaleString()}
+                              <Clock className="w-3 h-3" />{" "}
+                              {new Date(ev.created_at).toLocaleString()}
                             </div>
                           </li>
                         ))}
@@ -1371,11 +1605,17 @@ export function JobDetailSheet({
         <DialogContent className="w-[calc(100%-1.5rem)] max-w-4xl max-h-[90dvh] flex flex-col">
           <DialogHeader>
             <DialogTitle className="text-base truncate">{previewUrl?.name}</DialogTitle>
-            <DialogDescription>Private signed preview link (expires in 2 minutes).</DialogDescription>
+            <DialogDescription>
+              Private signed preview link (expires in 2 minutes).
+            </DialogDescription>
           </DialogHeader>
           <div className="flex-1 min-h-[420px] overflow-auto bg-slate-50 rounded-xl border border-[#ECE7E4] flex items-center justify-center">
             {previewUrl?.mime.startsWith("image/") ? (
-              <img src={previewUrl.url} alt={previewUrl.name} className="max-h-[68vh] object-contain" />
+              <img
+                src={previewUrl.url}
+                alt={previewUrl.name}
+                className="max-h-[68vh] object-contain"
+              />
             ) : previewUrl ? (
               <iframe
                 src={previewUrl.url}
@@ -1395,14 +1635,26 @@ export function JobDetailSheet({
           <DialogHeader>
             <DialogTitle>Permanently delete this job?</DialogTitle>
             <DialogDescription>
-              This permanently removes <strong>{bundle?.job.title}</strong> at <strong>{bundle?.job.company}</strong>, along with its contacts, interview rounds, offer notes, resume snapshots, and uploaded attachments. This cannot be undone.
+              This permanently removes <strong>{bundle?.job.title}</strong> at{" "}
+              <strong>{bundle?.job.company}</strong>, along with its contacts, interview rounds,
+              offer notes, resume snapshots, and uploaded attachments. This cannot be undone.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setConfirmDeleteOpen(false)} disabled={deleting}>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setConfirmDeleteOpen(false)}
+              disabled={deleting}
+            >
               Cancel
             </Button>
-            <Button type="button" variant="destructive" onClick={handleConfirmDelete} disabled={deleting}>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={handleConfirmDelete}
+              disabled={deleting}
+            >
               {deleting ? "Deleting…" : "Delete Permanently"}
             </Button>
           </DialogFooter>

@@ -13,7 +13,10 @@ export const Route = createFileRoute("/reset-password")({
       { name: "description", content: "Set a new password for your ResumeFlow Studio account." },
       { name: "robots", content: "noindex" },
       { property: "og:title", content: "Choose a new password — ResumeFlow Studio" },
-      { property: "og:description", content: "Set a new password for your ResumeFlow Studio account." },
+      {
+        property: "og:description",
+        content: "Set a new password for your ResumeFlow Studio account.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],

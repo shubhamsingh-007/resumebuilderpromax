@@ -11,21 +11,97 @@ export interface AddContentOption {
 
 /** Everything the "Add content" window offers, in the order it is shown. */
 export const ADD_CONTENT_OPTIONS: AddContentOption[] = [
-  { id: "summary", type: "summary", title: "Summary", description: "Add a short summary of your key strengths, experience, and career goals." },
-  { id: "education", type: "education", title: "Education", description: "Add your degrees and schools. Include your focus, honors, or exchange terms." },
-  { id: "experience", type: "experience", title: "Professional Experience", description: "Add your professional roles and employer history including internships." },
-  { id: "skills", type: "skills", title: "Skills", description: "Add your hard and soft skills that help you stand out from the crowd." },
-  { id: "languages", type: "skills", title: "Languages", description: "Add your languages and proficiency level to show your communication range." },
-  { id: "certifications", type: "certifications", title: "Certificates", description: "Add your industry certificates or licences. Include issuer and date earned." },
-  { id: "interests", type: "skills", title: "Interests", description: "Add relevant personal interests that support your career story and cultural fit." },
-  { id: "projects", type: "projects", title: "Projects", description: "Add key projects you participated in and highlight your challenges, role, and impact." },
-  { id: "courses", type: "courses", title: "Courses", description: "Add online or in-person courses and trainings you joined and completed." },
-  { id: "awards", type: "awards", title: "Awards", description: "Add your awards and recognitions from industry, competitions, or academia." },
-  { id: "organisations", type: "organisations", title: "Organisations", description: "Add your memberships or volunteering with organisations including your role." },
-  { id: "publications", type: "publications", title: "Publications", description: "Add publications, articles, or books you wrote or contributed to." },
-  { id: "references", type: "references", title: "References", description: "Add your references from managers or coworkers, including their contact details." },
-  { id: "declaration", type: "declaration", title: "Declaration", description: "Add your declaration with the place, date, and your name." },
-  { id: "custom", type: "custom", title: "Custom", description: "Add a custom section for anything else, or combine sections cleanly." },
+  {
+    id: "summary",
+    type: "summary",
+    title: "Summary",
+    description: "Add a short summary of your key strengths, experience, and career goals.",
+  },
+  {
+    id: "education",
+    type: "education",
+    title: "Education",
+    description: "Add your degrees and schools. Include your focus, honors, or exchange terms.",
+  },
+  {
+    id: "experience",
+    type: "experience",
+    title: "Professional Experience",
+    description: "Add your professional roles and employer history including internships.",
+  },
+  {
+    id: "skills",
+    type: "skills",
+    title: "Skills",
+    description: "Add your hard and soft skills that help you stand out from the crowd.",
+  },
+  {
+    id: "languages",
+    type: "skills",
+    title: "Languages",
+    description: "Add your languages and proficiency level to show your communication range.",
+  },
+  {
+    id: "certifications",
+    type: "certifications",
+    title: "Certificates",
+    description: "Add your industry certificates or licences. Include issuer and date earned.",
+  },
+  {
+    id: "interests",
+    type: "skills",
+    title: "Interests",
+    description: "Add relevant personal interests that support your career story and cultural fit.",
+  },
+  {
+    id: "projects",
+    type: "projects",
+    title: "Projects",
+    description:
+      "Add key projects you participated in and highlight your challenges, role, and impact.",
+  },
+  {
+    id: "courses",
+    type: "courses",
+    title: "Courses",
+    description: "Add online or in-person courses and trainings you joined and completed.",
+  },
+  {
+    id: "awards",
+    type: "awards",
+    title: "Awards",
+    description: "Add your awards and recognitions from industry, competitions, or academia.",
+  },
+  {
+    id: "organisations",
+    type: "organisations",
+    title: "Organisations",
+    description: "Add your memberships or volunteering with organisations including your role.",
+  },
+  {
+    id: "publications",
+    type: "publications",
+    title: "Publications",
+    description: "Add publications, articles, or books you wrote or contributed to.",
+  },
+  {
+    id: "references",
+    type: "references",
+    title: "References",
+    description: "Add your references from managers or coworkers, including their contact details.",
+  },
+  {
+    id: "declaration",
+    type: "declaration",
+    title: "Declaration",
+    description: "Add your declaration with the place, date, and your name.",
+  },
+  {
+    id: "custom",
+    type: "custom",
+    title: "Custom",
+    description: "Add a custom section for anything else, or combine sections cleanly.",
+  },
 ];
 
 export interface StarterEntry {
@@ -62,7 +138,17 @@ export interface StarterSection {
 }
 
 export function emptyEntry(id: string): StarterEntry {
-  return { id, role: "", org: "", location: "", startDate: "", endDate: "", present: false, description: "", visible: true };
+  return {
+    id,
+    role: "",
+    org: "",
+    location: "",
+    startDate: "",
+    endDate: "",
+    present: false,
+    description: "",
+    visible: true,
+  };
 }
 
 /** A new, empty section for one "Add content" option. `stamp` keeps its ids unique. */
@@ -132,7 +218,9 @@ export function isUntouchedBlank(resume: BlankCheck): boolean {
 export function isEmptyResume(resume: BlankCheck): boolean {
   if ((resume.sections ?? []).length > 0) return false;
   const personal = resume.personal ?? {};
-  return ["fullName", "title", "email", "phone", "location", "linkedin", "website"].every((key) => !personal[key]);
+  return ["fullName", "title", "email", "phone", "location", "linkedin", "website"].every(
+    (key) => !personal[key],
+  );
 }
 
 /** The made-up person every template preview is filled with. */
@@ -145,7 +233,17 @@ export function johnDoeContent() {
     startDate: string,
     endDate: string,
     description: string,
-  ): StarterEntry => ({ id, role, org, location, startDate, endDate, present: endDate === "", description, visible: true });
+  ): StarterEntry => ({
+    id,
+    role,
+    org,
+    location,
+    startDate,
+    endDate,
+    present: endDate === "",
+    description,
+    visible: true,
+  });
 
   return {
     personal: {
@@ -214,7 +312,15 @@ export function johnDoeContent() {
         visible: true,
         column: "sidebar",
         items: [
-          entry("jd-edu-1", "B.S. in Business Administration", "University of Wisconsin", "Madison, WI", "2012-09", "2016-05", "Graduated with honors."),
+          entry(
+            "jd-edu-1",
+            "B.S. in Business Administration",
+            "University of Wisconsin",
+            "Madison, WI",
+            "2012-09",
+            "2016-05",
+            "Graduated with honors.",
+          ),
         ],
       },
       {
@@ -225,8 +331,18 @@ export function johnDoeContent() {
         visible: true,
         column: "sidebar",
         skills: [
-          { id: "jd-sk-1", group: "Management", items: "Project Planning, Risk Management, Budgeting, Stakeholder Communication", visible: true },
-          { id: "jd-sk-2", group: "Tools", items: "Jira, Asana, Microsoft Project, Excel, Confluence", visible: true },
+          {
+            id: "jd-sk-1",
+            group: "Management",
+            items: "Project Planning, Risk Management, Budgeting, Stakeholder Communication",
+            visible: true,
+          },
+          {
+            id: "jd-sk-2",
+            group: "Tools",
+            items: "Jira, Asana, Microsoft Project, Excel, Confluence",
+            visible: true,
+          },
         ],
       },
       {
@@ -237,8 +353,30 @@ export function johnDoeContent() {
         visible: true,
         column: "sidebar",
         items: [
-          { ...entry("jd-cert-1", "Project Management Professional (PMP)", "PMI", "", "2020-04", "x", ""), endDate: "" },
-          { ...entry("jd-cert-2", "Certified ScrumMaster (CSM)", "Scrum Alliance", "", "2019-09", "x", ""), endDate: "" },
+          {
+            ...entry(
+              "jd-cert-1",
+              "Project Management Professional (PMP)",
+              "PMI",
+              "",
+              "2020-04",
+              "x",
+              "",
+            ),
+            endDate: "",
+          },
+          {
+            ...entry(
+              "jd-cert-2",
+              "Certified ScrumMaster (CSM)",
+              "Scrum Alliance",
+              "",
+              "2019-09",
+              "x",
+              "",
+            ),
+            endDate: "",
+          },
         ],
       },
       {
@@ -248,7 +386,14 @@ export function johnDoeContent() {
         title: "Languages",
         visible: true,
         column: "sidebar",
-        skills: [{ id: "jd-lang-1", group: "Languages", items: "English (native), Spanish (conversational)", visible: true }],
+        skills: [
+          {
+            id: "jd-lang-1",
+            group: "Languages",
+            items: "English (native), Spanish (conversational)",
+            visible: true,
+          },
+        ],
       },
     ],
   };

@@ -21,7 +21,8 @@ export function ResumeOutcomesView({
         <FileText className="w-8 h-8 text-slate-300 mx-auto" />
         <h3 className="text-base font-bold text-[#18152B]">No resume snapshots attached yet</h3>
         <p className="text-xs text-slate-600 max-w-md mx-auto">
-          When you move a job to Applied (or attach a resume inside a job card), a frozen snapshot is saved and its stage outcomes will appear here.
+          When you move a job to Applied (or attach a resume inside a job card), a frozen snapshot
+          is saved and its stage outcomes will appear here.
         </p>
       </div>
     );
@@ -44,7 +45,10 @@ export function ResumeOutcomesView({
               {outcomes[0]?.byStage.map((st) => (
                 <th key={st.stageId} className="py-3 px-3 text-right">
                   <span className="inline-flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full" style={{ backgroundColor: st.stageColor }} />
+                    <span
+                      className="w-2 h-2 rounded-full"
+                      style={{ backgroundColor: st.stageColor }}
+                    />
                     {st.stageName}
                   </span>
                 </th>
@@ -56,7 +60,9 @@ export function ResumeOutcomesView({
             {outcomes.map((row) => (
               <tr key={row.resumeId} className="hover:bg-[#FBF8F6]/60">
                 <td className="py-3 px-4 font-semibold text-[#18152B]">{row.resumeName}</td>
-                <td className="py-3 px-4 text-right font-bold tabular-nums">{row.totalApplications}</td>
+                <td className="py-3 px-4 text-right font-bold tabular-nums">
+                  {row.totalApplications}
+                </td>
                 {row.byStage.map((st) => (
                   <td key={st.stageId} className="py-3 px-3 text-right tabular-nums text-slate-600">
                     {st.count > 0 ? (

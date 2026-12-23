@@ -2,7 +2,13 @@ import { useState } from "react";
 import { FileText, Lock } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import type { BoardResumeSummary } from "@/lib/job-tracker/jobs.functions";
 import type { JobCard } from "@/lib/job-tracker/types";
 
@@ -24,7 +30,7 @@ export function ResumePickerDialog({
 
   if (!job) return null;
 
-  const activeId = resumes.some((r) => r.id === selectedId) ? selectedId : resumes[0]?.id ?? "";
+  const activeId = resumes.some((r) => r.id === selectedId) ? selectedId : (resumes[0]?.id ?? "");
 
   const handleSave = async () => {
     const chosen = resumes.find((r) => r.id === activeId);
@@ -54,7 +60,9 @@ export function ResumePickerDialog({
         {resumes.length === 0 ? (
           <div className="p-4 rounded-xl bg-[#FBF8F6] border border-[#ECE7E4] text-xs text-slate-600 space-y-2">
             <p>No synced resumes found in your account yet.</p>
-            <p>Create or sync a resume in the Resume Builder first, then attach it from the job card.</p>
+            <p>
+              Create or sync a resume in the Resume Builder first, then attach it from the job card.
+            </p>
           </div>
         ) : (
           <div className="space-y-2 max-h-64 overflow-y-auto">
@@ -76,7 +84,8 @@ export function ResumePickerDialog({
                     <div className="min-w-0">
                       <div className="text-sm font-semibold truncate">{r.name}</div>
                       <div className="text-[11px] text-slate-600">
-                        Revision {r.revision} · Updated {new Date(r.updated_at).toLocaleDateString()}
+                        Revision {r.revision} · Updated{" "}
+                        {new Date(r.updated_at).toLocaleDateString()}
                       </div>
                     </div>
                   </div>
@@ -88,7 +97,12 @@ export function ResumePickerDialog({
         )}
 
         <div className="flex justify-end gap-2 pt-2">
-          <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => onOpenChange(false)}
+            disabled={busy}
+          >
             Skip for now
           </Button>
           {resumes.length > 0 && (

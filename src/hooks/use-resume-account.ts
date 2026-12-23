@@ -29,14 +29,7 @@ const REFRESH_GAP_MS = 5_000;
 
 export type AccountUser = { id: string; email: string; name: string };
 export type AccountStatus =
-  | "guest"
-  | "loading"
-  | "pending"
-  | "saving"
-  | "saved"
-  | "offline"
-  | "error"
-  | "conflict";
+  "guest" | "loading" | "pending" | "saving" | "saved" | "offline" | "error" | "conflict";
 
 type ResumeUpdate = StoredResume[] | ((previous: StoredResume[]) => StoredResume[]);
 
@@ -95,7 +88,8 @@ export function useResumeAccount(options: Options) {
 
   const remember = () => {
     const known: Record<string, KnownEntry> = {};
-    for (const [id, entry] of synced.current) known[id] = { revision: entry.revision, hash: entry.hash };
+    for (const [id, entry] of synced.current)
+      known[id] = { revision: entry.revision, hash: entry.hash };
     localStorage.setItem(SYNCED_KEY, JSON.stringify(known));
   };
 
@@ -197,7 +191,8 @@ export function useResumeAccount(options: Options) {
         }));
         if (cancelled) return;
         const owner = localStorage.getItem(OWNER_KEY);
-        const localOwner: LocalOwner = owner === null ? "guest" : owner === userId ? "same" : "other";
+        const localOwner: LocalOwner =
+          owner === null ? "guest" : owner === userId ? "same" : "other";
         const result = reconcileResumes({
           cloud,
           local: optionsRef.current.resumes,
@@ -243,7 +238,11 @@ export function useResumeAccount(options: Options) {
       setPhase("saving");
       try {
         for (const resume of plan.upserts) {
-          const revision = await saveAccountResume(id, resume, synced.current.get(resume.id)?.revision ?? null);
+          const revision = await saveAccountResume(
+            id,
+            resume,
+            synced.current.get(resume.id)?.revision ?? null,
+          );
           if (revision !== null) {
             synced.current.set(resume.id, syncedEntry(resume, revision, fingerprint));
             continue;
@@ -252,7 +251,10 @@ export function useResumeAccount(options: Options) {
           const theirs = await fetchAccountResume(id, resume.id);
           addConflict({
             id: resume.id,
-            theirs: theirs && { revision: theirs.revision, resume: optionsRef.current.normalize(theirs.resume) },
+            theirs: theirs && {
+              revision: theirs.revision,
+              resume: optionsRef.current.normalize(theirs.resume),
+            },
           });
         }
         for (const resumeId of plan.deletes) {
@@ -273,7 +275,9 @@ export function useResumeAccount(options: Options) {
           optionsRef.current.setResumes((prev) =>
             prev.some((r) => r.id === resumeId) ? prev : [restored, ...prev],
           );
-          optionsRef.current.notify("A resume you deleted was changed on another device, so it was kept.");
+          optionsRef.current.notify(
+            "A resume you deleted was changed on another device, so it was kept.",
+          );
         }
         remember();
         setPhase("idle");
@@ -363,7 +367,9 @@ export function useResumeAccount(options: Options) {
           ...kept.map((entry) => entry.resume).filter((r) => !prev.some((p) => p.id === r.id)),
           ...prev,
         ]);
-        optionsRef.current.notify("A resume you deleted was changed on another device, so it was kept.");
+        optionsRef.current.notify(
+          "A resume you deleted was changed on another device, so it was kept.",
+        );
         return;
       }
     }
@@ -401,27 +407,24 @@ export function useResumeAccount(options: Options) {
     };
   }, [flush, refresh]);
 
-  const resolve = useCallback(
-    (id: string, choice: ConflictChoice) => {
-      const conflict = conflictsRef.current.find((c) => c.id === id);
-      if (!conflict) return;
-      const current = optionsRef.current;
-      const result = resolveConflict({
-        resumes: current.resumes,
-        conflict,
-        choice,
-        suffix: Date.now().toString(36),
-      });
-      setAccountCopy(id, result.account);
-      remember();
-      writeConflicts(conflictsRef.current.filter((c) => c.id !== id));
-      if (result.resumes !== current.resumes) {
-        current.setResumes(result.resumes.length > 0 ? result.resumes : [current.makeDefault()]);
-        current.onReplaced();
-      }
-    },
-    [],
-  );
+  const resolve = useCallback((id: string, choice: ConflictChoice) => {
+    const conflict = conflictsRef.current.find((c) => c.id === id);
+    if (!conflict) return;
+    const current = optionsRef.current;
+    const result = resolveConflict({
+      resumes: current.resumes,
+      conflict,
+      choice,
+      suffix: Date.now().toString(36),
+    });
+    setAccountCopy(id, result.account);
+    remember();
+    writeConflicts(conflictsRef.current.filter((c) => c.id !== id));
+    if (result.resumes !== current.resumes) {
+      current.setResumes(result.resumes.length > 0 ? result.resumes : [current.makeDefault()]);
+      current.onReplaced();
+    }
+  }, []);
 
   const signOut = useCallback(async () => {
     const ownerId = userIdRef.current;

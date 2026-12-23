@@ -1,6 +1,7 @@
 import { z } from "zod";
 
-export type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
+export type JsonValue =
+  string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
 export type JsonObject = { [key: string]: JsonValue };
 
 export const WORK_MODES = ["unspecified", "remote", "hybrid", "onsite"] as const;
@@ -13,7 +14,14 @@ export const WORK_MODE_LABELS: Record<WorkMode, string> = {
   onsite: "On-site",
 };
 
-export const JOB_TYPES = ["full_time", "part_time", "contract", "internship", "freelance", "other"] as const;
+export const JOB_TYPES = [
+  "full_time",
+  "part_time",
+  "contract",
+  "internship",
+  "freelance",
+  "other",
+] as const;
 export type JobType = (typeof JOB_TYPES)[number];
 
 export const JOB_TYPE_LABELS: Record<JobType, string> = {
@@ -34,7 +42,13 @@ export const PRIORITY_LABELS: Record<JobPriority, string> = {
   high: "High",
 };
 
-export const INTERVIEW_OUTCOMES = ["pending", "passed", "rejected", "cancelled", "rescheduled"] as const;
+export const INTERVIEW_OUTCOMES = [
+  "pending",
+  "passed",
+  "rejected",
+  "cancelled",
+  "rescheduled",
+] as const;
 export type InterviewOutcome = (typeof INTERVIEW_OUTCOMES)[number];
 
 export const INTERVIEW_OUTCOME_LABELS: Record<InterviewOutcome, string> = {
@@ -45,7 +59,13 @@ export const INTERVIEW_OUTCOME_LABELS: Record<InterviewOutcome, string> = {
   rescheduled: "Rescheduled",
 };
 
-export const ATTACHMENT_CATEGORIES = ["cover_letter", "offer_letter", "portfolio", "assignment", "other"] as const;
+export const ATTACHMENT_CATEGORIES = [
+  "cover_letter",
+  "offer_letter",
+  "portfolio",
+  "assignment",
+  "other",
+] as const;
 export type AttachmentCategory = (typeof ATTACHMENT_CATEGORIES)[number];
 
 export const ATTACHMENT_CATEGORY_LABELS: Record<AttachmentCategory, string> = {
@@ -250,7 +270,13 @@ export const DEFAULT_BOARD_FILTERS: BoardFilters = {
   sortBy: "position",
 };
 
-const CONTROL_CHAR_RE = /[\u0000-\u001F\u007F]/;
+function hasControlChar(value: string): boolean {
+  for (let i = 0; i < value.length; i += 1) {
+    const code = value.charCodeAt(i);
+    if (code <= 0x1f || code === 0x7f) return true;
+  }
+  return false;
+}
 
 /**
  * Validates that a URL string is a well-formed http/https URL with a non-empty hostname
@@ -259,10 +285,13 @@ const CONTROL_CHAR_RE = /[\u0000-\u001F\u007F]/;
 export function toSafeHttpUrl(raw: string | null | undefined): string | null {
   if (typeof raw !== "string") return null;
   const trimmed = raw.trim();
-  if (!trimmed || CONTROL_CHAR_RE.test(trimmed)) return null;
+  if (!trimmed || hasControlChar(trimmed)) return null;
   try {
     const parsed = new URL(trimmed);
-    if ((parsed.protocol === "http:" || parsed.protocol === "https:") && parsed.hostname.length > 0) {
+    if (
+      (parsed.protocol === "http:" || parsed.protocol === "https:") &&
+      parsed.hostname.length > 0
+    ) {
       return parsed.href;
     }
     return null;
@@ -292,7 +321,10 @@ export const createStageSchema = z.object({
 export const updateStageSchema = z.object({
   id: z.string().uuid(),
   name: z.string().trim().min(1).max(50).optional(),
-  color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+  color: z
+    .string()
+    .regex(/^#[0-9a-fA-F]{6}$/)
+    .optional(),
   is_applied_stage: z.boolean().optional(),
 });
 
@@ -314,8 +346,18 @@ export const createJobSchema = z.object({
   job_type: z.enum(JOB_TYPES).optional().default("full_time"),
   source_url: safeHttpUrlString(2000).optional().default(""),
   source_name: z.string().trim().max(120).optional().default(""),
-  date_posted: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional().default(null),
-  date_applied: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional().default(null),
+  date_posted: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .nullable()
+    .optional()
+    .default(null),
+  date_applied: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .nullable()
+    .optional()
+    .default(null),
   priority: z.enum(PRIORITIES).optional().default("medium"),
   description: z.string().max(40000).optional().default(""),
   notes: z.string().max(40000).optional().default(""),
@@ -331,8 +373,16 @@ export const updateJobSchema = z.object({
   job_type: z.enum(JOB_TYPES).optional(),
   source_url: safeHttpUrlString(2000).optional(),
   source_name: z.string().trim().max(120).optional(),
-  date_posted: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
-  date_applied: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+  date_posted: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .nullable()
+    .optional(),
+  date_applied: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .nullable()
+    .optional(),
   priority: z.enum(PRIORITIES).optional(),
   description: z.string().max(40000).optional(),
   notes: z.string().max(40000).optional(),
@@ -360,7 +410,12 @@ export const upsertContactSchema = z.object({
   phone: z.string().trim().max(60).optional().default(""),
   linkedin_url: safeHttpUrlString(500).optional().default(""),
   notes: z.string().max(10000).optional().default(""),
-  last_contacted_at: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional().default(null),
+  last_contacted_at: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .nullable()
+    .optional()
+    .default(null),
 });
 
 export const upsertInterviewSchema = z.object({
@@ -386,7 +441,12 @@ export const upsertOfferSchema = z.object({
   offered_equity: z.string().max(500).optional().default(""),
   offered_benefits: z.string().max(5000).optional().default(""),
   currency: z.string().trim().min(1).max(10).optional().default("USD"),
-  response_deadline: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional().default(null),
+  response_deadline: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .nullable()
+    .optional()
+    .default(null),
   negotiation_notes: z.string().max(20000).optional().default(""),
 });
 

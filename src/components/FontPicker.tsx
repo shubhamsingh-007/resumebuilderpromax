@@ -22,7 +22,14 @@ interface FontPickerProps {
   onPreview: (font: string | null) => void;
 }
 
-export function FontPicker({ label, value, fonts, sameOption, onSelect, onPreview }: FontPickerProps) {
+export function FontPicker({
+  label,
+  value,
+  fonts,
+  sameOption,
+  onSelect,
+  onPreview,
+}: FontPickerProps) {
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const listId = useId();

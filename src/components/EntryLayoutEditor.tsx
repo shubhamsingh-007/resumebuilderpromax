@@ -232,7 +232,9 @@ export function EntryLayoutEditor({
                 >
                   <StructureTileGraphic mode={opt.id} active={active} />
                 </div>
-                <span className={`text-xs font-semibold ${active ? "text-[#18152B]" : "text-slate-600"}`}>
+                <span
+                  className={`text-xs font-semibold ${active ? "text-[#18152B]" : "text-slate-600"}`}
+                >
                   {opt.label}
                 </span>
               </button>
@@ -243,7 +245,9 @@ export function EntryLayoutEditor({
 
       {/* 2. Date & Location Position */}
       <div>
-        <label className="block text-xs font-bold text-[#18152B] mb-2">Date &amp; Location Position</label>
+        <label className="block text-xs font-bold text-[#18152B] mb-2">
+          Date &amp; Location Position
+        </label>
         {isFull ? (
           <div className="grid grid-cols-2 gap-2">
             {(
@@ -313,7 +317,9 @@ export function EntryLayoutEditor({
       {isFull && entries.datePos === "right" && (
         <div className="space-y-3">
           <div>
-            <label className="block text-xs font-bold text-[#18152B] mb-2">Entry Header Split</label>
+            <label className="block text-xs font-bold text-[#18152B] mb-2">
+              Entry Header Split
+            </label>
             <div className="grid grid-cols-2 gap-2">
               <PillButton
                 active={entries.headerSplit === "auto"}
@@ -419,8 +425,9 @@ export function EntryLayoutEditor({
                   </button>
                   {showLocationTooltip && (
                     <div className="absolute left-0 top-6 z-20 w-64 rounded-xl bg-[#18152B] text-white text-[11px] leading-relaxed p-2.5 shadow-lg">
-                      Controls whether Location stays on the same line as Date (when space permits) or stacks directly
-                      below Date. When stacked, the inline separator is hidden automatically.
+                      Controls whether Location stays on the same line as Date (when space permits)
+                      or stacks directly below Date. When stacked, the inline separator is hidden
+                      automatically.
                     </div>
                   )}
                 </div>
@@ -459,7 +466,9 @@ export function EntryLayoutEditor({
           className="w-full px-4 py-3 text-xs font-bold text-[#18152B] flex items-center justify-between hover:bg-[#F3F2F7] transition"
         >
           <span>Advanced settings</span>
-          <ChevronDown className={`w-4 h-4 text-slate-500 transition-transform ${advancedOpen ? "rotate-180" : ""}`} />
+          <ChevronDown
+            className={`w-4 h-4 text-slate-500 transition-transform ${advancedOpen ? "rotate-180" : ""}`}
+          />
         </button>
 
         {advancedOpen && (
@@ -468,7 +477,9 @@ export function EntryLayoutEditor({
             {isColumns && (
               <div className="space-y-3">
                 <div>
-                  <label className="block text-xs font-bold text-[#18152B] mb-2">Column Width</label>
+                  <label className="block text-xs font-bold text-[#18152B] mb-2">
+                    Column Width
+                  </label>
                   <div className="grid grid-cols-2 gap-2">
                     <PillButton
                       active={entries.columnWidthMode === "auto"}
@@ -509,12 +520,16 @@ export function EntryLayoutEditor({
                     )}
                     <div className="flex items-end gap-2">
                       <div style={{ flexGrow: twoColLeft, flexBasis: 0, minWidth: 52 }}>
-                        <div className="text-[11px] font-medium text-slate-600 mb-1 truncate">Left {twoColLeft}%</div>
+                        <div className="text-[11px] font-medium text-slate-600 mb-1 truncate">
+                          Left {twoColLeft}%
+                        </div>
                         <button
                           type="button"
                           onClick={() => {
                             const next = adjustTwoWaySplit(twoColLeft, 1, twoColMin, twoColMax);
-                            onPatchEntries(isColsLeft ? { columnsLeftLeft: next } : { columnsRightLeft: next });
+                            onPatchEntries(
+                              isColsLeft ? { columnsLeftLeft: next } : { columnsRightLeft: next },
+                            );
                           }}
                           disabled={twoColLeft >= twoColMax}
                           aria-label="Increase Left column width by 1%"
@@ -525,12 +540,16 @@ export function EntryLayoutEditor({
                         </button>
                       </div>
                       <div style={{ flexGrow: twoColRight, flexBasis: 0, minWidth: 52 }}>
-                        <div className="text-[11px] font-medium text-slate-600 mb-1 truncate">Right {twoColRight}%</div>
+                        <div className="text-[11px] font-medium text-slate-600 mb-1 truncate">
+                          Right {twoColRight}%
+                        </div>
                         <button
                           type="button"
                           onClick={() => {
                             const next = adjustTwoWaySplit(twoColLeft, -1, twoColMin, twoColMax);
-                            onPatchEntries(isColsLeft ? { columnsLeftLeft: next } : { columnsRightLeft: next });
+                            onPatchEntries(
+                              isColsLeft ? { columnsLeftLeft: next } : { columnsRightLeft: next },
+                            );
                           }}
                           disabled={twoColLeft <= twoColMin}
                           aria-label="Increase Right column width by 1%"
@@ -550,7 +569,11 @@ export function EntryLayoutEditor({
                       <div className="flex justify-end mb-1">
                         <button
                           type="button"
-                          onClick={() => onPatchEntries({ columnsSplitWidths: { ...DEFAULT_COLUMNS_SPLIT_WIDTHS } })}
+                          onClick={() =>
+                            onPatchEntries({
+                              columnsSplitWidths: { ...DEFAULT_COLUMNS_SPLIT_WIDTHS },
+                            })
+                          }
                           className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500 hover:text-[#5B45FF] transition"
                         >
                           <RotateCcw className="w-3 h-3" />
@@ -566,9 +589,14 @@ export function EntryLayoutEditor({
                         <button
                           type="button"
                           onClick={() =>
-                            onPatchEntries({ columnsSplitWidths: adjustThreeWaySplit(splitWidths, "left") })
+                            onPatchEntries({
+                              columnsSplitWidths: adjustThreeWaySplit(splitWidths, "left"),
+                            })
                           }
-                          disabled={splitWidths.left >= MAX_SPLIT_SIDE || splitWidths.middle <= MIN_SPLIT_MIDDLE}
+                          disabled={
+                            splitWidths.left >= MAX_SPLIT_SIDE ||
+                            splitWidths.middle <= MIN_SPLIT_MIDDLE
+                          }
                           aria-label="Increase Left column width by 1%"
                           data-testid="inc-entry-split-left"
                           className="w-full py-2 rounded-xl border border-slate-300 bg-white hover:border-[#5B45FF] hover:bg-[#F3F0FF]/50 disabled:opacity-40 text-[#18152B] flex items-center justify-center transition"
@@ -583,11 +611,14 @@ export function EntryLayoutEditor({
                         <button
                           type="button"
                           onClick={() =>
-                            onPatchEntries({ columnsSplitWidths: adjustThreeWaySplit(splitWidths, "middle") })
+                            onPatchEntries({
+                              columnsSplitWidths: adjustThreeWaySplit(splitWidths, "middle"),
+                            })
                           }
                           disabled={
                             splitWidths.middle >= MAX_SPLIT_MIDDLE ||
-                            (splitWidths.left <= MIN_SPLIT_SIDE && splitWidths.right <= MIN_SPLIT_SIDE)
+                            (splitWidths.left <= MIN_SPLIT_SIDE &&
+                              splitWidths.right <= MIN_SPLIT_SIDE)
                           }
                           aria-label="Increase Middle column width by 1%"
                           data-testid="inc-entry-split-middle"
@@ -603,9 +634,14 @@ export function EntryLayoutEditor({
                         <button
                           type="button"
                           onClick={() =>
-                            onPatchEntries({ columnsSplitWidths: adjustThreeWaySplit(splitWidths, "right") })
+                            onPatchEntries({
+                              columnsSplitWidths: adjustThreeWaySplit(splitWidths, "right"),
+                            })
                           }
-                          disabled={splitWidths.right >= MAX_SPLIT_SIDE || splitWidths.middle <= MIN_SPLIT_MIDDLE}
+                          disabled={
+                            splitWidths.right >= MAX_SPLIT_SIDE ||
+                            splitWidths.middle <= MIN_SPLIT_MIDDLE
+                          }
                           aria-label="Increase Right column width by 1%"
                           data-testid="inc-entry-split-right"
                           className="w-full py-2 rounded-xl border border-slate-300 bg-white hover:border-[#5B45FF] hover:bg-[#F3F0FF]/50 disabled:opacity-40 text-[#18152B] flex items-center justify-center transition"
@@ -651,7 +687,9 @@ export function EntryLayoutEditor({
 
             {/* Description Indentation */}
             <div>
-              <label className="block text-xs font-bold text-[#18152B] mb-2">Description Indentation</label>
+              <label className="block text-xs font-bold text-[#18152B] mb-2">
+                Description Indentation
+              </label>
               <label className="inline-flex items-center gap-2.5 cursor-pointer select-none">
                 <input
                   type="checkbox"
@@ -693,7 +731,9 @@ export function EntryLayoutEditor({
 
             {/* Date & Location Order */}
             <div>
-              <label className="block text-xs font-bold text-[#18152B] mb-2">Date &amp; Location Order</label>
+              <label className="block text-xs font-bold text-[#18152B] mb-2">
+                Date &amp; Location Order
+              </label>
               <div className="grid grid-cols-2 gap-2">
                 <PillButton
                   active={entries.dateLocationOrder === "date-location"}
@@ -714,7 +754,9 @@ export function EntryLayoutEditor({
 
             {/* Date & Location Separator (directly below Date & Location Order) */}
             <div>
-              <label className="block text-xs font-bold text-[#18152B] mb-2">Date &amp; Location Separator</label>
+              <label className="block text-xs font-bold text-[#18152B] mb-2">
+                Date &amp; Location Separator
+              </label>
               <div className="grid grid-cols-4 gap-1.5">
                 {SEPARATOR_OPTIONS.map((opt) => (
                   <PillButton

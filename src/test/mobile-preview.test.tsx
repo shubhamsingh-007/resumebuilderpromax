@@ -5,7 +5,13 @@ import { describe, expect, it, vi } from "vitest";
 import { MobilePreviewModal } from "@/components/MobilePreviewModal";
 import { ResponsiveModal } from "@/components/ui/responsive-modal";
 
-function PreviewHarness({ initialName = "Alex Morgan", initialPages = 1 }: { initialName?: string; initialPages?: number }) {
+function PreviewHarness({
+  initialName = "Alex Morgan",
+  initialPages = 1,
+}: {
+  initialName?: string;
+  initialPages?: number;
+}) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState(initialName);
   const [downloadClicks, setDownloadClicks] = useState(0);
@@ -14,16 +20,8 @@ function PreviewHarness({ initialName = "Alex Morgan", initialPages = 1 }: { ini
   return (
     <div>
       <label htmlFor="editor-name">Full Name</label>
-      <input
-        id="editor-name"
-        value={name}
-        onChange={(e) => setName(e.target.value)}
-      />
-      <button
-        ref={previewBtnRef}
-        type="button"
-        onClick={() => setOpen(true)}
-      >
+      <input id="editor-name" value={name} onChange={(e) => setName(e.target.value)} />
+      <button ref={previewBtnRef} type="button" onClick={() => setOpen(true)}>
         Preview
       </button>
       <span data-testid="download-count">{downloadClicks}</span>

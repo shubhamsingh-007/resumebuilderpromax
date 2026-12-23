@@ -65,9 +65,15 @@ describe("entry-layout", () => {
   it("detects narrow columns below 60%", () => {
     expect(isColumnNarrow(59)).toBe(true);
     expect(isColumnNarrow(60)).toBe(false);
-    expect(hasNarrowResumeColumn({ columns: "one", headerPosition: "top", leftWidth: 50 })).toBe(false);
-    expect(hasNarrowResumeColumn({ columns: "two", headerPosition: "top", leftWidth: 50 })).toBe(true);
-    expect(hasNarrowResumeColumn({ columns: "two", headerPosition: "right", leftWidth: 65 })).toBe(true);
+    expect(hasNarrowResumeColumn({ columns: "one", headerPosition: "top", leftWidth: 50 })).toBe(
+      false,
+    );
+    expect(hasNarrowResumeColumn({ columns: "two", headerPosition: "top", leftWidth: 50 })).toBe(
+      true,
+    );
+    expect(hasNarrowResumeColumn({ columns: "two", headerPosition: "right", leftWidth: 65 })).toBe(
+      true,
+    );
   });
 
   it("maps typography styles including bold-italic and list glyphs", () => {

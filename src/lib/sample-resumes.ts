@@ -165,7 +165,8 @@ const SAMPLE_PROFILES: SampleResumeContent[] = [
           {
             id: "sk-3",
             group: "Cloud & DevOps",
-            items: "Kubernetes, AWS (EKS, RDS, S3, Lambda), Docker, Terraform, Prometheus, OpenTelemetry",
+            items:
+              "Kubernetes, AWS (EKS, RDS, S3, Lambda), Docker, Terraform, Prometheus, OpenTelemetry",
             visible: true,
           },
         ],
@@ -329,7 +330,8 @@ const SAMPLE_PROFILES: SampleResumeContent[] = [
           {
             id: "sk-1",
             group: "Product Strategy",
-            items: "Roadmapping, A/B Testing, Pricing & Packaging, PRDs, Go-To-Market, Customer Discovery, OKRs",
+            items:
+              "Roadmapping, A/B Testing, Pricing & Packaging, PRDs, Go-To-Market, Customer Discovery, OKRs",
             visible: true,
           },
           {
@@ -467,7 +469,8 @@ const SAMPLE_PROFILES: SampleResumeContent[] = [
             endDate: "2020-06",
             present: false,
             visible: true,
-            description: "GPA: 4.9/5.0 · Thesis: Probabilistic Load Forecasting for Renewable Microgrids.",
+            description:
+              "GPA: 4.9/5.0 · Thesis: Probabilistic Load Forecasting for Renewable Microgrids.",
           },
           {
             id: "edu-2",
@@ -478,7 +481,8 @@ const SAMPLE_PROFILES: SampleResumeContent[] = [
             endDate: "2019-05",
             present: false,
             visible: true,
-            description: "Cum Laude · GPA: 3.88/4.00 · Coursework: Statistical Inference, Optimization, Econometrics.",
+            description:
+              "Cum Laude · GPA: 3.88/4.00 · Coursework: Statistical Inference, Optimization, Econometrics.",
           },
         ],
       },
@@ -493,7 +497,8 @@ const SAMPLE_PROFILES: SampleResumeContent[] = [
           {
             id: "sk-1",
             group: "Data Science & ML",
-            items: "Python, R, SQL, PyTorch, LightGBM, scikit-learn, Time-Series Forecasting, Causal Inference",
+            items:
+              "Python, R, SQL, PyTorch, LightGBM, scikit-learn, Time-Series Forecasting, Causal Inference",
             visible: true,
           },
           {
@@ -505,7 +510,8 @@ const SAMPLE_PROFILES: SampleResumeContent[] = [
           {
             id: "sk-3",
             group: "Strategy & Modeling",
-            items: "Financial Modeling, Pricing Elasticity, Supply-Chain Optimization, Executive Storytelling",
+            items:
+              "Financial Modeling, Pricing Elasticity, Supply-Chain Optimization, Executive Storytelling",
             visible: true,
           },
         ],
@@ -541,7 +547,9 @@ const SAMPLE_PROFILES: SampleResumeContent[] = [
  */
 export function createRandomSampleContent(excludeFullName?: string): SampleResumeContent {
   const candidates = SAMPLE_PROFILES.filter(
-    (p) => !excludeFullName || p.personal.fullName.toLowerCase() !== excludeFullName.trim().toLowerCase(),
+    (p) =>
+      !excludeFullName ||
+      p.personal.fullName.toLowerCase() !== excludeFullName.trim().toLowerCase(),
   );
   const pool = candidates.length > 0 ? candidates : SAMPLE_PROFILES;
   const chosen = pool[Math.floor(Math.random() * pool.length)] ?? SAMPLE_PROFILES[0]!;

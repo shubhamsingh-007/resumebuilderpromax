@@ -14,7 +14,8 @@ const XML_ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot:
 
 function decodeXml(text: string): string {
   return text.replace(/&(#x?[0-9a-fA-F]+|\w+);/g, (whole, code: string) => {
-    if (code.startsWith("#x") || code.startsWith("#X")) return String.fromCodePoint(parseInt(code.slice(2), 16));
+    if (code.startsWith("#x") || code.startsWith("#X"))
+      return String.fromCodePoint(parseInt(code.slice(2), 16));
     if (code.startsWith("#")) return String.fromCodePoint(parseInt(code.slice(1), 10));
     return XML_ENTITIES[code] ?? whole;
   });
@@ -27,11 +28,13 @@ export function docxXmlToText(xml: string): string {
     const text = paragraph
       .replace(/<w:tab\b[^>]*\/>/g, "\t")
       .replace(/<w:(br|cr)\b[^>]*\/>/g, "\n")
-      .replace(/<w:t\b[^>]*>([^<]*)<\/w:t>/g, (_whole, inner: string) => `\u0000${inner}\u0001`)
+      .replace(/<w:t\b[^>]*>([^<]*)<\/w:t>/g, (_whole, inner: string) => `\uE000${inner}\uE001`)
       .replace(/<[^>]+>/g, "")
-      .replace(/(^|\u0001)[^\u0000\u0001\t\n]*(\u0000|$)/g, "")
-      .replace(/[\u0000\u0001]/g, "");
-    const line = decodeXml(text).replace(/[ \t]+\n/g, "\n").trimEnd();
+      .replace(/(^|\uE001)[^\uE000\uE001\t\n]*(\uE000|$)/g, "")
+      .replace(/[\uE000\uE001]/g, "");
+    const line = decodeXml(text)
+      .replace(/[ \t]+\n/g, "\n")
+      .trimEnd();
     if (line.trim()) lines.push(line);
   }
   return lines.join("\n");
@@ -81,9 +84,14 @@ async function pdfText(data: ArrayBuffer): Promise<string> {
 
 async function docxText(data: ArrayBuffer): Promise<string> {
   const { unzipSync, strFromU8 } = await import("fflate");
-  const files = unzipSync(new Uint8Array(data), { filter: (file) => file.name === "word/document.xml" });
+  const files = unzipSync(new Uint8Array(data), {
+    filter: (file) => file.name === "word/document.xml",
+  });
   const main = files["word/document.xml"];
-  if (!main) throw new ResumeImportError("This Word file could not be read. Save it as .docx or PDF and try again.");
+  if (!main)
+    throw new ResumeImportError(
+      "This Word file could not be read. Save it as .docx or PDF and try again.",
+    );
   return docxXmlToText(strFromU8(main));
 }
 
@@ -92,17 +100,24 @@ export async function extractResumeText(file: File): Promise<string> {
   const name = file.name.toLowerCase();
   let text: string;
   try {
-    if (name.endsWith(".pdf") || file.type === "application/pdf") text = await pdfText(await file.arrayBuffer());
+    if (name.endsWith(".pdf") || file.type === "application/pdf")
+      text = await pdfText(await file.arrayBuffer());
     else if (name.endsWith(".docx")) text = await docxText(await file.arrayBuffer());
     else if (name.endsWith(".doc")) {
-      throw new ResumeImportError("Older .doc files are not supported. Save it as .docx or PDF and try again.");
+      throw new ResumeImportError(
+        "Older .doc files are not supported. Save it as .docx or PDF and try again.",
+      );
     } else throw new ResumeImportError("Choose a PDF or Word (.docx) file.");
   } catch (error) {
     if (error instanceof ResumeImportError) throw error;
-    throw new ResumeImportError("This file could not be opened. Check that it is a PDF or Word (.docx) file.");
+    throw new ResumeImportError(
+      "This file could not be opened. Check that it is a PDF or Word (.docx) file.",
+    );
   }
   if (text.replace(/\s/g, "").length < IMPORT_MIN_TEXT_CHARS) {
-    throw new ResumeImportError("No text was found in this file. Scanned or image-only resumes cannot be imported.");
+    throw new ResumeImportError(
+      "No text was found in this file. Scanned or image-only resumes cannot be imported.",
+    );
   }
   return text;
 }
@@ -163,7 +178,9 @@ function cleanDate(value: unknown): string {
   const match = /^(\d{4})(?:-(\d{1,2}))?/.exec(str(value));
   if (!match) return "";
   const month = match[2] ? Number(match[2]) : 0;
-  return month >= 1 && month <= 12 ? `${match[1]}-${String(month).padStart(2, "0")}` : (match[1] ?? "");
+  return month >= 1 && month <= 12
+    ? `${match[1]}-${String(month).padStart(2, "0")}`
+    : (match[1] ?? "");
 }
 
 /** Turns the AI's reading of a resume file into the personal details and sections of a resume. */
@@ -191,7 +208,12 @@ export function importedToContent(raw: unknown, stamp: string) {
   });
 
   const summary = str(data.summary);
-  if (summary) sections.push({ ...base(0, "summary", "summary", "Summary"), summaryText: summary, summaryVisible: true });
+  if (summary)
+    sections.push({
+      ...base(0, "summary", "summary", "Summary"),
+      summaryText: summary,
+      summaryVisible: true,
+    });
 
   (Array.isArray(data.sections) ? data.sections : []).forEach((section, position) => {
     const index = position + 1;
@@ -203,11 +225,20 @@ export function importedToContent(raw: unknown, stamp: string) {
 
     if (LIST_KINDS.has(kind)) {
       const skills = groups
-        .map((group, g) => ({ id: `sk-${stamp}-${index}-${g}`, group: str(group?.name) || title, items: str(group?.items), visible: true }))
+        .map((group, g) => ({
+          id: `sk-${stamp}-${index}-${g}`,
+          group: str(group?.name) || title,
+          items: str(group?.items),
+          visible: true,
+        }))
         .filter((group) => group.items);
       // A list written as separate entries still ends up as one comma-separated group.
-      const loose = entries.map((entry) => str(entry?.heading)).filter(Boolean).join(", ");
-      if (loose) skills.push({ id: `sk-${stamp}-${index}-e`, group: title, items: loose, visible: true });
+      const loose = entries
+        .map((entry) => str(entry?.heading))
+        .filter(Boolean)
+        .join(", ");
+      if (loose)
+        skills.push({ id: `sk-${stamp}-${index}-e`, group: title, items: loose, visible: true });
       if (skills.length > 0) sections.push({ ...base(index, "skills", kind, title), skills });
       return;
     }

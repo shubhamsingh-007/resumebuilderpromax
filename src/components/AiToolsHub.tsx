@@ -79,9 +79,7 @@ export function AiToolsHub({ badges, onSelectTool, locked = false }: AiToolsHubP
   return (
     <div data-testid="ai-tools-hub" className="space-y-3">
       <div>
-        <h2 className="text-base font-extrabold text-[#18152B]">
-          What would you like to improve?
-        </h2>
+        <h2 className="text-base font-extrabold text-[#18152B]">What would you like to improve?</h2>
         <p className="text-xs text-slate-500 mt-0.5">
           {locked
             ? "Connect your AI key above to unlock these tools."

@@ -36,21 +36,31 @@ const ENTRY_LIST_TYPES = ["certifications", "courses", "awards"];
 export function sectionControls(type: string): SectionControls {
   const none: SectionControls = { summary: false, formats: [], order: null, promotions: false };
   if (type === "summary") return { ...none, summary: true };
-  if (type === "skills") return { ...none, formats: ["grid", "rows", "compact", "bubble", "level"] };
+  if (type === "skills")
+    return { ...none, formats: ["grid", "rows", "compact", "bubble", "level"] };
   if (type === "experience" || type === "internship") {
     return {
       ...none,
-      order: { label: "Title/Subtitle Order", titleFirst: "Job Title – Employer", orgFirst: "Employer – Job Title" },
+      order: {
+        label: "Title/Subtitle Order",
+        titleFirst: "Job Title – Employer",
+        orgFirst: "Employer – Job Title",
+      },
       promotions: true,
     };
   }
   if (type === "education") {
     return {
       ...none,
-      order: { label: "Title & Subtitle Order", titleFirst: "Degree, School", orgFirst: "School, Degree" },
+      order: {
+        label: "Title & Subtitle Order",
+        titleFirst: "Degree, School",
+        orgFirst: "School, Degree",
+      },
     };
   }
-  if (ENTRY_LIST_TYPES.includes(type)) return { ...none, formats: ["grid", "rows", "compact", "bubble"] };
+  if (ENTRY_LIST_TYPES.includes(type))
+    return { ...none, formats: ["grid", "rows", "compact", "bubble"] };
   return none;
 }
 
@@ -59,7 +69,11 @@ export function hasSectionControls(type: string): boolean {
   return controls.summary || controls.formats.length > 0 || controls.order !== null;
 }
 
-const LEGACY_SKILL_FORMATS: Record<string, ListFormat> = { inline: "rows", pills: "bubble", grid: "grid" };
+const LEGACY_SKILL_FORMATS: Record<string, ListFormat> = {
+  inline: "rows",
+  pills: "bubble",
+  grid: "grid",
+};
 
 /** A section's settings with defaults filled in; older resumes keep their resume-wide skills display. */
 export function resolveSectionOptions(

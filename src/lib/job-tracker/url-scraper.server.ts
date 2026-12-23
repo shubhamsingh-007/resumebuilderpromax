@@ -39,7 +39,12 @@ function hextetsToIPv4(hi: number, lo: number): string {
 }
 
 function expandIPv6(raw: string): number[] | null {
-  const cleaned = (raw.toLowerCase().replace(/^\[|\]$/g, "").split("%")[0] ?? "").trim();
+  const cleaned = (
+    raw
+      .toLowerCase()
+      .replace(/^\[|\]$/g, "")
+      .split("%")[0] ?? ""
+  ).trim();
   if (!cleaned) return null;
 
   let working = cleaned;
@@ -207,7 +212,9 @@ export async function resolveHostViaDoh(
         if (!res.ok) return [] as string[];
         const body = (await res.json()) as DohJsonResponse;
         if (!Array.isArray(body.Answer)) return [] as string[];
-        return body.Answer.filter((a) => (a.type === 1 || a.type === 28) && typeof a.data === "string")
+        return body.Answer.filter(
+          (a) => (a.type === 1 || a.type === 28) && typeof a.data === "string",
+        )
           .map((a) => a.data!.trim())
           .filter(Boolean);
       }),
@@ -225,7 +232,10 @@ export async function assertResolvedHostIsPublic(
     dohFetch?: typeof fetch;
   },
 ): Promise<void> {
-  const cleanHost = hostname.toLowerCase().replace(/^\[|\]$/g, "").replace(/\.$/, "");
+  const cleanHost = hostname
+    .toLowerCase()
+    .replace(/^\[|\]$/g, "")
+    .replace(/\.$/, "");
   if (isIpLiteral(cleanHost)) {
     if (isPrivateIpAddress(cleanHost)) {
       throw new Error("Blocked request to a private or internal network address.");
@@ -302,7 +312,8 @@ function stripHtmlTags(html: string): string {
 
 function inferWorkMode(text: string): WorkMode {
   const lower = text.toLowerCase();
-  if (/\b(telecommute|fully remote|100% remote|work from home|remote)\b/.test(lower)) return "remote";
+  if (/\b(telecommute|fully remote|100% remote|work from home|remote)\b/.test(lower))
+    return "remote";
   if (/\bhybrid\b/.test(lower)) return "hybrid";
   if (/\b(on-?site|in-?office|in person)\b/.test(lower)) return "onsite";
   return "unspecified";
@@ -407,7 +418,10 @@ export function parseJobHtml(html: string, sourceUrl: string): ScrapedJobDraft {
       location = extractLocationFromJsonLd(posting);
       if (posting["jobLocationType"] === "TELECOMMUTE") {
         workMode = "remote";
-      } else if (typeof posting["applicantLocationRequirements"] === "object" && posting["applicantLocationRequirements"] !== null) {
+      } else if (
+        typeof posting["applicantLocationRequirements"] === "object" &&
+        posting["applicantLocationRequirements"] !== null
+      ) {
         workMode = inferWorkMode(JSON.stringify(posting["applicantLocationRequirements"]));
       }
       const empType = posting["employmentType"];
@@ -428,8 +442,11 @@ export function parseJobHtml(html: string, sourceUrl: string): ScrapedJobDraft {
 
   // 2. Fallback to OpenGraph / meta / <title>
   if (!title) {
-    const ogTitle = extractMetaContent(html, "og:title") || extractMetaContent(html, "twitter:title");
-    const docTitle = decodeHtmlEntities(html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? "").trim();
+    const ogTitle =
+      extractMetaContent(html, "og:title") || extractMetaContent(html, "twitter:title");
+    const docTitle = decodeHtmlEntities(
+      html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? "",
+    ).trim();
     const rawTitle = ogTitle || docTitle;
     if (rawTitle) {
       // Split patterns like "Senior Engineer - Acme Corp | Lever" or "Engineer at Acme"
@@ -438,7 +455,10 @@ export function parseJobHtml(html: string, sourceUrl: string): ScrapedJobDraft {
         title = atMatch[1].trim();
         if (!company) company = atMatch[2].trim();
       } else {
-        const parts = rawTitle.split(/\s+[|–—-]\s+/).map((p) => p.trim()).filter(Boolean);
+        const parts = rawTitle
+          .split(/\s+[|–—-]\s+/)
+          .map((p) => p.trim())
+          .filter(Boolean);
         title = parts[0] ?? rawTitle;
         const secondPart = parts[1];
         if (!company && secondPart) company = secondPart;
@@ -505,9 +525,10 @@ async function readLimitedText(response: Response, maxBytes: number): Promise<st
   const combined = new Uint8Array(total > maxBytes ? maxBytes : total);
   let offset = 0;
   for (const chunk of chunks) {
-    const slice = offset + chunk.byteLength > combined.byteLength
-      ? chunk.subarray(0, combined.byteLength - offset)
-      : chunk;
+    const slice =
+      offset + chunk.byteLength > combined.byteLength
+        ? chunk.subarray(0, combined.byteLength - offset)
+        : chunk;
     combined.set(slice, offset);
     offset += slice.byteLength;
     if (offset >= combined.byteLength) break;
@@ -557,7 +578,9 @@ export async function scrapeJobPostingUrl(rawUrl: string): Promise<ScrapedJobDra
       if (response.status >= 300 && response.status < 400) {
         const locationHeader = response.headers.get("location");
         if (!locationHeader || hop === MAX_REDIRECTS) {
-          return fallback("The job page redirected too many times. You can fill in the details manually.");
+          return fallback(
+            "The job page redirected too many times. You can fill in the details manually.",
+          );
         }
         currentUrl = validatePublicHttpUrl(new URL(locationHeader, currentUrl).toString());
         continue;
@@ -573,13 +596,20 @@ export async function scrapeJobPostingUrl(rawUrl: string): Promise<ScrapedJobDra
 
     const contentType = (response.headers.get("content-type") ?? "").toLowerCase();
     if (!contentType.includes("text/html") && !contentType.includes("application/xhtml")) {
-      return fallback("This URL does not appear to be an HTML job page. Enter the details manually below.");
+      return fallback(
+        "This URL does not appear to be an HTML job page. Enter the details manually below.",
+      );
     }
 
     const html = await readLimitedText(response, MAX_RESPONSE_BYTES);
     return parseJobHtml(html, initialUrl.toString());
   } catch (err) {
-    if (err instanceof Error && (err.message.includes("Private") || err.message.includes("Blocked") || err.message.includes("valid"))) {
+    if (
+      err instanceof Error &&
+      (err.message.includes("Private") ||
+        err.message.includes("Blocked") ||
+        err.message.includes("valid"))
+    ) {
       throw err;
     }
     return fallback(

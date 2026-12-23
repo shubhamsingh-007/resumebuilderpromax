@@ -45,7 +45,10 @@ export function AppSidebar({
         </Link>
 
         {/* Primary navigation */}
-        <nav aria-label="Main navigation" className="flex items-center gap-1 sm:gap-1.5 min-w-0 lg:flex-col lg:items-stretch lg:gap-1">
+        <nav
+          aria-label="Main navigation"
+          className="flex items-center gap-1 sm:gap-1.5 min-w-0 lg:flex-col lg:items-stretch lg:gap-1"
+        >
           {active === "resume" ? (
             <button
               type="button"

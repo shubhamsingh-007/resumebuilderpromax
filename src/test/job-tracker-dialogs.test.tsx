@@ -139,7 +139,9 @@ describe("StageManagerDialog (F-13)", () => {
 describe("JobDetailSheet (F-13)", () => {
   function renderSheet(overrides?: {
     loadDetail?: (jobId: string) => Promise<JobDetailBundle>;
-    onUpdateJob?: (patch: Record<string, unknown> & { id: string }) => Promise<JobDetailBundle["job"]>;
+    onUpdateJob?: (
+      patch: Record<string, unknown> & { id: string },
+    ) => Promise<JobDetailBundle["job"]>;
     refreshToken?: number;
   }) {
     const bundle = makeBundle();
@@ -177,7 +179,9 @@ describe("JobDetailSheet (F-13)", () => {
     fireEvent.change(titleInput, { target: { value: "   " } });
     fireEvent.click(screen.getByRole("button", { name: /Save Changes/i }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("Job title and company are required.");
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Job title and company are required.",
+    );
     expect(onUpdateJob).not.toHaveBeenCalled();
   });
 
@@ -230,6 +234,8 @@ describe("JobDetailSheet (F-13)", () => {
     await waitFor(() => {
       expect(loadDetail).toHaveBeenCalledTimes(2);
     });
-    expect((screen.getByLabelText("Notes") as HTMLTextAreaElement).value).toBe("My unsaved draft notes");
+    expect((screen.getByLabelText("Notes") as HTMLTextAreaElement).value).toBe(
+      "My unsaved draft notes",
+    );
   });
 });

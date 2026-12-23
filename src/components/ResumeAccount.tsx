@@ -76,7 +76,10 @@ export function AccountDialog({
     try {
       const address = email.trim();
       if (mode === "login") {
-        const { error: failure } = await supabase.auth.signInWithPassword({ email: address, password });
+        const { error: failure } = await supabase.auth.signInWithPassword({
+          email: address,
+          password,
+        });
         if (failure) throw failure;
         setPassword("");
         onOpenChange(false);
@@ -92,7 +95,8 @@ export function AccountDialog({
         if (failure) throw failure;
         setPassword("");
         if (data.session) onOpenChange(false);
-        else setNotice("Check your email and click the link we sent to finish creating your account.");
+        else
+          setNotice("Check your email and click the link we sent to finish creating your account.");
       } else {
         const { error: failure } = await supabase.auth.resetPasswordForEmail(address, {
           redirectTo: `${window.location.origin}/reset-password`,
@@ -101,7 +105,9 @@ export function AccountDialog({
         setNotice("If that email has an account, a link to set a new password is on its way.");
       }
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "Something went wrong. Please try again.");
+      setError(
+        failure instanceof Error ? failure.message : "Something went wrong. Please try again.",
+      );
     } finally {
       setBusy(false);
     }
@@ -180,15 +186,27 @@ export function AccountDialog({
         <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
           {mode === "login" ? (
             <>
-              <button type="button" className="underline underline-offset-4" onClick={() => switchMode("signup")}>
+              <button
+                type="button"
+                className="underline underline-offset-4"
+                onClick={() => switchMode("signup")}
+              >
                 Create an account
               </button>
-              <button type="button" className="text-muted-foreground underline underline-offset-4" onClick={() => switchMode("forgot")}>
+              <button
+                type="button"
+                className="text-muted-foreground underline underline-offset-4"
+                onClick={() => switchMode("forgot")}
+              >
                 Forgot password?
               </button>
             </>
           ) : (
-            <button type="button" className="underline underline-offset-4" onClick={() => switchMode("login")}>
+            <button
+              type="button"
+              className="underline underline-offset-4"
+              onClick={() => switchMode("login")}
+            >
               Back to log in
             </button>
           )}
@@ -241,7 +259,9 @@ export function AccountButton({
       <DropdownMenuContent align="end" className="w-64">
         <DropdownMenuLabel className="truncate">
           {user.name || user.email}
-          {user.name && <span className="block truncate text-xs font-normal text-slate-400">{user.email}</span>}
+          {user.name && (
+            <span className="block truncate text-xs font-normal text-slate-400">{user.email}</span>
+          )}
         </DropdownMenuLabel>
         <p className="px-2.5 pb-1.5 text-xs text-slate-400">{ACCOUNT_STATUS_TEXT[status]}</p>
         <DropdownMenuSeparator />

@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { domToMarkdown, markdownToHtml, parseInlineMarks, runsToMarkdown, safeLink, textParagraphs } from "@/lib/rich-text";
+import {
+  domToMarkdown,
+  markdownToHtml,
+  parseInlineMarks,
+  runsToMarkdown,
+  safeLink,
+  textParagraphs,
+} from "@/lib/rich-text";
 
 const fromHtml = (html: string) => {
   const el = document.createElement("div");
@@ -8,19 +15,28 @@ const fromHtml = (html: string) => {
 };
 
 describe("resume text formatting", () => {
-  it.each(["left", "center", "right", "justify"])("preserves %s paragraph alignment through reload", (align) => {
-    const stored = fromHtml(`<div style="text-align:${align}"><b>First</b> paragraph</div><div>Second</div>`);
-    const restored = document.createElement("div");
-    restored.innerHTML = markdownToHtml(stored);
-    const paragraphs = textParagraphs(parseInlineMarks(domToMarkdown(restored)));
-    expect(paragraphs[0]?.align).toBe(align);
-    expect(paragraphs[0]?.runs.map((r) => r.text).join("")).toBe("First paragraph");
-    expect(paragraphs[1]?.align).toBe("left");
-  });
+  it.each(["left", "center", "right", "justify"])(
+    "preserves %s paragraph alignment through reload",
+    (align) => {
+      const stored = fromHtml(
+        `<div style="text-align:${align}"><b>First</b> paragraph</div><div>Second</div>`,
+      );
+      const restored = document.createElement("div");
+      restored.innerHTML = markdownToHtml(stored);
+      const paragraphs = textParagraphs(parseInlineMarks(domToMarkdown(restored)));
+      expect(paragraphs[0]?.align).toBe(align);
+      expect(paragraphs[0]?.runs.map((r) => r.text).join("")).toBe("First paragraph");
+      expect(paragraphs[1]?.align).toBe("left");
+    },
+  );
 
   it("preserves and edits links without losing text formatting", () => {
     const stored = fromHtml('<a href="https://example.com"><b>Portfolio</b></a> plain');
-    expect(parseInlineMarks(stored)[0]).toMatchObject({ text: "Portfolio", bold: true, href: "https://example.com/" });
+    expect(parseInlineMarks(stored)[0]).toMatchObject({
+      text: "Portfolio",
+      bold: true,
+      href: "https://example.com/",
+    });
     const restored = document.createElement("div");
     restored.innerHTML = markdownToHtml(stored);
     restored.querySelector("a")!.href = "https://example.org/new";
@@ -31,21 +47,35 @@ describe("resume text formatting", () => {
     expect(safeLink("javascript:alert(1)")).toBeNull();
     expect(safeLink("data:text/html,hello")).toBeNull();
     expect(safeLink("mailto:person@example.com")).toBe("mailto:person@example.com");
-    const html = markdownToHtml(runsToMarkdown([{ text: '<img src=x onerror=alert(1)>', bold: false, italic: false, href: "https://example.com" }]));
+    const html = markdownToHtml(
+      runsToMarkdown([
+        {
+          text: "<img src=x onerror=alert(1)>",
+          bold: false,
+          italic: false,
+          href: "https://example.com",
+        },
+      ]),
+    );
     expect(html).not.toContain("<img");
   });
   it("stores selected underlined text and preserves it through reload with bold and italic", () => {
     const text = "Led <u>***12 releases***</u> successfully";
-    expect(fromHtml('Led <u><b><i>12 releases</i></b></u> successfully')).toBe(text);
+    expect(fromHtml("Led <u><b><i>12 releases</i></b></u> successfully")).toBe(text);
     expect(fromHtml(markdownToHtml(text))).toBe(text);
-    expect(parseInlineMarks(text)[1]).toEqual({ text: "12 releases", bold: true, italic: true, underline: true });
+    expect(parseInlineMarks(text)[1]).toEqual({
+      text: "12 releases",
+      bold: true,
+      italic: true,
+      underline: true,
+    });
   });
 
   it("keeps underline on for typed text until toggled off", () => {
-    expect(fromHtml('<u>first<span style="text-decoration-line: underline"> next</span></u> plain'))
-      .toBe("<u>first next</u> plain");
-    expect(fromHtml('<span style="text-decoration: underline">typed</span>'))
-      .toBe("<u>typed</u>");
+    expect(
+      fromHtml('<u>first<span style="text-decoration-line: underline"> next</span></u> plain'),
+    ).toBe("<u>first next</u> plain");
+    expect(fromHtml('<span style="text-decoration: underline">typed</span>')).toBe("<u>typed</u>");
   });
 
   it("reads bold, italic and bold-italic markers", () => {

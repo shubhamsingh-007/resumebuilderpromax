@@ -88,7 +88,11 @@ export function AddContentDialog({
               disabled={importing}
               className="flex shrink-0 items-center gap-1.5 rounded-[10px] bg-[#18152B] hover:bg-[#272245] px-3.5 py-2 text-xs font-semibold text-white transition-colors cursor-pointer disabled:opacity-60"
             >
-              {importing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
+              {importing ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Upload className="h-3.5 w-3.5" />
+              )}
               {importing ? "Reading…" : "Import resume"}
             </button>
           </div>
@@ -107,7 +111,10 @@ export function AddContentDialog({
               }`}
             >
               <span className="flex items-center gap-2 text-sm font-semibold text-[#18152B]">
-                <SectionIcon kind={option.id} className="h-4 w-4 shrink-0 text-slate-600 group-hover:text-[#5B45FF] transition-colors" />
+                <SectionIcon
+                  kind={option.id}
+                  className="h-4 w-4 shrink-0 text-slate-600 group-hover:text-[#5B45FF] transition-colors"
+                />
                 {option.title}
               </span>
               <span className="mt-1.5 block text-xs leading-relaxed text-slate-600">
@@ -146,7 +153,10 @@ export function ScaledPage({ children }: { children: ReactNode }) {
       inert
     >
       {scale > 0 && (
-        <div className="absolute left-0 top-0 origin-top-left" style={{ width: PAGE_WIDTH_PX, transform: `scale(${scale})` }}>
+        <div
+          className="absolute left-0 top-0 origin-top-left"
+          style={{ width: PAGE_WIDTH_PX, transform: `scale(${scale})` }}
+        >
           {children}
         </div>
       )}
@@ -186,11 +196,15 @@ export function StartScreen<T extends StartTemplate>({
   onClose?: () => void;
 }) {
   const [filter, setFilter] = useState("All Templates");
-  const shown = templates.filter((t) => filter === "All Templates" || t.categories.includes(filter));
+  const shown = templates.filter(
+    (t) => filter === "All Templates" || t.categories.includes(filter),
+  );
 
   const account = userName ? (
     <div className="flex items-center gap-2 lg:flex-col lg:items-stretch">
-      <p className="min-w-0 truncate text-xs text-slate-600 max-lg:hidden">Signed in as {userName}</p>
+      <p className="min-w-0 truncate text-xs text-slate-600 max-lg:hidden">
+        Signed in as {userName}
+      </p>
       <button
         type="button"
         onClick={onLogout}
@@ -219,7 +233,10 @@ export function StartScreen<T extends StartTemplate>({
   );
 
   return (
-    <div className="no-print fixed inset-0 h-dvh z-[45] flex flex-col bg-[#FBF8F6] text-[#18152B] lg:flex-row" data-testid="start-screen">
+    <div
+      className="no-print fixed inset-0 h-dvh z-[45] flex flex-col bg-[#FBF8F6] text-[#18152B] lg:flex-row"
+      data-testid="start-screen"
+    >
       <aside className="flex shrink-0 items-center justify-between gap-3 border-b border-[#ECE7E4] bg-[#EFECE7] px-4 py-3 pt-safe lg:w-60 lg:flex-col lg:items-stretch lg:border-b-0 lg:border-r lg:px-4 lg:py-6">
         <div className="lg:space-y-6">
           <div className="flex items-center gap-2.5 px-1.5">
@@ -306,7 +323,11 @@ export function StartScreen<T extends StartTemplate>({
                 disabled={importing}
                 className="flex h-9 items-center gap-2 rounded-[10px] border border-slate-200 bg-white px-4 text-sm font-semibold text-[#18152B] shadow-xs transition-colors hover:bg-[#F3F2F7] cursor-pointer disabled:opacity-60"
               >
-                {importing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
+                {importing ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Upload className="h-4 w-4" />
+                )}
                 {importing ? "Reading your resume…" : "Import existing resume"}
               </button>
               <p className="text-[11px] text-slate-400">Import works with {IMPORT_HINT} files.</p>

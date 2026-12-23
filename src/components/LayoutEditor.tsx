@@ -135,18 +135,10 @@ function HeaderPositionTile({
             : "border-slate-200 group-hover:border-slate-300"
         }`}
       >
-        <div
-          className={`${fill} ${
-            position === "top" ? "w-full h-[42%]" : "w-[46%] h-full"
-          }`}
-        />
+        <div className={`${fill} ${position === "top" ? "w-full h-[42%]" : "w-[46%] h-full"}`} />
         <div className="flex-1 bg-white" />
       </div>
-      <span
-        className={`text-xs font-semibold ${
-          active ? "text-[#18152B]" : "text-slate-600"
-        }`}
-      >
+      <span className={`text-xs font-semibold ${active ? "text-[#18152B]" : "text-slate-600"}`}>
         {label}
       </span>
     </button>
@@ -436,7 +428,9 @@ export function LayoutEditor<T extends LayoutEditorSection>({
         const nextLeft = leftIds.filter((id) => id !== activeKey);
         const nextRight = rightIds.filter((id) => id !== activeKey);
         const targetList = targetCol === "left" ? nextLeft : nextRight;
-        const overIndex = overKey.startsWith("col:") ? targetList.length : targetList.indexOf(overKey);
+        const overIndex = overKey.startsWith("col:")
+          ? targetList.length
+          : targetList.indexOf(overKey);
         const insertAt = overIndex < 0 ? targetList.length : overIndex;
         targetList.splice(insertAt, 0, activeKey);
         onChangeSections(applyTwoColumnOrder(sections, nextLeft, nextRight));
@@ -551,10 +545,12 @@ export function LayoutEditor<T extends LayoutEditorSection>({
 
         <DndContext
           sensors={sensors}
-          collisionDetection={((args) => {
-            const pointerHits = pointerWithin(args);
-            return pointerHits.length > 0 ? pointerHits : closestCorners(args);
-          }) as CollisionDetection}
+          collisionDetection={
+            ((args) => {
+              const pointerHits = pointerWithin(args);
+              return pointerHits.length > 0 ? pointerHits : closestCorners(args);
+            }) as CollisionDetection
+          }
           onDragStart={handleDragStart}
           onDragEnd={handleDragEnd}
           onDragCancel={() => setActiveId(null)}
@@ -563,7 +559,10 @@ export function LayoutEditor<T extends LayoutEditorSection>({
           {layout.columns === "one" && (
             <div className="space-y-1.5">
               <PersonalDetailsLockedCard />
-              <SortableContext items={allRows.map((r) => r.id)} strategy={verticalListSortingStrategy}>
+              <SortableContext
+                items={allRows.map((r) => r.id)}
+                strategy={verticalListSortingStrategy}
+              >
                 {allRows.map((row) => {
                   const sec = byId.get(row.sectionId);
                   if (!sec) return null;
@@ -632,7 +631,10 @@ export function LayoutEditor<T extends LayoutEditorSection>({
 
           {/* MIX COLUMNS */}
           {layout.columns === "mix" && (
-            <SortableContext items={allRows.map((r) => r.id)} strategy={verticalListSortingStrategy}>
+            <SortableContext
+              items={allRows.map((r) => r.id)}
+              strategy={verticalListSortingStrategy}
+            >
               <div className="space-y-2">
                 {/* Header row in Mix mode */}
                 {layout.headerPosition === "top" ? (
@@ -833,7 +835,10 @@ export function LayoutEditor<T extends LayoutEditorSection>({
           </div>
           <div className="grid grid-cols-2 gap-2.5">
             <div>
-              <div className="text-[11px] font-semibold text-slate-600 mb-1" data-testid="left-width-label">
+              <div
+                className="text-[11px] font-semibold text-slate-600 mb-1"
+                data-testid="left-width-label"
+              >
                 Left {layout.leftWidth}%
               </div>
               <button
@@ -848,7 +853,10 @@ export function LayoutEditor<T extends LayoutEditorSection>({
               </button>
             </div>
             <div>
-              <div className="text-[11px] font-semibold text-slate-600 mb-1" data-testid="right-width-label">
+              <div
+                className="text-[11px] font-semibold text-slate-600 mb-1"
+                data-testid="right-width-label"
+              >
                 Right {rightWidth}%
               </div>
               <button

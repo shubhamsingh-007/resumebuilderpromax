@@ -345,9 +345,7 @@ export function ByokSettingsCard({
       )}
 
       {open && (
-        <div className="px-4 pb-4 pt-3 border-t border-slate-100 bg-[#FAF9FC]">
-          {formFields}
-        </div>
+        <div className="px-4 pb-4 pt-3 border-t border-slate-100 bg-[#FAF9FC]">{formFields}</div>
       )}
     </div>
   );

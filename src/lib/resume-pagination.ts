@@ -166,7 +166,7 @@ export function usePagedLayout(
       observedRef.current.add(el);
       observer.observe(el);
     });
-  }, [pageHeight, gap, marginTop, marginBottom, layoutKey]);
+  }, [ref, pageHeight, gap, marginTop, marginBottom, layoutKey]);
 
   return pages;
 }

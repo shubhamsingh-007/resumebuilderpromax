@@ -133,12 +133,16 @@ export function moveJobInBoard(
 
   const clampedIndex = Math.max(0, Math.min(targetIndex, destCards.length));
   const updatedMoving: JobCard = { ...moving, stage_id: targetStageId };
-  const nextDest = [...destCards.slice(0, clampedIndex), updatedMoving, ...destCards.slice(clampedIndex)].map(
-    (card, idx) => ({ ...card, position: idx }),
-  );
+  const nextDest = [
+    ...destCards.slice(0, clampedIndex),
+    updatedMoving,
+    ...destCards.slice(clampedIndex),
+  ].map((card, idx) => ({ ...card, position: idx }));
 
   const nextSource =
-    sourceStageId === targetStageId ? [] : sourceCards.map((card, idx) => ({ ...card, position: idx }));
+    sourceStageId === targetStageId
+      ? []
+      : sourceCards.map((card, idx) => ({ ...card, position: idx }));
 
   const changedById = new Map<string, JobCard>();
   for (const card of [...nextSource, ...nextDest]) {
@@ -179,7 +183,12 @@ export function planStageDeletion(
     return { ok: false, error: "Stage not found.", migratedUpdates: [], remainingStages: [] };
   }
   if (stages.length <= 1) {
-    return { ok: false, error: "You must keep at least one stage.", migratedUpdates: [], remainingStages: [] };
+    return {
+      ok: false,
+      error: "You must keep at least one stage.",
+      migratedUpdates: [],
+      remainingStages: [],
+    };
   }
 
   const cardsInStage = jobs
@@ -199,7 +208,12 @@ export function planStageDeletion(
     }
     const targetExists = stages.some((s) => s.id === targetStageId);
     if (!targetExists) {
-      return { ok: false, error: "Destination stage not found.", migratedUpdates: [], remainingStages: [] };
+      return {
+        ok: false,
+        error: "Destination stage not found.",
+        migratedUpdates: [],
+        remainingStages: [],
+      };
     }
 
     const existingTargetMax = jobs
@@ -241,8 +255,12 @@ export function createImmutableResumeSnapshotPayload(resume: {
   const cloned = JSON.parse(JSON.stringify(resume)) as Record<string, unknown>;
   return {
     resume_id: String(resume.id),
-    resume_name: typeof resume.name === "string" && resume.name.trim() ? resume.name.trim() : "Untitled Resume",
-    resume_revision: typeof resume.revision === "number" && resume.revision >= 1 ? resume.revision : 1,
+    resume_name:
+      typeof resume.name === "string" && resume.name.trim()
+        ? resume.name.trim()
+        : "Untitled Resume",
+    resume_revision:
+      typeof resume.revision === "number" && resume.revision >= 1 ? resume.revision : 1,
     snapshot_data: cloned,
   };
 }
@@ -307,7 +325,10 @@ export function filterAndSortJobs(jobs: readonly JobCard[], filters: BoardFilter
     const isArchived = Boolean(job.archived_at);
     if (filters.showArchived ? !isArchived : isArchived) return false;
     if (filters.stageId !== "all" && job.stage_id !== filters.stageId) return false;
-    if (filters.company !== "all" && normalizeTextKey(job.company) !== normalizeTextKey(filters.company)) {
+    if (
+      filters.company !== "all" &&
+      normalizeTextKey(job.company) !== normalizeTextKey(filters.company)
+    ) {
       return false;
     }
     if (filters.resumeId !== "all" && job.latest_snapshot?.resume_id !== filters.resumeId) {
@@ -320,7 +341,8 @@ export function filterAndSortJobs(jobs: readonly JobCard[], filters: BoardFilter
     if (filters.dateTo && relevantDate > filters.dateTo) return false;
 
     if (q) {
-      const haystack = `${job.title} ${job.company} ${job.location} ${job.source_name} ${job.notes}`.toLowerCase();
+      const haystack =
+        `${job.title} ${job.company} ${job.location} ${job.source_name} ${job.notes}`.toLowerCase();
       if (!haystack.includes(q)) return false;
     }
     return true;
@@ -331,7 +353,10 @@ export function filterAndSortJobs(jobs: readonly JobCard[], filters: BoardFilter
       case "updated_desc":
         return b.updated_at.localeCompare(a.updated_at);
       case "applied_desc":
-        return (b.date_applied ?? "").localeCompare(a.date_applied ?? "") || b.created_at.localeCompare(a.created_at);
+        return (
+          (b.date_applied ?? "").localeCompare(a.date_applied ?? "") ||
+          b.created_at.localeCompare(a.created_at)
+        );
       case "priority_desc":
         return PRIORITY_RANK[b.priority] - PRIORITY_RANK[a.priority] || a.position - b.position;
       case "company_asc":
@@ -399,16 +424,23 @@ export function verifyAttachmentMagicBytes(
           return { ok: false, error: "Plain text files cannot contain binary data." };
         }
       }
-      const head = new TextDecoder("utf-8", { fatal: false }).decode(bytes.subarray(0, 512)).trimStart().toLowerCase();
+      const head = new TextDecoder("utf-8", { fatal: false })
+        .decode(bytes.subarray(0, 512))
+        .trimStart()
+        .toLowerCase();
       if (/^<(?:!doctype\s+html|html|script|svg|iframe|object|embed)\b/.test(head)) {
-        return { ok: false, error: "HTML or script markup cannot be uploaded as a plain text file." };
+        return {
+          ok: false,
+          error: "HTML or script markup cannot be uploaded as a plain text file.",
+        };
       }
       return { ok: true };
     }
     default:
       return {
         ok: false,
-        error: "Unsupported file type. Allowed: PDF, Word (.doc/.docx), plain text, PNG, JPG, and WebP.",
+        error:
+          "Unsupported file type. Allowed: PDF, Word (.doc/.docx), plain text, PNG, JPG, and WebP.",
       };
   }
 }
@@ -428,11 +460,15 @@ export function validateAttachmentUpload(params: {
   if (!(ATTACHMENT_ALLOWED_MIME_TYPES as readonly string[]).includes(mimeType)) {
     return {
       ok: false,
-      error: "Unsupported file type. Allowed: PDF, Word (.doc/.docx), plain text, PNG, JPG, and WebP.",
+      error:
+        "Unsupported file type. Allowed: PDF, Word (.doc/.docx), plain text, PNG, JPG, and WebP.",
     };
   }
   if (currentUserBytes + sizeBytes > ATTACHMENT_MAX_USER_BYTES) {
-    return { ok: false, error: "Uploading this file would exceed your 50 MB attachment storage cap." };
+    return {
+      ok: false,
+      error: "Uploading this file would exceed your 50 MB attachment storage cap.",
+    };
   }
   return { ok: true };
 }

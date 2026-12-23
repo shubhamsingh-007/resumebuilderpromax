@@ -14,7 +14,10 @@ import {
 } from "@/lib/resume-cloud";
 
 const resume = (id: string, name: string): StoredResume => ({ id, name });
-const saved = (id: string, name: string, revision = 1): AccountResume => ({ resume: resume(id, name), revision });
+const saved = (id: string, name: string, revision = 1): AccountResume => ({
+  resume: resume(id, name),
+  revision,
+});
 const fingerprint = (r: StoredResume) => hashText(JSON.stringify(r));
 const knownAs = (r: StoredResume, revision = 1): KnownEntry => ({ revision, hash: fingerprint(r) });
 const never = () => false;
@@ -53,7 +56,13 @@ describe("signing in", () => {
   it("keeps the untouched sample for a brand-new account only", () => {
     const sample = resume("sample", "Sample");
     const pristine = () => true;
-    const fresh = reconcileResumes({ cloud: [], local: [sample], localOwner: "guest", isPristine: pristine, suffix: "x" });
+    const fresh = reconcileResumes({
+      cloud: [],
+      local: [sample],
+      localOwner: "guest",
+      isPristine: pristine,
+      suffix: "x",
+    });
     expect(fresh.resumes).toEqual([sample]);
     const existing = reconcileResumes({
       cloud: [saved("saved", "Saved")],
@@ -103,7 +112,9 @@ describe("the same account on more than one device", () => {
   });
 
   it("keeps an unsaved change made here when the account has not changed", () => {
-    const result = run([saved("r1", "Original")], [resume("r1", "Changed here")], { r1: knownAs(base) });
+    const result = run([saved("r1", "Original")], [resume("r1", "Changed here")], {
+      r1: knownAs(base),
+    });
     expect(names(result.resumes)).toEqual(["Changed here"]);
     expect(result.conflicts).toEqual([]);
     expect(planSync(result.synced, result.resumes).upserts.map((r) => r.id)).toEqual(["r1"]);
@@ -117,14 +128,18 @@ describe("the same account on more than one device", () => {
   });
 
   it("keeps a resume made here that never reached the account", () => {
-    const result = run([saved("r1", "Original")], [resume("fresh", "Made offline"), base], { r1: knownAs(base) });
+    const result = run([saved("r1", "Original")], [resume("fresh", "Made offline"), base], {
+      r1: knownAs(base),
+    });
     expect(result.resumes.map((r) => r.id)).toEqual(["fresh", "r1"]);
   });
 
   it("drops a resume deleted on another device, unless it was edited here since", () => {
     const gone = resume("gone", "Gone");
     const known = { r1: knownAs(base), gone: knownAs(gone) };
-    expect(run([saved("r1", "Original")], [base, gone], known).resumes.map((r) => r.id)).toEqual(["r1"]);
+    expect(run([saved("r1", "Original")], [base, gone], known).resumes.map((r) => r.id)).toEqual([
+      "r1",
+    ]);
     const edited = run([saved("r1", "Original")], [base, { ...gone, name: "Edited" }], known);
     expect(edited.resumes.map((r) => r.id)).toEqual(["gone", "r1"]);
     expect(edited.conflicts).toEqual([{ id: "gone", theirs: null }]);
@@ -136,7 +151,12 @@ describe("choosing a version", () => {
   const theirs = saved("r1", "Theirs", 4);
   const others = resume("r2", "Other");
   const pick = (choice: "mine" | "theirs" | "both", account: AccountResume | null = theirs) =>
-    resolveConflict({ resumes: [mine, others], conflict: { id: "r1", theirs: account }, choice, suffix: "x" });
+    resolveConflict({
+      resumes: [mine, others],
+      conflict: { id: "r1", theirs: account },
+      choice,
+      suffix: "x",
+    });
 
   it("keeps this device's version and saves it over the account's", () => {
     const result = pick("mine");

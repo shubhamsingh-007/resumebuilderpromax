@@ -4,18 +4,17 @@ import { FileText, Lock, Printer, ZoomIn, ZoomOut } from "lucide-react";
 import { deepMergeResume, ResumePreview } from "@/components/ResumeFlowStudio";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { ensureFontLoaded } from "@/lib/resume-fonts";
 import type { JobResumeSnapshot } from "@/lib/job-tracker/types";
 
 const MM_TO_PX = 96 / 25.4;
-
-interface NormalizedSnapshotResume {
-  customize?: {
-    document?: { pageFormat?: string };
-    font?: { body?: string; name?: string };
-  };
-}
 
 export function ResumeSnapshotModal({
   snapshot,
@@ -37,10 +36,11 @@ export function ResumeSnapshotModal({
       id: snapshot.resume_id,
       name: snapshot.resume_name,
     };
-    return deepMergeResume(raw) as NormalizedSnapshotResume;
+    return deepMergeResume(raw);
   }, [snapshot]);
 
-  const pageFormat = normalizedResume?.customize?.document?.pageFormat === "Letter" ? "letter" : "A4";
+  const pageFormat =
+    normalizedResume?.customize?.document?.pageFormat === "Letter" ? "letter" : "A4";
   const pageWidthPx = (pageFormat === "letter" ? 215.9 : 210) * MM_TO_PX;
 
   const computeFit = useCallback(() => {
@@ -158,11 +158,15 @@ export function ResumeSnapshotModal({
             </div>
           </div>
           <DialogDescription className="text-xs text-slate-600">
-            Captured on {new Date(snapshot.captured_at).toLocaleString()}. Rendered in the exact template and styling frozen at application time.
+            Captured on {new Date(snapshot.captured_at).toLocaleString()}. Rendered in the exact
+            template and styling frozen at application time.
           </DialogDescription>
         </DialogHeader>
 
-        <div ref={scrollRef} className="snapshot-print-scroll flex-1 overflow-auto overscroll-contain p-3 sm:p-6 flex flex-col items-center pb-safe">
+        <div
+          ref={scrollRef}
+          className="snapshot-print-scroll flex-1 overflow-auto overscroll-contain p-3 sm:p-6 flex flex-col items-center pb-safe"
+        >
           <div className="no-print sticky top-0 z-20 mb-4 bg-white/95 backdrop-blur border border-slate-200 shadow-xs rounded-full px-2.5 py-1 flex items-center gap-1.5 text-xs font-semibold text-[#18152B]">
             <button
               type="button"

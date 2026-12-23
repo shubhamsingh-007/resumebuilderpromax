@@ -121,7 +121,9 @@ export function normalizeLayoutConfig(raw?: Partial<LayoutConfig> | null): Layou
       ? raw.columns
       : "one";
   const headerPosition: HeaderPosition =
-    raw?.headerPosition === "left" || raw?.headerPosition === "right" || raw?.headerPosition === "top"
+    raw?.headerPosition === "left" ||
+    raw?.headerPosition === "right" ||
+    raw?.headerPosition === "top"
       ? raw.headerPosition
       : "top";
   const leftWidth = clampLeftWidth(raw?.leftWidth, DEFAULT_LEFT_WIDTH);
@@ -132,10 +134,7 @@ export function normalizeLayoutConfig(raw?: Partial<LayoutConfig> | null): Layou
  * Resolves a section's stored `column` (including legacy `'main' | 'sidebar'` values)
  * into a canonical `'left' | 'right' | 'full'` slot for the active column mode.
  */
-export function resolveSectionColumn(
-  column: string | undefined,
-  mode: ColumnMode,
-): SectionColumn {
+export function resolveSectionColumn(column: string | undefined, mode: ColumnMode): SectionColumn {
   if (mode === "one") return "full";
   if (mode === "two") {
     if (column === "left" || column === "sidebar") return "left";
@@ -171,7 +170,14 @@ export function sectionLayoutRows(sections: LayoutSection[]): LayoutRow[] {
   return sections.flatMap((section) => {
     const row: LayoutRow = { id: section.id, kind: "section", sectionId: section.id };
     return section.pageBreakAfter
-      ? [row, { id: `${PAGE_BREAK_PREFIX}${section.id}`, kind: "break" as const, sectionId: section.id }]
+      ? [
+          row,
+          {
+            id: `${PAGE_BREAK_PREFIX}${section.id}`,
+            kind: "break" as const,
+            sectionId: section.id,
+          },
+        ]
       : [row];
   });
 }
@@ -180,7 +186,10 @@ export function sectionLayoutRows(sections: LayoutSection[]): LayoutRow[] {
  * Applies a dragged row order. A page break belongs to the section it now sits under;
  * one dropped above every section goes under the first one.
  */
-export function applyLayoutRowOrder<T extends LayoutSection>(sections: T[], orderedIds: string[]): T[] {
+export function applyLayoutRowOrder<T extends LayoutSection>(
+  sections: T[],
+  orderedIds: string[],
+): T[] {
   const byId = new Map(sections.map((section) => [section.id, section]));
   const ordered: T[] = [];
   const breakAfter = new Set<string>();
@@ -271,8 +280,7 @@ export function moveItemToMixSlot<T extends LayoutSection>(
 }
 
 export type MixBand<T extends LayoutSection> =
-  | { kind: "full"; section: T }
-  | { kind: "pair"; left: T[]; right: T[] };
+  { kind: "full"; section: T } | { kind: "pair"; left: T[]; right: T[] };
 
 /**
  * Groups sections in order into full-width and two-column bands for Mix layout rendering.
@@ -343,11 +351,13 @@ export function sectionsStartingNewPage<T extends LayoutSection>(
   for (const section of sections) {
     const column = columnOf(section);
     const spansBoth =
-      splitColumns &&
-      (column === "full" || (firstSpansColumns && firstShown && isShown(section)));
+      splitColumns && (column === "full" || (firstSpansColumns && firstShown && isShown(section)));
     if (isShown(section)) {
       if (spansBoth) {
-        if ((pending.has("left") && started.has("left")) || (pending.has("right") && started.has("right"))) {
+        if (
+          (pending.has("left") && started.has("left")) ||
+          (pending.has("right") && started.has("right"))
+        ) {
           result.push(section.id);
         }
         pending.delete("left");
@@ -400,9 +410,13 @@ export function isValidResumeJson(value: unknown): value is Record<string, unkno
   }
   const obj = value as Record<string, unknown>;
   const hasPersonal =
-    typeof obj["personal"] === "object" && obj["personal"] !== null && !Array.isArray(obj["personal"]);
+    typeof obj["personal"] === "object" &&
+    obj["personal"] !== null &&
+    !Array.isArray(obj["personal"]);
   const hasSections = Array.isArray(obj["sections"]);
   const hasCustomize =
-    typeof obj["customize"] === "object" && obj["customize"] !== null && !Array.isArray(obj["customize"]);
+    typeof obj["customize"] === "object" &&
+    obj["customize"] !== null &&
+    !Array.isArray(obj["customize"]);
   return hasPersonal || hasSections || hasCustomize;
 }

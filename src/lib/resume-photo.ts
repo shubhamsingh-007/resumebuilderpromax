@@ -14,12 +14,12 @@ export const PHOTO_MAX_OUTPUT_CHARS = 450_000; // ~450 KB max data URL payload
 export const PHOTO_QUALITY_STEPS = [0.9, 0.82, 0.74, 0.65] as const;
 
 export const STORAGE_QUOTA_WARNING_MESSAGE =
-  'Browser storage is full — your latest changes may not be saved locally. Export a JSON backup or remove unused resumes or photos.';
+  "Browser storage is full — your latest changes may not be saved locally. Export a JSON backup or remove unused resumes or photos.";
 
 export class ResumePhotoError extends Error {
   constructor(message: string) {
     super(message);
-    this.name = 'ResumePhotoError';
+    this.name = "ResumePhotoError";
   }
 }
 
@@ -34,7 +34,7 @@ export interface ProcessedPhotoResult {
   height: number;
   originalBytes: number;
   dataUrlChars: number;
-  mimeType: 'image/webp' | 'image/jpeg';
+  mimeType: "image/webp" | "image/jpeg";
 }
 
 export interface ProcessResumePhotoOptions {
@@ -45,28 +45,29 @@ export interface ProcessResumePhotoOptions {
 }
 
 export function validatePhotoFile(
-  file: Pick<File, 'type' | 'size' | 'name'> | null | undefined,
+  file: Pick<File, "type" | "size" | "name"> | null | undefined,
 ): { ok: true } | { ok: false; error: string } {
   if (!file) {
-    return { ok: false, error: 'No image file was selected.' };
+    return { ok: false, error: "No image file was selected." };
   }
 
   if (file.size <= 0) {
-    return { ok: false, error: 'That image file appears to be empty.' };
+    return { ok: false, error: "That image file appears to be empty." };
   }
 
-  const normalizedType = (file.type || '').toLowerCase();
-  if (normalizedType === 'image/svg+xml' || /\.svg$/i.test(file.name || '')) {
+  const normalizedType = (file.type || "").toLowerCase();
+  if (normalizedType === "image/svg+xml" || /\.svg$/i.test(file.name || "")) {
     return {
       ok: false,
-      error: 'SVG files are not supported for profile photos. Please choose a JPG, PNG, or WebP image.',
+      error:
+        "SVG files are not supported for profile photos. Please choose a JPG, PNG, or WebP image.",
     };
   }
 
-  if (normalizedType && !normalizedType.startsWith('image/')) {
+  if (normalizedType && !normalizedType.startsWith("image/")) {
     return {
       ok: false,
-      error: 'Please choose an image file (JPG, PNG, or WebP).',
+      error: "Please choose an image file (JPG, PNG, or WebP).",
     };
   }
 
@@ -91,7 +92,7 @@ export function computePhotoDimensions(
   maxDimension: number = PHOTO_MAX_DIMENSION,
 ): PhotoDimensions {
   if (naturalWidth <= 0 || naturalHeight <= 0) {
-    throw new ResumePhotoError('Could not read the dimensions of that image.');
+    throw new ResumePhotoError("Could not read the dimensions of that image.");
   }
   const safeMax = Math.max(1, Math.round(maxDimension));
   const longest = Math.max(naturalWidth, naturalHeight);
@@ -110,13 +111,12 @@ export function computePhotoDimensions(
 
 function loadImageElement(file: Blob): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
-    const urlApi = typeof URL !== 'undefined' ? URL : null;
-    const objectUrl = urlApi && typeof urlApi.createObjectURL === 'function'
-      ? urlApi.createObjectURL(file)
-      : null;
+    const urlApi = typeof URL !== "undefined" ? URL : null;
+    const objectUrl =
+      urlApi && typeof urlApi.createObjectURL === "function" ? urlApi.createObjectURL(file) : null;
 
     const cleanup = () => {
-      if (objectUrl && urlApi && typeof urlApi.revokeObjectURL === 'function') {
+      if (objectUrl && urlApi && typeof urlApi.revokeObjectURL === "function") {
         urlApi.revokeObjectURL(objectUrl);
       }
     };
@@ -128,7 +128,9 @@ function loadImageElement(file: Blob): Promise<HTMLImageElement> {
     };
     img.onerror = () => {
       cleanup();
-      reject(new ResumePhotoError('Could not decode that image. Please try a JPG, PNG, or WebP photo.'));
+      reject(
+        new ResumePhotoError("Could not decode that image. Please try a JPG, PNG, or WebP photo."),
+      );
     };
 
     if (objectUrl) {
@@ -138,14 +140,14 @@ function loadImageElement(file: Blob): Promise<HTMLImageElement> {
 
     const reader = new FileReader();
     reader.onload = () => {
-      if (typeof reader.result === 'string') {
+      if (typeof reader.result === "string") {
         img.src = reader.result;
       } else {
-        reject(new ResumePhotoError('Could not read that image file.'));
+        reject(new ResumePhotoError("Could not read that image file."));
       }
     };
     reader.onerror = () => {
-      reject(new ResumePhotoError('Could not read that image file.'));
+      reject(new ResumePhotoError("Could not read that image file."));
     };
     reader.readAsDataURL(file);
   });
@@ -157,33 +159,34 @@ function renderCompressedDataUrl(
   targetHeight: number,
   qualitySteps: readonly number[],
   maxDataUrlChars: number,
-): { dataUrl: string; mimeType: 'image/webp' | 'image/jpeg' } {
-  const canvas = document.createElement('canvas');
+): { dataUrl: string; mimeType: "image/webp" | "image/jpeg" } {
+  const canvas = document.createElement("canvas");
   canvas.width = targetWidth;
   canvas.height = targetHeight;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext("2d");
   if (!ctx) {
-    throw new ResumePhotoError('Your browser could not initialize image processing.');
+    throw new ResumePhotoError("Your browser could not initialize image processing.");
   }
 
   // Fill white behind transparent PNG/WebP cutouts so JPEG fallback never renders black corners.
-  ctx.fillStyle = '#ffffff';
+  ctx.fillStyle = "#ffffff";
   ctx.fillRect(0, 0, targetWidth, targetHeight);
   ctx.imageSmoothingEnabled = true;
-  if ('imageSmoothingQuality' in ctx) {
-    ctx.imageSmoothingQuality = 'high';
+  if ("imageSmoothingQuality" in ctx) {
+    ctx.imageSmoothingQuality = "high";
   }
   ctx.drawImage(img, 0, 0, targetWidth, targetHeight);
 
   // Prefer WebP when the browser genuinely encodes WebP; otherwise fall back to JPEG.
-  const webpProbe = canvas.toDataURL('image/webp', qualitySteps[0] ?? 0.9);
-  const preferredMime: 'image/webp' | 'image/jpeg' = webpProbe.startsWith('data:image/webp')
-    ? 'image/webp'
-    : 'image/jpeg';
+  const webpProbe = canvas.toDataURL("image/webp", qualitySteps[0] ?? 0.9);
+  const preferredMime: "image/webp" | "image/jpeg" = webpProbe.startsWith("data:image/webp")
+    ? "image/webp"
+    : "image/jpeg";
 
-  let bestUrl = preferredMime === 'image/webp'
-    ? webpProbe
-    : canvas.toDataURL('image/jpeg', qualitySteps[0] ?? 0.9);
+  let bestUrl =
+    preferredMime === "image/webp"
+      ? webpProbe
+      : canvas.toDataURL("image/jpeg", qualitySteps[0] ?? 0.9);
 
   if (bestUrl.length <= maxDataUrlChars) {
     return { dataUrl: bestUrl, mimeType: preferredMime };
@@ -223,18 +226,27 @@ export async function processResumePhoto(
   const naturalHeight = img.naturalHeight || img.height;
 
   let dims = computePhotoDimensions(naturalWidth, naturalHeight, maxDimension);
-  let encoded = renderCompressedDataUrl(img, dims.width, dims.height, qualitySteps, maxDataUrlChars);
+  let encoded = renderCompressedDataUrl(
+    img,
+    dims.width,
+    dims.height,
+    qualitySteps,
+    maxDataUrlChars,
+  );
 
   // If a very noisy/detailed 1200px image still exceeds the target payload budget,
   // try one graceful step down to fallbackDimension (900px) before giving up.
-  if (encoded.dataUrl.length > maxDataUrlChars && Math.max(dims.width, dims.height) > fallbackDimension) {
+  if (
+    encoded.dataUrl.length > maxDataUrlChars &&
+    Math.max(dims.width, dims.height) > fallbackDimension
+  ) {
     dims = computePhotoDimensions(naturalWidth, naturalHeight, fallbackDimension);
     encoded = renderCompressedDataUrl(img, dims.width, dims.height, qualitySteps, maxDataUrlChars);
   }
 
   if (encoded.dataUrl.length > maxDataUrlChars) {
     throw new ResumePhotoError(
-      'That photo is still too large after compression. Please try a simpler or smaller image.',
+      "That photo is still too large after compression. Please try a simpler or smaller image.",
     );
   }
 
@@ -262,20 +274,22 @@ export interface PersistResumesResult {
 export function persistResumesToStorage(
   storageKey: string,
   resumes: unknown,
-  storage: Pick<Storage, 'setItem'> | undefined = typeof localStorage !== 'undefined' ? localStorage : undefined,
+  storage: Pick<Storage, "setItem"> | undefined = typeof localStorage !== "undefined"
+    ? localStorage
+    : undefined,
 ): PersistResumesResult {
   if (!storage) {
-    return { ok: false, quotaExceeded: false, error: new Error('localStorage is unavailable') };
+    return { ok: false, quotaExceeded: false, error: new Error("localStorage is unavailable") };
   }
   try {
     storage.setItem(storageKey, JSON.stringify(resumes));
     return { ok: true, quotaExceeded: false };
   } catch (error) {
-    const errName = error instanceof Error ? error.name : '';
+    const errName = error instanceof Error ? error.name : "";
     const quotaExceeded =
-      errName === 'QuotaExceededError' ||
-      errName === 'NS_ERROR_DOM_QUOTA_REACHED' ||
-      (typeof DOMException !== 'undefined' &&
+      errName === "QuotaExceededError" ||
+      errName === "NS_ERROR_DOM_QUOTA_REACHED" ||
+      (typeof DOMException !== "undefined" &&
         error instanceof DOMException &&
         (error.code === 22 || error.code === 1014));
     return { ok: false, quotaExceeded, error };

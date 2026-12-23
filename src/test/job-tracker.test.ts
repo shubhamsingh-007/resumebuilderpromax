@@ -42,7 +42,9 @@ function buildTestUrl(scheme: string, host: string, path = ""): string {
   return `${scheme}://${host}${path}`;
 }
 
-function makeStage(overrides: Partial<JobStage> & { id: string; name: string; position: number }): JobStage {
+function makeStage(
+  overrides: Partial<JobStage> & { id: string; name: string; position: number },
+): JobStage {
   return {
     user_id: "user-a",
     color: "#5B45FF",
@@ -53,7 +55,9 @@ function makeStage(overrides: Partial<JobStage> & { id: string; name: string; po
   };
 }
 
-function makeJob(overrides: Partial<JobCard> & { id: string; stage_id: string; position: number }): JobCard {
+function makeJob(
+  overrides: Partial<JobCard> & { id: string; stage_id: string; position: number },
+): JobCard {
   return {
     user_id: "user-a",
     title: "Software Engineer",
@@ -115,7 +119,9 @@ describe("Job Tracker — Authorization & Data Isolation", () => {
     }
     expect(migrationSql).toContain("ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY;");
     expect(migrationSql).toContain("USING (user_id = (select auth.uid()))");
-    expect(migrationSql).toContain("INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)");
+    expect(migrationSql).toContain(
+      "INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)",
+    );
     expect(migrationSql).toContain("'job-attachments',");
     expect(migrationSql).toContain("false,");
   });
@@ -149,11 +155,18 @@ describe("Job Tracker — Authorization & Data Isolation", () => {
   });
 
   it("checks every batch Supabase result in multi-row mutations (F-10)", () => {
-    expect(() => assertAllSupabaseResultsOk([{ error: null }, { error: null }], "fallback")).not.toThrow();
     expect(() =>
-      assertAllSupabaseResultsOk([{ error: null }, { error: { message: "row locked" } }], "fallback"),
+      assertAllSupabaseResultsOk([{ error: null }, { error: null }], "fallback"),
+    ).not.toThrow();
+    expect(() =>
+      assertAllSupabaseResultsOk(
+        [{ error: null }, { error: { message: "row locked" } }],
+        "fallback",
+      ),
     ).toThrow("row locked");
-    expect(() => assertAllSupabaseResultsOk([{ error: {} }], "fallback message")).toThrow("fallback message");
+    expect(() => assertAllSupabaseResultsOk([{ error: {} }], "fallback message")).toThrow(
+      "fallback message",
+    );
 
     for (const fnName of ["reorderStages", "deleteStage", "moveJob", "bulkMutateJobs"]) {
       const idx = serverFnSource.indexOf(`export const ${fnName}`);
@@ -288,7 +301,11 @@ describe("Job Tracker — Card Ordering (Within & Across Stages)", () => {
 
 describe("Job Tracker — Duplicate Detection", () => {
   const canonicalUrl = buildTestUrl("https", "example.com", "/jobs/listing/12345");
-  const trackedUrl = buildTestUrl("https", "www.example.com", "/jobs/listing/12345/?utm_source=linkedin&ref=abc");
+  const trackedUrl = buildTestUrl(
+    "https",
+    "www.example.com",
+    "/jobs/listing/12345/?utm_source=linkedin&ref=abc",
+  );
   const existing = [
     makeJob({
       id: "j1",
@@ -427,9 +444,22 @@ describe("Job Tracker — Resume Snapshot Immutability & Outcomes", () => {
       captured_at: "2026-01-02T00:00:00Z",
     };
     const jobs = [
-      makeJob({ id: "j1", stage_id: "s1", position: 0, company: "Acme Corp", priority: "high", latest_snapshot: snap }),
+      makeJob({
+        id: "j1",
+        stage_id: "s1",
+        position: 0,
+        company: "Acme Corp",
+        priority: "high",
+        latest_snapshot: snap,
+      }),
       makeJob({ id: "j2", stage_id: "s1", position: 1, company: "Beta Inc", priority: "low" }),
-      makeJob({ id: "j3", stage_id: "s1", position: 2, company: "Acme Corp", archived_at: "2026-01-05T00:00:00Z" }),
+      makeJob({
+        id: "j3",
+        stage_id: "s1",
+        position: 2,
+        company: "Acme Corp",
+        archived_at: "2026-01-05T00:00:00Z",
+      }),
     ];
 
     const matched = filterAndSortJobs(jobs, {
@@ -483,16 +513,38 @@ describe("Job Tracker — Attachment Limits & SSRF-Safe URL Parsing", () => {
 
   it("verifies attachment magic bytes and rejects disguised HTML/script payloads", () => {
     const enc = new TextEncoder();
-    expect(verifyAttachmentMagicBytes("application/pdf", enc.encode("%PDF-1.7\n...")).ok).toBe(true);
-    expect(verifyAttachmentMagicBytes("image/png", new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])).ok).toBe(true);
-    expect(verifyAttachmentMagicBytes("image/jpeg", new Uint8Array([0xff, 0xd8, 0xff, 0xe0])).ok).toBe(true);
-    expect(verifyAttachmentMagicBytes("text/plain", enc.encode("Cover letter notes")).ok).toBe(true);
+    expect(verifyAttachmentMagicBytes("application/pdf", enc.encode("%PDF-1.7\n...")).ok).toBe(
+      true,
+    );
+    expect(
+      verifyAttachmentMagicBytes(
+        "image/png",
+        new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+      ).ok,
+    ).toBe(true);
+    expect(
+      verifyAttachmentMagicBytes("image/jpeg", new Uint8Array([0xff, 0xd8, 0xff, 0xe0])).ok,
+    ).toBe(true);
+    expect(verifyAttachmentMagicBytes("text/plain", enc.encode("Cover letter notes")).ok).toBe(
+      true,
+    );
 
     // Disguised HTML uploaded as PDF or plain text must be rejected
-    expect(verifyAttachmentMagicBytes("application/pdf", enc.encode("<html><script>alert(1)</script></html>")).ok).toBe(false);
-    expect(verifyAttachmentMagicBytes("image/png", enc.encode("<html>not a png</html>")).ok).toBe(false);
-    expect(verifyAttachmentMagicBytes("text/plain", enc.encode("<!doctype html><html></html>")).ok).toBe(false);
-    expect(verifyAttachmentMagicBytes("text/plain", new Uint8Array([0x41, 0x00, 0x42])).ok).toBe(false);
+    expect(
+      verifyAttachmentMagicBytes(
+        "application/pdf",
+        enc.encode("<html><script>alert(1)</script></html>"),
+      ).ok,
+    ).toBe(false);
+    expect(verifyAttachmentMagicBytes("image/png", enc.encode("<html>not a png</html>")).ok).toBe(
+      false,
+    );
+    expect(
+      verifyAttachmentMagicBytes("text/plain", enc.encode("<!doctype html><html></html>")).ok,
+    ).toBe(false);
+    expect(verifyAttachmentMagicBytes("text/plain", new Uint8Array([0x41, 0x00, 0x42])).ok).toBe(
+      false,
+    );
   });
 
   it("blocks private, loopback, link-local, and non-HTTP URLs for SSRF protection", () => {
@@ -514,14 +566,20 @@ describe("Job Tracker — Attachment Limits & SSRF-Safe URL Parsing", () => {
     expect(isPrivateIPv6("::ffff:808:808")).toBe(false);
     expect(isPrivateIPv6("2606:4700:4700::1111")).toBe(false);
 
-    expect(() => validatePublicHttpUrl(buildTestUrl("http", "localhost:8080", "/internal"))).toThrow();
+    expect(() =>
+      validatePublicHttpUrl(buildTestUrl("http", "localhost:8080", "/internal")),
+    ).toThrow();
     expect(() => validatePublicHttpUrl(buildTestUrl("http", "10.0.0.1", "/private"))).toThrow();
-    expect(() => validatePublicHttpUrl(buildTestUrl("http", "[::ffff:127.0.0.1]", "/private"))).toThrow();
-    expect(() => validatePublicHttpUrl(buildTestUrl("http", "[::ffff:7f00:1]", "/private"))).toThrow();
+    expect(() =>
+      validatePublicHttpUrl(buildTestUrl("http", "[::ffff:127.0.0.1]", "/private")),
+    ).toThrow();
+    expect(() =>
+      validatePublicHttpUrl(buildTestUrl("http", "[::ffff:7f00:1]", "/private")),
+    ).toThrow();
     expect(() => validatePublicHttpUrl(buildTestUrl("ftp", "example.com", "/resource"))).toThrow();
-    expect(validatePublicHttpUrl(buildTestUrl("https", "example.com", "/careers/jobs/123")).hostname).toBe(
-      "example.com",
-    );
+    expect(
+      validatePublicHttpUrl(buildTestUrl("https", "example.com", "/careers/jobs/123")).hostname,
+    ).toBe("example.com");
   });
 
   it("falls back to DNS-over-HTTPS and fails closed when node:dns is unavailable", async () => {
@@ -575,7 +633,10 @@ describe("Job Tracker — Attachment Limits & SSRF-Safe URL Parsing", () => {
       }
     </script></head><body></body></html>`;
 
-    const draft = parseJobHtml(html, buildTestUrl("https", "example.com", "/careers/staff-product-engineer"));
+    const draft = parseJobHtml(
+      html,
+      buildTestUrl("https", "example.com", "/careers/staff-product-engineer"),
+    );
     expect(draft.fallbackToManual).toBe(false);
     expect(draft.title).toBe("Staff Product Engineer");
     expect(draft.company).toBe("Example Labs");
@@ -638,10 +699,20 @@ describe("Job Tracker — Safe HTTP URL Validation", () => {
     const uuid = "11111111-1111-4111-8111-111111111111";
 
     expect(
-      createJobSchema.safeParse({ stage_id: uuid, title: "Engineer", company: "Acme", source_url: "" }).success,
+      createJobSchema.safeParse({
+        stage_id: uuid,
+        title: "Engineer",
+        company: "Acme",
+        source_url: "",
+      }).success,
     ).toBe(true);
     expect(
-      createJobSchema.safeParse({ stage_id: uuid, title: "Engineer", company: "Acme", source_url: validHttps }).success,
+      createJobSchema.safeParse({
+        stage_id: uuid,
+        title: "Engineer",
+        company: "Acme",
+        source_url: validHttps,
+      }).success,
     ).toBe(true);
     expect(updateJobSchema.safeParse({ id: uuid, source_url: "" }).success).toBe(true);
     expect(updateJobSchema.safeParse({ id: uuid, source_url: validHttp }).success).toBe(true);
@@ -649,16 +720,23 @@ describe("Job Tracker — Safe HTTP URL Validation", () => {
       upsertContactSchema.safeParse({ job_id: uuid, name: "Recruiter", linkedin_url: "" }).success,
     ).toBe(true);
     expect(
-      upsertContactSchema.safeParse({ job_id: uuid, name: "Recruiter", linkedin_url: validHttps }).success,
+      upsertContactSchema.safeParse({ job_id: uuid, name: "Recruiter", linkedin_url: validHttps })
+        .success,
     ).toBe(true);
 
     for (const bad of unsafeSchemes) {
       expect(
-        createJobSchema.safeParse({ stage_id: uuid, title: "Engineer", company: "Acme", source_url: bad }).success,
+        createJobSchema.safeParse({
+          stage_id: uuid,
+          title: "Engineer",
+          company: "Acme",
+          source_url: bad,
+        }).success,
       ).toBe(false);
       expect(updateJobSchema.safeParse({ id: uuid, source_url: bad }).success).toBe(false);
       expect(
-        upsertContactSchema.safeParse({ job_id: uuid, name: "Recruiter", linkedin_url: bad }).success,
+        upsertContactSchema.safeParse({ job_id: uuid, name: "Recruiter", linkedin_url: bad })
+          .success,
       ).toBe(false);
     }
   });

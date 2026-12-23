@@ -189,34 +189,46 @@ describe("Word (.docx) export — Name Font and 12 heading styles", () => {
 
   it("renders distinct OOXML structures for all 12 heading styles (0..11)", () => {
     const xml7 = extractDocXml(
-      generateResumeDocxBytes(sampleResume({ headings: { style: 7, capitalization: "uppercase" } })),
+      generateResumeDocxBytes(
+        sampleResume({ headings: { style: 7, capitalization: "uppercase" } }),
+      ),
     );
     expect(xml7).toContain('w:val="dotted"');
 
     const xml8 = extractDocXml(
-      generateResumeDocxBytes(sampleResume({ headings: { style: 8, capitalization: "uppercase" } })),
+      generateResumeDocxBytes(
+        sampleResume({ headings: { style: 8, capitalization: "uppercase" } }),
+      ),
     );
     expect(xml8).toContain("──────  WORK EXPERIENCE  ──────");
 
     const xml9 = extractDocXml(
-      generateResumeDocxBytes(sampleResume({ headings: { style: 9, capitalization: "uppercase" } })),
+      generateResumeDocxBytes(
+        sampleResume({ headings: { style: 9, capitalization: "uppercase" } }),
+      ),
     );
     expect(xml9).toContain("<w:shd ");
 
     const xml10 = extractDocXml(
-      generateResumeDocxBytes(sampleResume({ headings: { style: 10, capitalization: "uppercase" } })),
+      generateResumeDocxBytes(
+        sampleResume({ headings: { style: 10, capitalization: "uppercase" } }),
+      ),
     );
     expect(xml10).toContain('w:fill="1B365D"');
     expect(xml10).toContain('w:color w:val="FFFFFF"');
 
     const xml11 = extractDocXml(
-      generateResumeDocxBytes(sampleResume({ headings: { style: 11, capitalization: "uppercase" } })),
+      generateResumeDocxBytes(
+        sampleResume({ headings: { style: 11, capitalization: "uppercase" } }),
+      ),
     );
     expect(xml11).toContain('w:val="wave"');
 
     for (let s = 0; s < 12; s++) {
       const xml = extractDocXml(
-        generateResumeDocxBytes(sampleResume({ headings: { style: s, capitalization: "uppercase" } })),
+        generateResumeDocxBytes(
+          sampleResume({ headings: { style: s, capitalization: "uppercase" } }),
+        ),
       );
       expect(xml).toContain("WORK EXPERIENCE");
     }

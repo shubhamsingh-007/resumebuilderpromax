@@ -94,9 +94,15 @@ describe("multi-provider BYOK AI engine", () => {
   it("detects configured state correctly across providers including Cloudflare Workers AI", () => {
     expect(isByokConfigured(defaultByokConfig("gemini"))).toBe(false);
     expect(isByokConfigured({ ...defaultByokConfig("gemini"), apiKey: "test-key" })).toBe(true);
-    expect(isByokConfigured({ ...defaultByokConfig("cloudflare"), accountId: "acct123" })).toBe(false);
+    expect(isByokConfigured({ ...defaultByokConfig("cloudflare"), accountId: "acct123" })).toBe(
+      false,
+    );
     expect(
-      isByokConfigured({ ...defaultByokConfig("cloudflare"), accountId: "acct123", apiKey: "cf-tok" }),
+      isByokConfigured({
+        ...defaultByokConfig("cloudflare"),
+        accountId: "acct123",
+        apiKey: "cf-tok",
+      }),
     ).toBe(true);
     expect(
       isByokConfigured({ ...defaultByokConfig("cloudflare"), baseUrl: "https://example.com/v1" }),
@@ -166,7 +172,9 @@ describe("multi-provider BYOK AI engine", () => {
   });
 
   it("parses raw or markdown-fenced JSON cleanly", () => {
-    expect(parseJsonFromModelText('Here is JSON:\n```json\n{"grade":"A"}\n```')).toEqual({ grade: "A" });
+    expect(parseJsonFromModelText('Here is JSON:\n```json\n{"grade":"A"}\n```')).toEqual({
+      grade: "A",
+    });
   });
 
   it("uses current latest default models for all providers", () => {
@@ -186,7 +194,9 @@ describe("multi-provider BYOK AI engine", () => {
     expect(migrateDeprecatedModel("gemini", "gemini-2.5-flash")).toBe("gemini-helium");
     expect(migrateDeprecatedModel("openai", "gpt-4o-mini")).toBe("gpt-6-luna");
     expect(migrateDeprecatedModel("anthropic", "claude-3-5-haiku-latest")).toBe("claude-haiku-5-5");
-    expect(migrateDeprecatedModel("gemini", "my-custom-finetuned-model")).toBe("my-custom-finetuned-model");
+    expect(migrateDeprecatedModel("gemini", "my-custom-finetuned-model")).toBe(
+      "my-custom-finetuned-model",
+    );
 
     const store = new Map<string, string>();
     vi.stubGlobal("localStorage", {
@@ -242,7 +252,9 @@ describe("multi-provider BYOK AI engine", () => {
   });
 
   it("rejects connection test on API error, empty reply, or missing key", async () => {
-    await expect(testByokConnection(defaultByokConfig("gemini"))).rejects.toThrow(/enter your API key/i);
+    await expect(testByokConnection(defaultByokConfig("gemini"))).rejects.toThrow(
+      /enter your API key/i,
+    );
 
     const failFetch = vi.fn(async () => ({
       ok: false,
@@ -268,7 +280,8 @@ describe("multi-provider BYOK AI engine", () => {
     const gemini503 = JSON.stringify({
       error: {
         code: 503,
-        message: "This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.",
+        message:
+          "This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.",
         status: "UNAVAILABLE",
       },
     });
@@ -281,7 +294,9 @@ describe("multi-provider BYOK AI engine", () => {
       "Cloudflare AI API error (401): Authentication error",
     );
 
-    expect(formatProviderApiError("OpenAI", 500, "")).toBe("OpenAI API error (500): Request failed");
+    expect(formatProviderApiError("OpenAI", 500, "")).toBe(
+      "OpenAI API error (500): Request failed",
+    );
 
     const fail503Fetch = vi.fn(async () => ({
       ok: false,
@@ -289,7 +304,11 @@ describe("multi-provider BYOK AI engine", () => {
       text: async () => gemini503,
     })) as unknown as typeof fetch;
     await expect(
-      callByokAI({ config: { ...defaultByokConfig("gemini"), apiKey: "AIza-key" }, prompt: "Hi", fetchImpl: fail503Fetch }),
+      callByokAI({
+        config: { ...defaultByokConfig("gemini"), apiKey: "AIza-key" },
+        prompt: "Hi",
+        fetchImpl: fail503Fetch,
+      }),
     ).rejects.toThrow(
       "Gemini API error (503): This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.",
     );

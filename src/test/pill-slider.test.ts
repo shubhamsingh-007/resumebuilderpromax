@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  clampAndSnap,
-  formatSliderNumber,
-  inferPrecision,
-} from "@/components/ui/pill-slider";
+import { clampAndSnap, formatSliderNumber, inferPrecision } from "@/components/ui/pill-slider";
 
 describe("PillSlider helpers", () => {
   it("clamps out-of-range values and snaps to the step grid", () => {

@@ -1,15 +1,23 @@
-// @ts-nocheck -- migrated as-is from an untyped single-file source; type new code in separate modules.
-import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
-import { MobileEditorBars } from '@/components/MobileEditorBars';
-import { MobilePreviewModal } from '@/components/MobilePreviewModal';
-import { DownloadMenu } from '@/components/DownloadMenu';
-import { buildResumeFileName, generateResumeDocxBytes, triggerBlobDownload } from '@/lib/resume-docx';
-import { persistResumesToStorage, processResumePhoto, ResumePhotoError, STORAGE_QUOTA_WARNING_MESSAGE } from '@/lib/resume-photo';
-import { ResponsiveModal } from '@/components/ui/responsive-modal';
-import { useIsDesktopLayout, useVirtualKeyboardOpen } from '@/hooks/use-media-query';
-import { RichTextField } from '@/components/RichTextField';
-import { PillSlider } from '@/components/ui/pill-slider';
-import { parseInlineMarks, textParagraphs, runsToMarkdown } from '@/lib/rich-text';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from "react";
+import { MobileEditorBars } from "@/components/MobileEditorBars";
+import { MobilePreviewModal } from "@/components/MobilePreviewModal";
+import { DownloadMenu } from "@/components/DownloadMenu";
+import {
+  buildResumeFileName,
+  generateResumeDocxBytes,
+  triggerBlobDownload,
+} from "@/lib/resume-docx";
+import {
+  persistResumesToStorage,
+  processResumePhoto,
+  ResumePhotoError,
+  STORAGE_QUOTA_WARNING_MESSAGE,
+} from "@/lib/resume-photo";
+import { ResponsiveModal } from "@/components/ui/responsive-modal";
+import { useIsDesktopLayout, useVirtualKeyboardOpen } from "@/hooks/use-media-query";
+import { RichTextField } from "@/components/RichTextField";
+import { PillSlider } from "@/components/ui/pill-slider";
+import { parseInlineMarks, textParagraphs, runsToMarkdown, type TextRun } from "@/lib/rich-text";
 import {
   LayoutGrid,
   FileText,
@@ -65,22 +73,49 @@ import {
   ChevronLeft,
   GripVertical,
   ArrowDown,
-} from 'lucide-react';
-import { Link } from '@tanstack/react-router';
-import { useResumeAccount } from '@/hooks/use-resume-account';
-import { AccountButton, AccountDialog, ACCOUNT_STATUS_TEXT } from '@/components/ResumeAccount';
-import { ConflictDialog, ResumeSyncBadge, SyncStatus } from '@/components/ResumeSync';
-import { RESUME_AI_MAX_PROMPT_CHARS } from '@/lib/resume-ai';
-import { IMPORT_RESUME_AI_SYSTEM_PROMPT, callByokAI, defaultByokConfig, isByokConfigured, loadByokConfig, saveByokConfig, testByokConnection } from '@/lib/byok-ai';
-import { ByokSettingsCard } from '@/components/ByokSettingsCard';
-import { AiToolsHub, AiToolHeaderBar, type AiToolId, type AiToolBadgeInfo } from '@/components/AiToolsHub';
-import { usePagedLayout } from '@/lib/resume-pagination';
-import { AppSidebar } from '@/components/AppSidebar';
-import { AddContentDialog, ScaledPage, SectionIcon, StartScreen } from '@/components/ResumeStart';
-import { blankPersonal, buildSection, deleteResumeFromList, isEmptyResume, isUntouchedBlank, johnDoeContent } from '@/lib/resume-starters';
-import { createRandomSampleContent } from '@/lib/sample-resumes';
-import { IMPORT_ACCEPT, ResumeImportError, extractResumeText, importedToContent } from '@/lib/resume-import';
-import { isLocalParseWeak, parseResumeTextLocally } from '@/lib/resume-local-parser';
+} from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { useResumeAccount } from "@/hooks/use-resume-account";
+import { AccountButton, AccountDialog, ACCOUNT_STATUS_TEXT } from "@/components/ResumeAccount";
+import { ConflictDialog, ResumeSyncBadge, SyncStatus } from "@/components/ResumeSync";
+import { RESUME_AI_MAX_PROMPT_CHARS } from "@/lib/resume-ai";
+import {
+  IMPORT_RESUME_AI_SYSTEM_PROMPT,
+  callByokAI,
+  defaultByokConfig,
+  isByokConfigured,
+  loadByokConfig,
+  saveByokConfig,
+  testByokConnection,
+  type ByokConfig,
+} from "@/lib/byok-ai";
+import { ByokSettingsCard } from "@/components/ByokSettingsCard";
+import {
+  AiToolsHub,
+  AiToolHeaderBar,
+  type AiToolId,
+  type AiToolBadgeInfo,
+} from "@/components/AiToolsHub";
+import { usePagedLayout } from "@/lib/resume-pagination";
+import { AppSidebar } from "@/components/AppSidebar";
+import { AddContentDialog, ScaledPage, SectionIcon, StartScreen } from "@/components/ResumeStart";
+import {
+  blankPersonal,
+  buildSection,
+  deleteResumeFromList,
+  isEmptyResume,
+  isUntouchedBlank,
+  johnDoeContent,
+} from "@/lib/resume-starters";
+import { createRandomSampleContent } from "@/lib/sample-resumes";
+import {
+  IMPORT_ACCEPT,
+  ResumeImportError,
+  extractResumeText,
+  importedToContent,
+  type ImportedResume,
+} from "@/lib/resume-import";
+import { isLocalParseWeak, parseResumeTextLocally } from "@/lib/resume-local-parser";
 import {
   isSectionVisible,
   isSubheadingVisible,
@@ -97,22 +132,33 @@ import {
   isValidResumeJson,
   resolveSectionColumn,
   sectionsStartingNewPage,
-} from '@/lib/resume-content';
-import { FORMAT_LABELS, groupByEmployer, hasSectionControls, resolveSectionOptions, sectionControls, splitSkillLevel } from '@/lib/resume-section-options';
-import { getSectionFieldConfig } from '@/lib/section-field-config';
-import { MonthPicker } from '@/components/ui/date-pickers';
-import { NAME_FONTS, ensureFontLoaded, fontStack } from '@/lib/resume-fonts';
-import { normalizeHeadingStyle } from '@/lib/section-heading-styles';
-import { normalizeHeaderConfig } from '@/lib/header-style';
-import { readStudioNavState, writeStudioNavState, type StudioView } from '@/lib/studio-nav-state';
-import { DATE_FORMAT_OPTIONS, formatDateRange } from '@/lib/resume-dates';
-import { useClickOutside } from '@/hooks/use-click-outside';
-import { FontPicker } from '@/components/FontPicker';
-import { SectionHeadingStylePicker } from '@/components/SectionHeadingStylePicker';
-import { ContactIconBadge, HeaderCustomizer } from '@/components/HeaderCustomizer';
-import { DarkSectionIcon } from '@/components/DarkSectionIcon';
-import { LayoutEditor } from '@/components/LayoutEditor';
-import { EntryLayoutEditor } from '@/components/EntryLayoutEditor';
+  type LayoutConfig,
+  type ResumeContentSection,
+} from "@/lib/resume-content";
+import {
+  FORMAT_LABELS,
+  groupByEmployer,
+  hasSectionControls,
+  resolveSectionOptions,
+  sectionControls,
+  splitSkillLevel,
+  type SectionOptions,
+} from "@/lib/resume-section-options";
+import type { StoredResume } from "@/lib/resume-cloud";
+import { getSectionFieldConfig } from "@/lib/section-field-config";
+import { MonthPicker } from "@/components/ui/date-pickers";
+import { NAME_FONTS, ensureFontLoaded, fontStack } from "@/lib/resume-fonts";
+import { normalizeHeadingStyle } from "@/lib/section-heading-styles";
+import { normalizeHeaderConfig } from "@/lib/header-style";
+import { readStudioNavState, writeStudioNavState, type StudioView } from "@/lib/studio-nav-state";
+import { DATE_FORMAT_OPTIONS, formatDateRange } from "@/lib/resume-dates";
+import { useClickOutside } from "@/hooks/use-click-outside";
+import { FontPicker } from "@/components/FontPicker";
+import { SectionHeadingStylePicker } from "@/components/SectionHeadingStylePicker";
+import { ContactIconBadge, HeaderCustomizer } from "@/components/HeaderCustomizer";
+import { DarkSectionIcon } from "@/components/DarkSectionIcon";
+import { LayoutEditor } from "@/components/LayoutEditor";
+import { EntryLayoutEditor } from "@/components/EntryLayoutEditor";
 import {
   DEFAULT_COLUMNS_LEFT_LEFT,
   DEFAULT_COLUMNS_RIGHT_LEFT,
@@ -124,10 +170,11 @@ import {
   hasNarrowResumeColumn,
   isColumnNarrow,
   normalizeEntryLayoutConfig,
-} from '@/lib/entry-layout';
-import { DndContext, PointerSensor, closestCenter, useSensor, useSensors } from '@dnd-kit/core';
-import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
-import { CSS } from '@dnd-kit/utilities';
+  type EntryLayoutConfig,
+} from "@/lib/entry-layout";
+import { DndContext, PointerSensor, closestCenter, useSensor, useSensors } from "@dnd-kit/core";
+import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
 
 const PAGE_GAP_PX = 32;
 const MM_TO_PX = 96 / 25.4;
@@ -136,317 +183,769 @@ const MM_TO_PX = 96 / 25.4;
 // CONSTANTS & DEFAULT DATA
 // ============================================================================
 
-const STORAGE_KEY = 'resumeflow_studio_v1';
+const STORAGE_KEY = "resumeflow_studio_v1";
 
 const PRESET_COLORS = [
-  { name: 'Executive Navy', hex: '#1B365D' },
-  { name: 'Royal Blue', hex: '#1D4ED8' },
-  { name: 'Indigo', hex: '#4338CA' },
-  { name: 'Slate', hex: '#1E293B' },
-  { name: 'Teal', hex: '#0F766E' },
-  { name: 'Hunter Green', hex: '#2D4A3E' },
-  { name: 'Burgundy', hex: '#9F1239' },
-  { name: 'Charcoal', hex: '#27272A' },
+  { name: "Executive Navy", hex: "#1B365D" },
+  { name: "Royal Blue", hex: "#1D4ED8" },
+  { name: "Indigo", hex: "#4338CA" },
+  { name: "Slate", hex: "#1E293B" },
+  { name: "Teal", hex: "#0F766E" },
+  { name: "Hunter Green", hex: "#2D4A3E" },
+  { name: "Burgundy", hex: "#9F1239" },
+  { name: "Charcoal", hex: "#27272A" },
 ];
 
 const CUSTOMIZE_NAV = [
-  { id: 'document', label: 'Document' },
-  { id: 'templates', label: 'Templates' },
-  { id: 'layout', label: 'Layout' },
-  { id: 'font-size', label: 'Font Size' },
-  { id: 'spacing', label: 'Spacing' },
-  { id: 'entries', label: 'Entries' },
-  { id: 'headings', label: 'Headings' },
-  { id: 'font', label: 'Font' },
-  { id: 'colors', label: 'Colors' },
-  { id: 'header', label: 'Header' },
-  { id: 'photo', label: 'Photo' },
-  { id: 'links', label: 'Links' },
-  { id: 'footer', label: 'Footer' },
-  { id: 'sections', label: 'Sections' },
+  { id: "document", label: "Document" },
+  { id: "templates", label: "Templates" },
+  { id: "layout", label: "Layout" },
+  { id: "font-size", label: "Font Size" },
+  { id: "spacing", label: "Spacing" },
+  { id: "entries", label: "Entries" },
+  { id: "headings", label: "Headings" },
+  { id: "font", label: "Font" },
+  { id: "colors", label: "Colors" },
+  { id: "header", label: "Header" },
+  { id: "photo", label: "Photo" },
+  { id: "links", label: "Links" },
+  { id: "footer", label: "Footer" },
+  { id: "sections", label: "Sections" },
 ];
 
 const DESIGN_TEMPLATES = [
   {
-    id: 'classic-clear',
-    name: 'CLASSIC CLEAR',
-    categories: ['Popular', 'Simple'],
-    preview: { variant: 'standard', accent: '#1e293b', align: 'left', heading: 'line', cols: 1 },
+    id: "classic-clear",
+    name: "CLASSIC CLEAR",
+    categories: ["Popular", "Simple"],
+    preview: { variant: "standard", accent: "#1e293b", align: "left", heading: "line", cols: 1 },
     patch: {
-      template: 'classic-clear',
-      templateVariant: 'standard',
-      sidebarBg: '',
-      bannerBg: '',
-      sidebarText: '',
-      layout: { columns: 'one' },
-      font: { body: 'Merriweather', name: 'Merriweather' },
-      fontSize: { base: 9.5, fullNameOffset: 10, titleOffset: 2, headingOffset: 0.5, entryHeaderOffset: 0 },
+      template: "classic-clear",
+      templateVariant: "standard",
+      sidebarBg: "",
+      bannerBg: "",
+      sidebarText: "",
+      layout: { columns: "one" },
+      font: { body: "Merriweather", name: "Merriweather" },
+      fontSize: {
+        base: 9.5,
+        fullNameOffset: 10,
+        titleOffset: 2,
+        headingOffset: 0.5,
+        entryHeaderOffset: 0,
+      },
       spacing: { lineHeight: 1.25, elementGap: 10, marginX: 15, marginY: 13 },
-      colors: { applyTo: 'full', mode: 'single', primary: '#1e293b', secondary: '#475569' },
-      headings: { style: 0, capitalization: 'uppercase', icons: 'none', centered: false },
-      entries: { structure: 'full', datePos: 'right', headerSplit: 'auto', italicCompany: true, separator: ' | ' },
-      header: { alignment: 'left', arrangement: 'inline', separator: 'bar', sameLineTitle: true, photoPos: 'right' },
-      photo: { size: 68, shape: 'circle', grayscale: false },
+      colors: { applyTo: "full", mode: "single", primary: "#1e293b", secondary: "#475569" },
+      headings: { style: 0, capitalization: "uppercase", icons: "none", centered: false },
+      entries: {
+        structure: "full",
+        datePos: "right",
+        headerSplit: "auto",
+        italicCompany: true,
+        separator: " | ",
+      },
+      header: {
+        alignment: "left",
+        arrangement: "inline",
+        separator: "bar",
+        sameLineTitle: true,
+        photoPos: "right",
+      },
+      photo: { size: 68, shape: "circle", grayscale: false },
     },
   },
   {
-    id: 'atlantic-blue',
-    name: 'ATLANTIC BLUE',
-    categories: ['Popular', 'Modern'],
-    preview: { variant: 'sidebar-dark', bg: '#1e3a5f', accent: '#1e3a5f', photo: 'circle', heading: 'icon-center' },
+    id: "atlantic-blue",
+    name: "ATLANTIC BLUE",
+    categories: ["Popular", "Modern"],
+    preview: {
+      variant: "sidebar-dark",
+      bg: "#1e3a5f",
+      accent: "#1e3a5f",
+      photo: "circle",
+      heading: "icon-center",
+    },
     patch: {
-      template: 'atlantic-blue',
-      templateVariant: 'sidebar-dark',
-      sidebarBg: '#1e3a5f',
-      bannerBg: '',
-      sidebarText: '#ffffff',
-      layout: { columns: 'two', headerPosition: 'left', leftWidth: 34 },
-      font: { body: 'Source Sans 3', name: 'Merriweather' },
-      fontSize: { base: 9.5, fullNameOffset: 11, titleOffset: 2.5, headingOffset: 0.5, entryHeaderOffset: 0 },
+      template: "atlantic-blue",
+      templateVariant: "sidebar-dark",
+      sidebarBg: "#1e3a5f",
+      bannerBg: "",
+      sidebarText: "#ffffff",
+      layout: { columns: "two", headerPosition: "left", leftWidth: 34 },
+      font: { body: "Source Sans 3", name: "Merriweather" },
+      fontSize: {
+        base: 9.5,
+        fullNameOffset: 11,
+        titleOffset: 2.5,
+        headingOffset: 0.5,
+        entryHeaderOffset: 0,
+      },
       spacing: { lineHeight: 1.25, elementGap: 10, marginX: 12, marginY: 12 },
-      colors: { applyTo: 'full', mode: 'single', primary: '#1e3a5f', secondary: '#475569' },
-      headings: { style: 0, capitalization: 'uppercase', icons: 'filled', centered: true },
-      entries: { structure: 'full', datePos: 'below', headerSplit: 'auto', italicCompany: true, separator: ' | ' },
-      header: { alignment: 'left', arrangement: 'stacked', separator: 'icon', sameLineTitle: false, photoPos: 'sidebar' },
-      photo: { size: 78, shape: 'circle', grayscale: false },
+      colors: { applyTo: "full", mode: "single", primary: "#1e3a5f", secondary: "#475569" },
+      headings: { style: 0, capitalization: "uppercase", icons: "filled", centered: true },
+      entries: {
+        structure: "full",
+        datePos: "below",
+        headerSplit: "auto",
+        italicCompany: true,
+        separator: " | ",
+      },
+      header: {
+        alignment: "left",
+        arrangement: "stacked",
+        separator: "icon",
+        sameLineTitle: false,
+        photoPos: "sidebar",
+      },
+      photo: { size: 78, shape: "circle", grayscale: false },
     },
   },
   {
-    id: 'mercury-flow',
-    name: 'MERCURY FLOW',
-    categories: ['Modern'],
-    preview: { variant: 'banner-soft', bg: '#f3f4f6', accent: '#334155', photo: 'left-circle', heading: 'band-center', entryCols: true },
+    id: "mercury-flow",
+    name: "MERCURY FLOW",
+    categories: ["Modern"],
+    preview: {
+      variant: "banner-soft",
+      bg: "#f3f4f6",
+      accent: "#334155",
+      photo: "left-circle",
+      heading: "band-center",
+      entryCols: true,
+    },
     patch: {
-      template: 'mercury-flow',
-      templateVariant: 'banner-soft',
-      sidebarBg: '',
-      bannerBg: '#f3f4f6',
-      sidebarText: '#1e293b',
-      layout: { columns: 'one' },
-      font: { body: 'Inter', name: 'Inter' },
-      fontSize: { base: 9.5, fullNameOffset: 10, titleOffset: 2, headingOffset: 0.5, entryHeaderOffset: 0 },
+      template: "mercury-flow",
+      templateVariant: "banner-soft",
+      sidebarBg: "",
+      bannerBg: "#f3f4f6",
+      sidebarText: "#1e293b",
+      layout: { columns: "one" },
+      font: { body: "Inter", name: "Inter" },
+      fontSize: {
+        base: 9.5,
+        fullNameOffset: 10,
+        titleOffset: 2,
+        headingOffset: 0.5,
+        entryHeaderOffset: 0,
+      },
       spacing: { lineHeight: 1.28, elementGap: 11, marginX: 15, marginY: 12 },
-      colors: { applyTo: 'full', mode: 'single', primary: '#334155', secondary: '#64748b' },
-      headings: { style: 5, capitalization: 'capitalize', icons: 'none', centered: true },
-      entries: { structure: 'columns', datePos: 'right', headerSplit: 'auto', italicCompany: false, separator: ' | ' },
-      header: { alignment: 'left', arrangement: 'two-col', separator: 'icon', sameLineTitle: false, photoPos: 'left' },
-      photo: { size: 74, shape: 'circle', grayscale: false },
+      colors: { applyTo: "full", mode: "single", primary: "#334155", secondary: "#64748b" },
+      headings: { style: 5, capitalization: "capitalize", icons: "none", centered: true },
+      entries: {
+        structure: "columns",
+        datePos: "right",
+        headerSplit: "auto",
+        italicCompany: false,
+        separator: " | ",
+      },
+      header: {
+        alignment: "left",
+        arrangement: "two-col",
+        separator: "icon",
+        sameLineTitle: false,
+        photoPos: "left",
+      },
+      photo: { size: 74, shape: "circle", grayscale: false },
     },
   },
   {
-    id: 'true-blue',
-    name: 'TRUE BLUE',
-    categories: ['Popular', 'Simple'],
-    preview: { variant: 'standard', accent: '#1d4ed8', align: 'left', heading: 'line', cols: 1 },
+    id: "true-blue",
+    name: "TRUE BLUE",
+    categories: ["Popular", "Simple"],
+    preview: { variant: "standard", accent: "#1d4ed8", align: "left", heading: "line", cols: 1 },
     patch: {
-      template: 'true-blue',
-      templateVariant: 'standard',
-      sidebarBg: '',
-      bannerBg: '',
-      sidebarText: '',
-      layout: { columns: 'one' },
-      font: { body: 'Source Sans 3', name: 'Source Sans 3' },
-      fontSize: { base: 10, fullNameOffset: 12, titleOffset: 2.5, headingOffset: 1, entryHeaderOffset: 0 },
+      template: "true-blue",
+      templateVariant: "standard",
+      sidebarBg: "",
+      bannerBg: "",
+      sidebarText: "",
+      layout: { columns: "one" },
+      font: { body: "Source Sans 3", name: "Source Sans 3" },
+      fontSize: {
+        base: 10,
+        fullNameOffset: 12,
+        titleOffset: 2.5,
+        headingOffset: 1,
+        entryHeaderOffset: 0,
+      },
       spacing: { lineHeight: 1.25, elementGap: 10, marginX: 14, marginY: 12 },
-      colors: { applyTo: 'full', mode: 'single', primary: '#1d4ed8', secondary: '#3b82f6' },
-      headings: { style: 0, capitalization: 'capitalize', icons: 'none', centered: false },
-      entries: { structure: 'full', datePos: 'right', headerSplit: 'auto', italicCompany: true, separator: ' | ' },
-      header: { alignment: 'left', arrangement: 'inline', separator: 'icon', sameLineTitle: false, photoPos: 'right' },
-      photo: { size: 68, shape: 'circle', grayscale: false },
+      colors: { applyTo: "full", mode: "single", primary: "#1d4ed8", secondary: "#3b82f6" },
+      headings: { style: 0, capitalization: "capitalize", icons: "none", centered: false },
+      entries: {
+        structure: "full",
+        datePos: "right",
+        headerSplit: "auto",
+        italicCompany: true,
+        separator: " | ",
+      },
+      header: {
+        alignment: "left",
+        arrangement: "inline",
+        separator: "icon",
+        sameLineTitle: false,
+        photoPos: "right",
+      },
+      photo: { size: 68, shape: "circle", grayscale: false },
     },
   },
   {
-    id: 'precision-line',
-    name: 'PRECISION LINE',
-    categories: ['Simple'],
-    preview: { variant: 'standard', accent: '#0f4c5c', align: 'center', heading: 'line', cols: 1, dense: true },
+    id: "precision-line",
+    name: "PRECISION LINE",
+    categories: ["Simple"],
+    preview: {
+      variant: "standard",
+      accent: "#0f4c5c",
+      align: "center",
+      heading: "line",
+      cols: 1,
+      dense: true,
+    },
     patch: {
-      template: 'precision-line',
-      templateVariant: 'standard',
-      sidebarBg: '',
-      bannerBg: '',
-      sidebarText: '',
-      layout: { columns: 'one' },
-      font: { body: 'Source Sans 3', name: 'Source Sans 3' },
-      fontSize: { base: 9.5, fullNameOffset: 11, titleOffset: 2, headingOffset: 0.5, entryHeaderOffset: 0 },
+      template: "precision-line",
+      templateVariant: "standard",
+      sidebarBg: "",
+      bannerBg: "",
+      sidebarText: "",
+      layout: { columns: "one" },
+      font: { body: "Source Sans 3", name: "Source Sans 3" },
+      fontSize: {
+        base: 9.5,
+        fullNameOffset: 11,
+        titleOffset: 2,
+        headingOffset: 0.5,
+        entryHeaderOffset: 0,
+      },
       spacing: { lineHeight: 1.18, elementGap: 8, marginX: 10, marginY: 10 },
-      colors: { applyTo: 'full', mode: 'single', primary: '#0f4c5c', secondary: '#334155' },
-      headings: { style: 0, capitalization: 'uppercase', icons: 'none', centered: false },
-      entries: { structure: 'full', datePos: 'right', headerSplit: 'auto', italicCompany: true, separator: ' | ' },
-      header: { alignment: 'center', arrangement: 'inline', separator: 'bar', sameLineTitle: false, photoPos: 'right' },
-      photo: { size: 64, shape: 'circle', grayscale: false },
+      colors: { applyTo: "full", mode: "single", primary: "#0f4c5c", secondary: "#334155" },
+      headings: { style: 0, capitalization: "uppercase", icons: "none", centered: false },
+      entries: {
+        structure: "full",
+        datePos: "right",
+        headerSplit: "auto",
+        italicCompany: true,
+        separator: " | ",
+      },
+      header: {
+        alignment: "center",
+        arrangement: "inline",
+        separator: "bar",
+        sameLineTitle: false,
+        photoPos: "right",
+      },
+      photo: { size: 64, shape: "circle", grayscale: false },
     },
   },
   {
-    id: 'hunter-green',
-    name: 'HUNTER GREEN',
-    categories: ['Creative'],
-    preview: { variant: 'sidebar-dark', bg: '#2d4a3e', accent: '#2d4a3e', photo: 'none', heading: 'line' },
+    id: "hunter-green",
+    name: "HUNTER GREEN",
+    categories: ["Creative"],
+    preview: {
+      variant: "sidebar-dark",
+      bg: "#2d4a3e",
+      accent: "#2d4a3e",
+      photo: "none",
+      heading: "line",
+    },
     patch: {
-      template: 'hunter-green',
-      templateVariant: 'sidebar-dark',
-      sidebarBg: '#2d4a3e',
-      bannerBg: '',
-      sidebarText: '#ffffff',
-      layout: { columns: 'two', headerPosition: 'left', leftWidth: 34 },
-      font: { body: 'Merriweather', name: 'Merriweather' },
-      fontSize: { base: 9.5, fullNameOffset: 10, titleOffset: 2, headingOffset: 0.5, entryHeaderOffset: 0 },
+      template: "hunter-green",
+      templateVariant: "sidebar-dark",
+      sidebarBg: "#2d4a3e",
+      bannerBg: "",
+      sidebarText: "#ffffff",
+      layout: { columns: "two", headerPosition: "left", leftWidth: 34 },
+      font: { body: "Merriweather", name: "Merriweather" },
+      fontSize: {
+        base: 9.5,
+        fullNameOffset: 10,
+        titleOffset: 2,
+        headingOffset: 0.5,
+        entryHeaderOffset: 0,
+      },
       spacing: { lineHeight: 1.25, elementGap: 10, marginX: 12, marginY: 12 },
-      colors: { applyTo: 'full', mode: 'single', primary: '#2d4a3e', secondary: '#4b5563' },
-      headings: { style: 0, capitalization: 'capitalize', icons: 'none', centered: false },
-      entries: { structure: 'full', datePos: 'below', headerSplit: 'auto', italicCompany: true, separator: ' | ' },
-      header: { alignment: 'left', arrangement: 'stacked', separator: 'icon', sameLineTitle: false, photoPos: 'sidebar' },
-      photo: { size: 72, shape: 'circle', grayscale: false },
+      colors: { applyTo: "full", mode: "single", primary: "#2d4a3e", secondary: "#4b5563" },
+      headings: { style: 0, capitalization: "capitalize", icons: "none", centered: false },
+      entries: {
+        structure: "full",
+        datePos: "below",
+        headerSplit: "auto",
+        italicCompany: true,
+        separator: " | ",
+      },
+      header: {
+        alignment: "left",
+        arrangement: "stacked",
+        separator: "icon",
+        sameLineTitle: false,
+        photoPos: "sidebar",
+      },
+      photo: { size: 72, shape: "circle", grayscale: false },
     },
   },
   {
-    id: 'cobalt-edge',
-    name: 'COBALT EDGE',
-    categories: ['Modern'],
-    preview: { variant: 'banner-dark', bg: '#0f3d6e', accent: '#0f3d6e', photo: 'right-circle', heading: 'line' },
+    id: "cobalt-edge",
+    name: "COBALT EDGE",
+    categories: ["Modern"],
+    preview: {
+      variant: "banner-dark",
+      bg: "#0f3d6e",
+      accent: "#0f3d6e",
+      photo: "right-circle",
+      heading: "line",
+    },
     patch: {
-      template: 'cobalt-edge',
-      templateVariant: 'banner-dark',
-      sidebarBg: '',
-      bannerBg: '#0f3d6e',
-      sidebarText: '#ffffff',
-      layout: { columns: 'one' },
-      font: { body: 'Source Sans 3', name: 'Merriweather' },
-      fontSize: { base: 10, fullNameOffset: 12, titleOffset: 3, headingOffset: 1, entryHeaderOffset: 0 },
+      template: "cobalt-edge",
+      templateVariant: "banner-dark",
+      sidebarBg: "",
+      bannerBg: "#0f3d6e",
+      sidebarText: "#ffffff",
+      layout: { columns: "one" },
+      font: { body: "Source Sans 3", name: "Merriweather" },
+      fontSize: {
+        base: 10,
+        fullNameOffset: 12,
+        titleOffset: 3,
+        headingOffset: 1,
+        entryHeaderOffset: 0,
+      },
       spacing: { lineHeight: 1.25, elementGap: 10, marginX: 15, marginY: 12 },
-      colors: { applyTo: 'header', mode: 'single', primary: '#0f3d6e', secondary: '#475569' },
-      headings: { style: 0, capitalization: 'capitalize', icons: 'none', centered: false },
-      entries: { structure: 'full', datePos: 'right', headerSplit: 'auto', italicCompany: true, separator: ' | ' },
-      header: { alignment: 'left', arrangement: 'inline', separator: 'icon', sameLineTitle: true, photoPos: 'right' },
-      photo: { size: 74, shape: 'circle', grayscale: false },
+      colors: { applyTo: "header", mode: "single", primary: "#0f3d6e", secondary: "#475569" },
+      headings: { style: 0, capitalization: "capitalize", icons: "none", centered: false },
+      entries: {
+        structure: "full",
+        datePos: "right",
+        headerSplit: "auto",
+        italicCompany: true,
+        separator: " | ",
+      },
+      header: {
+        alignment: "left",
+        arrangement: "inline",
+        separator: "icon",
+        sameLineTitle: true,
+        photoPos: "right",
+      },
+      photo: { size: 74, shape: "circle", grayscale: false },
     },
   },
   {
-    id: 'slate-focus',
-    name: 'SLATE FOCUS',
-    categories: ['Creative'],
-    preview: { variant: 'sidebar-dark', bg: '#27272a', accent: '#27272a', photo: 'square', heading: 'line' },
+    id: "slate-focus",
+    name: "SLATE FOCUS",
+    categories: ["Creative"],
+    preview: {
+      variant: "sidebar-dark",
+      bg: "#27272a",
+      accent: "#27272a",
+      photo: "square",
+      heading: "line",
+    },
     patch: {
-      template: 'slate-focus',
-      templateVariant: 'sidebar-dark',
-      sidebarBg: '#27272a',
-      bannerBg: '',
-      sidebarText: '#ffffff',
-      layout: { columns: 'two', headerPosition: 'left', leftWidth: 34 },
-      font: { body: 'Inter', name: 'Inter' },
-      fontSize: { base: 9.5, fullNameOffset: 10, titleOffset: 2, headingOffset: 0.5, entryHeaderOffset: 0 },
+      template: "slate-focus",
+      templateVariant: "sidebar-dark",
+      sidebarBg: "#27272a",
+      bannerBg: "",
+      sidebarText: "#ffffff",
+      layout: { columns: "two", headerPosition: "left", leftWidth: 34 },
+      font: { body: "Inter", name: "Inter" },
+      fontSize: {
+        base: 9.5,
+        fullNameOffset: 10,
+        titleOffset: 2,
+        headingOffset: 0.5,
+        entryHeaderOffset: 0,
+      },
       spacing: { lineHeight: 1.25, elementGap: 10, marginX: 12, marginY: 12 },
-      colors: { applyTo: 'full', mode: 'single', primary: '#27272a', secondary: '#52525b' },
-      headings: { style: 0, capitalization: 'capitalize', icons: 'none', centered: false },
-      entries: { structure: 'full', datePos: 'below', headerSplit: 'auto', italicCompany: true, separator: ' | ' },
-      header: { alignment: 'left', arrangement: 'stacked', separator: 'icon', sameLineTitle: false, photoPos: 'sidebar' },
-      photo: { size: 84, shape: 'rounded', grayscale: false },
+      colors: { applyTo: "full", mode: "single", primary: "#27272a", secondary: "#52525b" },
+      headings: { style: 0, capitalization: "capitalize", icons: "none", centered: false },
+      entries: {
+        structure: "full",
+        datePos: "below",
+        headerSplit: "auto",
+        italicCompany: true,
+        separator: " | ",
+      },
+      header: {
+        alignment: "left",
+        arrangement: "stacked",
+        separator: "icon",
+        sameLineTitle: false,
+        photoPos: "sidebar",
+      },
+      photo: { size: 84, shape: "rounded", grayscale: false },
     },
   },
   {
-    id: 'condensed-rule',
-    name: 'CONDENSED RULE',
-    categories: ['Simple'],
-    preview: { variant: 'standard', accent: '#111827', align: 'left', heading: 'line', cols: 1, dense: true },
+    id: "condensed-rule",
+    name: "CONDENSED RULE",
+    categories: ["Simple"],
+    preview: {
+      variant: "standard",
+      accent: "#111827",
+      align: "left",
+      heading: "line",
+      cols: 1,
+      dense: true,
+    },
     patch: {
-      template: 'condensed-rule',
-      templateVariant: 'standard',
-      sidebarBg: '',
-      bannerBg: '',
-      sidebarText: '',
-      layout: { columns: 'one' },
-      font: { body: 'Source Sans 3', name: 'Source Sans 3' },
-      fontSize: { base: 9.5, fullNameOffset: 10, titleOffset: 3, headingOffset: 0.5, entryHeaderOffset: 0 },
+      template: "condensed-rule",
+      templateVariant: "standard",
+      sidebarBg: "",
+      bannerBg: "",
+      sidebarText: "",
+      layout: { columns: "one" },
+      font: { body: "Source Sans 3", name: "Source Sans 3" },
+      fontSize: {
+        base: 9.5,
+        fullNameOffset: 10,
+        titleOffset: 3,
+        headingOffset: 0.5,
+        entryHeaderOffset: 0,
+      },
       spacing: { lineHeight: 1.15, elementGap: 8, marginX: 10, marginY: 10 },
-      colors: { applyTo: 'full', mode: 'single', primary: '#111827', secondary: '#374151' },
-      headings: { style: 0, capitalization: 'uppercase', icons: 'none', centered: false },
-      entries: { structure: 'full', datePos: 'right', headerSplit: 'auto', italicCompany: true, separator: ' | ' },
-      header: { alignment: 'left', arrangement: 'inline', separator: 'bar', sameLineTitle: true, photoPos: 'right' },
-      photo: { size: 64, shape: 'circle', grayscale: false },
+      colors: { applyTo: "full", mode: "single", primary: "#111827", secondary: "#374151" },
+      headings: { style: 0, capitalization: "uppercase", icons: "none", centered: false },
+      entries: {
+        structure: "full",
+        datePos: "right",
+        headerSplit: "auto",
+        italicCompany: true,
+        separator: " | ",
+      },
+      header: {
+        alignment: "left",
+        arrangement: "inline",
+        separator: "bar",
+        sameLineTitle: true,
+        photoPos: "right",
+      },
+      photo: { size: 64, shape: "circle", grayscale: false },
     },
   },
   {
-    id: 'classic-portrait',
-    name: 'CLASSIC PORTRAIT',
-    categories: ['Popular'],
-    preview: { variant: 'standard', accent: '#111827', align: 'center', photo: 'top-center', heading: 'line', cols: 1 },
+    id: "classic-portrait",
+    name: "CLASSIC PORTRAIT",
+    categories: ["Popular"],
+    preview: {
+      variant: "standard",
+      accent: "#111827",
+      align: "center",
+      photo: "top-center",
+      heading: "line",
+      cols: 1,
+    },
     patch: {
-      template: 'classic-portrait',
-      templateVariant: 'standard',
-      sidebarBg: '',
-      bannerBg: '',
-      sidebarText: '',
-      layout: { columns: 'one' },
-      font: { body: 'Merriweather', name: 'Merriweather' },
-      fontSize: { base: 9.5, fullNameOffset: 11, titleOffset: 2, headingOffset: 0.5, entryHeaderOffset: 0 },
+      template: "classic-portrait",
+      templateVariant: "standard",
+      sidebarBg: "",
+      bannerBg: "",
+      sidebarText: "",
+      layout: { columns: "one" },
+      font: { body: "Merriweather", name: "Merriweather" },
+      fontSize: {
+        base: 9.5,
+        fullNameOffset: 11,
+        titleOffset: 2,
+        headingOffset: 0.5,
+        entryHeaderOffset: 0,
+      },
       spacing: { lineHeight: 1.25, elementGap: 10, marginX: 15, marginY: 12 },
-      colors: { applyTo: 'full', mode: 'single', primary: '#111827', secondary: '#4b5563' },
-      headings: { style: 0, capitalization: 'uppercase', icons: 'none', centered: false },
-      entries: { structure: 'full', datePos: 'right', headerSplit: 'auto', italicCompany: true, separator: ' | ' },
-      header: { alignment: 'center', arrangement: 'inline', separator: 'icon', sameLineTitle: false, photoPos: 'top' },
-      photo: { size: 74, shape: 'circle', grayscale: false },
+      colors: { applyTo: "full", mode: "single", primary: "#111827", secondary: "#4b5563" },
+      headings: { style: 0, capitalization: "uppercase", icons: "none", centered: false },
+      entries: {
+        structure: "full",
+        datePos: "right",
+        headerSplit: "auto",
+        italicCompany: true,
+        separator: " | ",
+      },
+      header: {
+        alignment: "center",
+        arrangement: "inline",
+        separator: "icon",
+        sameLineTitle: false,
+        photoPos: "top",
+      },
+      photo: { size: 74, shape: "circle", grayscale: false },
     },
   },
   {
-    id: 'sage-green',
-    name: 'SAGE GREEN',
-    categories: ['Creative'],
-    preview: { variant: 'sidebar-light', bg: '#d1dfd4', accent: '#2f5241', photo: 'none', heading: 'line' },
+    id: "sage-green",
+    name: "SAGE GREEN",
+    categories: ["Creative"],
+    preview: {
+      variant: "sidebar-light",
+      bg: "#d1dfd4",
+      accent: "#2f5241",
+      photo: "none",
+      heading: "line",
+    },
     patch: {
-      template: 'sage-green',
-      templateVariant: 'sidebar-light',
-      sidebarBg: '#d1dfd4',
-      bannerBg: '',
-      sidebarText: '#1f2937',
-      layout: { columns: 'two', headerPosition: 'left', leftWidth: 34 },
-      font: { body: 'Merriweather', name: 'Merriweather' },
-      fontSize: { base: 9.5, fullNameOffset: 10, titleOffset: 2, headingOffset: 0.5, entryHeaderOffset: 0 },
+      template: "sage-green",
+      templateVariant: "sidebar-light",
+      sidebarBg: "#d1dfd4",
+      bannerBg: "",
+      sidebarText: "#1f2937",
+      layout: { columns: "two", headerPosition: "left", leftWidth: 34 },
+      font: { body: "Merriweather", name: "Merriweather" },
+      fontSize: {
+        base: 9.5,
+        fullNameOffset: 10,
+        titleOffset: 2,
+        headingOffset: 0.5,
+        entryHeaderOffset: 0,
+      },
       spacing: { lineHeight: 1.25, elementGap: 10, marginX: 12, marginY: 12 },
-      colors: { applyTo: 'full', mode: 'single', primary: '#2f5241', secondary: '#4b5563' },
-      headings: { style: 0, capitalization: 'capitalize', icons: 'none', centered: false },
-      entries: { structure: 'full', datePos: 'below', headerSplit: 'auto', italicCompany: true, separator: ' | ' },
-      header: { alignment: 'left', arrangement: 'stacked', separator: 'icon', sameLineTitle: false, photoPos: 'sidebar' },
-      photo: { size: 72, shape: 'circle', grayscale: false },
+      colors: { applyTo: "full", mode: "single", primary: "#2f5241", secondary: "#4b5563" },
+      headings: { style: 0, capitalization: "capitalize", icons: "none", centered: false },
+      entries: {
+        structure: "full",
+        datePos: "below",
+        headerSplit: "auto",
+        italicCompany: true,
+        separator: " | ",
+      },
+      header: {
+        alignment: "left",
+        arrangement: "stacked",
+        separator: "icon",
+        sameLineTitle: false,
+        photoPos: "sidebar",
+      },
+      photo: { size: 72, shape: "circle", grayscale: false },
     },
   },
   {
-    id: 'atlantic-standard',
-    name: 'ATLANTIC STANDARD',
-    categories: ['Modern'],
-    preview: { variant: 'banner-dark', bg: '#1e293b', accent: '#1e293b', photo: 'none', heading: 'band-center', entryCols: true },
+    id: "atlantic-standard",
+    name: "ATLANTIC STANDARD",
+    categories: ["Modern"],
+    preview: {
+      variant: "banner-dark",
+      bg: "#1e293b",
+      accent: "#1e293b",
+      photo: "none",
+      heading: "band-center",
+      entryCols: true,
+    },
     patch: {
-      template: 'atlantic-standard',
-      templateVariant: 'banner-dark',
-      sidebarBg: '',
-      bannerBg: '#1e293b',
-      sidebarText: '#ffffff',
-      layout: { columns: 'one' },
-      font: { body: 'Inter', name: 'Inter' },
-      fontSize: { base: 9.5, fullNameOffset: 11, titleOffset: 3, headingOffset: 0.5, entryHeaderOffset: 0 },
+      template: "atlantic-standard",
+      templateVariant: "banner-dark",
+      sidebarBg: "",
+      bannerBg: "#1e293b",
+      sidebarText: "#ffffff",
+      layout: { columns: "one" },
+      font: { body: "Inter", name: "Inter" },
+      fontSize: {
+        base: 9.5,
+        fullNameOffset: 11,
+        titleOffset: 3,
+        headingOffset: 0.5,
+        entryHeaderOffset: 0,
+      },
       spacing: { lineHeight: 1.25, elementGap: 10, marginX: 15, marginY: 12 },
-      colors: { applyTo: 'header', mode: 'single', primary: '#1e293b', secondary: '#475569' },
-      headings: { style: 5, capitalization: 'uppercase', icons: 'outline', centered: true },
-      entries: { structure: 'columns', datePos: 'right', headerSplit: 'auto', italicCompany: false, separator: ' | ' },
-      header: { alignment: 'left', arrangement: 'inline', separator: 'icon', sameLineTitle: true, photoPos: 'right' },
-      photo: { size: 68, shape: 'circle', grayscale: false },
+      colors: { applyTo: "header", mode: "single", primary: "#1e293b", secondary: "#475569" },
+      headings: { style: 5, capitalization: "uppercase", icons: "outline", centered: true },
+      entries: {
+        structure: "columns",
+        datePos: "right",
+        headerSplit: "auto",
+        italicCompany: false,
+        separator: " | ",
+      },
+      header: {
+        alignment: "left",
+        arrangement: "inline",
+        separator: "icon",
+        sameLineTitle: true,
+        photoPos: "right",
+      },
+      photo: { size: 68, shape: "circle", grayscale: false },
     },
   },
 ];
 
-const DEFAULT_CUSTOMIZE = {
+type ContactFieldKey = "email" | "phone" | "location" | "linkedin" | "website";
+
+interface ResumePersonal {
+  fullName: string;
+  title: string;
+  email: string;
+  phone: string;
+  location: string;
+  linkedin: string;
+  website: string;
+  photo: string;
+  contactOrder: ContactFieldKey[];
+  [key: string]: unknown;
+}
+
+interface ResumeSkillGroup {
+  id: string;
+  group: string;
+  items: string;
+  visible?: boolean;
+}
+
+interface ResumeEntryItem {
+  id: string;
+  role: string;
+  org: string;
+  location: string;
+  startDate: string;
+  endDate: string;
+  present: boolean;
+  description: string;
+  visible?: boolean;
+  title?: string;
+  name?: string;
+  degree?: string;
+  school?: string;
+  issuer?: string;
+}
+
+interface ResumeSection extends ResumeContentSection {
+  id: string;
+  type: string;
+  kind?: string;
+  title: string;
+  visible: boolean;
+  column?: string;
+  summaryText?: string;
+  summaryVisible?: boolean;
+  skills?: ResumeSkillGroup[];
+  items?: ResumeEntryItem[];
+  options?: Partial<SectionOptions>;
+}
+
+interface ResumeCustomize {
   document: {
-    language: 'English (UK)',
-    dateFormat: 'MMM YYYY',
-    pageFormat: 'A4',
+    language: string;
+    dateFormat: string;
+    pageFormat: string;
+  };
+  template: string;
+  templateVariant: string;
+  sidebarBg: string;
+  bannerBg: string;
+  sidebarText: string;
+  layout: LayoutConfig;
+  fontSize: {
+    base: number;
+    fullNameOffset: number;
+    titleOffset: number;
+    headingOffset: number;
+    entryHeaderOffset: number;
+  };
+  spacing: {
+    lineHeight: number;
+    elementGap: number;
+    marginX: number;
+    marginY: number;
+  };
+  entries: EntryLayoutConfig;
+  headings: {
+    style: number;
+    capitalization: string;
+    icons: string;
+    centered: boolean;
+  };
+  font: {
+    body: string;
+    name: string;
+  };
+  colors: {
+    applyTo: string;
+    mode: string;
+    primary: string;
+    secondary: string;
+  };
+  header: {
+    alignment: string;
+    arrangement: string;
+    separator: string;
+    iconStyle: string;
+    nameStyle: string;
+    titleStyle: string;
+    sameLineTitle: boolean;
+    photoPos: string;
+  };
+  photo: {
+    size: number;
+    shape: string;
+    grayscale: boolean;
+  };
+  links: {
+    clickable: boolean;
+    hideHttps: boolean;
+    showIcons: boolean;
+  };
+  footer: {
+    showPageNumbers: boolean;
+    customText: string;
+  };
+  sections: {
+    skillsFormat: string;
+    bulletStyle: string;
+  };
+  [key: string]: unknown;
+}
+
+export interface ResumeData {
+  id: string;
+  name: string;
+  started?: boolean;
+  updatedAt: string;
+  personal: ResumePersonal;
+  sections: ResumeSection[];
+  customize: ResumeCustomize;
+  [key: string]: unknown;
+}
+
+type DesignTemplate = (typeof DESIGN_TEMPLATES)[number];
+type TemplatePatch = DesignTemplate["patch"];
+type ByokTestStatus = { type: "success" | "error"; message: string };
+type LastImportedSource = {
+  resumeId: string | null;
+  fileName: string;
+  text: string;
+  usedAi: boolean;
+};
+type JdMatchResult = {
+  score: number;
+  matchedKeywords: string[];
+  missingKeywords: string[];
+  recommendations: string[];
+};
+type SummaryVariation = { style: string; text: string };
+type AuditResult = { grade: string; verdict: string; strengths: string[]; fixes: string[] };
+type ConfirmState = {
+  title: string;
+  message: string;
+  confirmLabel?: string;
+  onConfirm: () => void;
+};
+type FontPreviewState = { body?: string; name?: string };
+type ExperienceEntryOption = {
+  key: string;
+  secId: string;
+  itemId: string;
+  label: string;
+  description: string;
+  role: string;
+  org: string;
+};
+
+const DEFAULT_CUSTOMIZE: ResumeCustomize = {
+  document: {
+    language: "English (UK)",
+    dateFormat: "MMM YYYY",
+    pageFormat: "A4",
   },
-  template: 'classic-clear',
-  templateVariant: 'standard',
-  sidebarBg: '',
-  bannerBg: '',
-  sidebarText: '',
+  template: "classic-clear",
+  templateVariant: "standard",
+  sidebarBg: "",
+  bannerBg: "",
+  sidebarText: "",
   layout: {
-    columns: 'one',
-    headerPosition: 'top',
+    columns: "one",
+    headerPosition: "top",
     leftWidth: 50,
   },
   fontSize: {
@@ -465,33 +964,33 @@ const DEFAULT_CUSTOMIZE = {
   entries: { ...DEFAULT_ENTRY_LAYOUT },
   headings: {
     style: 0,
-    capitalization: 'uppercase',
-    icons: 'none',
+    capitalization: "uppercase",
+    icons: "none",
     centered: false,
   },
   font: {
-    body: 'Source Sans 3',
-    name: 'same',
+    body: "Source Sans 3",
+    name: "same",
   },
   colors: {
-    applyTo: 'full',
-    mode: 'single',
-    primary: '#1B365D',
-    secondary: '#475569',
+    applyTo: "full",
+    mode: "single",
+    primary: "#1B365D",
+    secondary: "#475569",
   },
   header: {
-    alignment: 'left',
-    arrangement: 'inline',
-    separator: 'bar',
-    iconStyle: 'plain',
-    nameStyle: 'bold',
-    titleStyle: 'italic',
+    alignment: "left",
+    arrangement: "inline",
+    separator: "bar",
+    iconStyle: "plain",
+    nameStyle: "bold",
+    titleStyle: "italic",
     sameLineTitle: true,
-    photoPos: 'right',
+    photoPos: "right",
   },
   photo: {
     size: 72,
-    shape: 'circle',
+    shape: "circle",
     grayscale: false,
   },
   links: {
@@ -501,80 +1000,117 @@ const DEFAULT_CUSTOMIZE = {
   },
   footer: {
     showPageNumbers: false,
-    customText: '',
+    customText: "",
   },
   sections: {
-    skillsFormat: 'inline',
-    bulletStyle: '•',
+    skillsFormat: "inline",
+    bulletStyle: "•",
   },
 };
 
-function createSampleResume(id = 'resume-sample', name = 'Sample Resume', excludeFullName = '') {
+function createSampleResume(
+  id = "resume-sample",
+  name = "Sample Resume",
+  excludeFullName = "",
+): ResumeData {
   const sample = createRandomSampleContent(excludeFullName);
   return {
     id,
     name,
     started: true,
     updatedAt: new Date().toISOString(),
-    personal: sample.personal,
-    sections: sample.sections,
-    customize: JSON.parse(JSON.stringify(DEFAULT_CUSTOMIZE)),
+    personal: sample.personal as unknown as ResumePersonal,
+    sections: sample.sections as unknown as ResumeSection[],
+    customize: JSON.parse(JSON.stringify(DEFAULT_CUSTOMIZE)) as ResumeCustomize,
   };
 }
 
-function applyTemplatePatch(customize, patch) {
-  const merged = { ...customize, ...patch };
-  for (const key of ['layout', 'font', 'fontSize', 'spacing', 'colors', 'headings', 'entries', 'header', 'photo']) {
-    merged[key] = { ...customize[key], ...(patch[key] || {}) };
+function applyTemplatePatch(
+  customize: ResumeCustomize,
+  patch: Partial<TemplatePatch> & Record<string, unknown>,
+): ResumeCustomize {
+  const merged: ResumeCustomize = { ...customize, ...(patch as Partial<ResumeCustomize>) };
+  for (const key of [
+    "layout",
+    "font",
+    "fontSize",
+    "spacing",
+    "colors",
+    "headings",
+    "entries",
+    "header",
+    "photo",
+  ] as const) {
+    const patchSection = patch[key];
+    merged[key] = {
+      ...(customize[key] as Record<string, unknown>),
+      ...(patchSection && typeof patchSection === "object"
+        ? (patchSection as Record<string, unknown>)
+        : {}),
+    } as never;
   }
   return merged;
 }
 
 // A resume with only the title block. `started` is false for the placeholder a
 // first-time visitor holds until they choose a template or import a file.
-function createBlankResume(id = 'resume-new', name = 'Resume 1', started = false, template = null) {
-  const customize = JSON.parse(JSON.stringify(DEFAULT_CUSTOMIZE));
+function createBlankResume(
+  id = "resume-new",
+  name = "Resume 1",
+  started = false,
+  template: DesignTemplate | null = null,
+): ResumeData {
+  const customize = JSON.parse(JSON.stringify(DEFAULT_CUSTOMIZE)) as ResumeCustomize;
   return {
     id,
     name,
     updatedAt: new Date().toISOString(),
     ...(started ? { started: true } : {}),
-    personal: blankPersonal(),
+    personal: blankPersonal() as unknown as ResumePersonal,
     sections: [],
     customize: template ? applyTemplatePatch(customize, template.patch) : customize,
   };
 }
 
 // Each template drawn with the made-up sample person, for the start screen.
-const templateSampleCache = new Map();
-function templateSample(template) {
-  if (!templateSampleCache.has(template.id)) {
-    templateSampleCache.set(template.id, {
-      ...createBlankResume(`sample-${template.id}`, template.name, true, template),
-      ...johnDoeContent(),
-    });
-  }
-  return templateSampleCache.get(template.id);
+const templateSampleCache = new Map<string, ResumeData>();
+function templateSample(template: DesignTemplate): ResumeData {
+  const cached = templateSampleCache.get(template.id);
+  if (cached) return cached;
+  const created: ResumeData = {
+    ...createBlankResume(`sample-${template.id}`, template.name, true, template),
+    ...(johnDoeContent() as unknown as Pick<ResumeData, "personal" | "sections">),
+  };
+  templateSampleCache.set(template.id, created);
+  return created;
 }
 
 // ============================================================================
 // SAFE STORAGE MIGRATION & HELPER FUNCTIONS
 // ============================================================================
 
-export function deepMergeResume(raw) {
-  const base = createSampleResume(raw?.id || createUniqueId('resume'), raw?.name || 'Untitled Resume');
-  const rc = raw?.customize || {};
+export function deepMergeResume(
+  raw: Partial<ResumeData> | StoredResume | null | undefined,
+): ResumeData {
+  const rawObj = (raw ?? {}) as Partial<ResumeData>;
+  const base = createSampleResume(
+    rawObj.id || createUniqueId("resume"),
+    rawObj.name || "Untitled Resume",
+  );
+  const rc = (rawObj.customize || {}) as Partial<ResumeCustomize>;
   return {
     ...base,
-    ...raw,
+    ...rawObj,
     personal: {
       ...base.personal,
-      ...(raw?.personal || {}),
-      contactOrder: Array.isArray(raw?.personal?.contactOrder)
-        ? raw.personal.contactOrder
+      ...(rawObj.personal || {}),
+      contactOrder: Array.isArray(rawObj.personal?.contactOrder)
+        ? rawObj.personal.contactOrder
         : base.personal.contactOrder,
     },
-    sections: (Array.isArray(raw?.sections) ? raw.sections : base.sections).map(normalizeSectionVisibility),
+    sections: (Array.isArray(rawObj.sections) ? rawObj.sections : base.sections).map(
+      normalizeSectionVisibility,
+    ),
     customize: {
       ...DEFAULT_CUSTOMIZE,
       ...rc,
@@ -595,62 +1131,103 @@ export function deepMergeResume(raw) {
   };
 }
 
-function cleanUrlDisplay(url, hideHttps = true) {
-  if (!url) return '';
+function cleanUrlDisplay(url: string | null | undefined, hideHttps = true): string {
+  if (!url) return "";
   let out = String(url).trim();
   if (hideHttps) {
-    out = out.replace(/^https?:\/\/(www\.)?/i, '');
+    out = out.replace(/^https?:\/\/(www\.)?/i, "");
   }
-  return out.replace(/\/$/, '');
+  return out.replace(/\/$/, "");
 }
 
-function getSectionIcon(type, className = 'w-4 h-4') {
+function getSectionIcon(type: string, className = "w-4 h-4") {
   return <DarkSectionIcon type={type} className={className} />;
 }
 
-
-function formatRelativeTime(iso) {
-  if (!iso) return 'just now';
+function formatRelativeTime(iso: string | null | undefined): string {
+  if (!iso) return "just now";
   try {
     const diffSec = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 1000));
-    if (diffSec < 60) return 'just now';
+    if (diffSec < 60) return "just now";
     const diffMin = Math.floor(diffSec / 60);
     if (diffMin < 60) return `${diffMin}m ago`;
     const diffHr = Math.floor(diffMin / 60);
     if (diffHr < 24) return `${diffHr}h ago`;
     return `${Math.floor(diffHr / 24)}d ago`;
   } catch {
-    return 'recently';
+    return "recently";
   }
 }
 
-function renderInlineRichText(text) {
+function renderInlineRichText(text: string | null | undefined): React.ReactNode {
   if (!text) return null;
   const runs = parseInlineMarks(String(text));
-  const renderRuns = (items) => items.map((run, idx) => {
-    let node = run.text.split('\n').map((line, i) => <React.Fragment key={i}>{i > 0 && <br />}{line}</React.Fragment>);
-    if (run.italic) node = <em className="italic">{node}</em>;
-    if (run.bold) node = <strong className="font-bold">{node}</strong>;
-    if (run.underline) node = <u>{node}</u>;
-    if (run.href) node = <a href={run.href} target="_blank" rel="noopener noreferrer" className="underline">{node}</a>;
-    return <React.Fragment key={idx}>{node}</React.Fragment>;
-  });
-  if (runs.some((run) => run.align && run.align !== 'left')) {
-    return textParagraphs(runs).map((paragraph, idx) => <span key={idx} style={{ display: 'block', textAlign: paragraph.align }}>{renderRuns(paragraph.runs)}</span>);
+  const renderRuns = (items: TextRun[]) =>
+    items.map((run, idx) => {
+      let node: React.ReactNode = run.text.split("\n").map((line, i) => (
+        <React.Fragment key={i}>
+          {i > 0 && <br />}
+          {line}
+        </React.Fragment>
+      ));
+      if (run.italic) node = <em className="italic">{node}</em>;
+      if (run.bold) node = <strong className="font-bold">{node}</strong>;
+      if (run.underline) node = <u>{node}</u>;
+      if (run.href)
+        node = (
+          <a href={run.href} target="_blank" rel="noopener noreferrer" className="underline">
+            {node}
+          </a>
+        );
+      return <React.Fragment key={idx}>{node}</React.Fragment>;
+    });
+  if (runs.some((run) => run.align && run.align !== "left")) {
+    return textParagraphs(runs).map((paragraph, idx) => (
+      <span key={idx} style={{ display: "block", textAlign: paragraph.align }}>
+        {renderRuns(paragraph.runs)}
+      </span>
+    ));
   }
   return renderRuns(runs);
 }
 
-function SortableSubheadingRow({ id, label, description = '', visible, sortable = true, onToggle, onOpen, onMove }) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id, disabled: !sortable });
-  const visibilityLabel = `${visible ? 'Hide' : 'Show'} ${label}`;
+interface SortableSubheadingRowProps {
+  id: string;
+  label: string;
+  description?: string;
+  visible: boolean;
+  sortable?: boolean;
+  onToggle: () => void;
+  onOpen: () => void;
+  onMove?: (direction: -1 | 1) => void;
+}
+
+function SortableSubheadingRow({
+  id,
+  label,
+  description = "",
+  visible,
+  sortable = true,
+  onToggle,
+  onOpen,
+  onMove,
+}: SortableSubheadingRowProps) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+    id,
+    disabled: !sortable,
+  });
+  const visibilityLabel = `${visible ? "Hide" : "Show"} ${label}`;
 
   return (
     <div
       ref={setNodeRef}
       style={{ transform: CSS.Transform.toString(transform), transition }}
       className={`grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 px-3 py-3 rounded-xl border bg-white ${
-        isDragging ? 'z-10 relative border-[#5B45FF] shadow-lg' : visible ? 'border-slate-200/80' : 'border-slate-200/80 opacity-60'
+        isDragging
+          ? "z-10 relative border-[#5B45FF] shadow-lg"
+          : visible
+            ? "border-slate-200/80"
+            : "border-slate-200/80 opacity-60"
       }`}
     >
       <button
@@ -660,21 +1237,32 @@ function SortableSubheadingRow({ id, label, description = '', visible, sortable 
         disabled={!sortable}
         aria-label={`Reorder ${label}`}
         aria-keyshortcuts="ArrowUp ArrowDown"
-        title={sortable ? 'Hold and drag, or use arrow keys to reorder' : 'Summary has one subheading'}
+        title={
+          sortable ? "Hold and drag, or use arrow keys to reorder" : "Summary has one subheading"
+        }
         onKeyDown={(event) => {
           if (!sortable || !onMove) return;
-          if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+          if (event.key === "ArrowUp" || event.key === "ArrowDown") {
             event.preventDefault();
-            onMove(event.key === 'ArrowUp' ? -1 : 1);
+            onMove(event.key === "ArrowUp" ? -1 : 1);
           }
         }}
         className="p-1.5 -ml-1 text-slate-400 cursor-grab active:cursor-grabbing touch-none hover:text-[#5B45FF] disabled:cursor-default disabled:opacity-40"
       >
         <GripVertical className="w-4 h-4" />
       </button>
-      <button type="button" onClick={onOpen} aria-label={`Edit ${label}`} className="min-w-0 text-left py-1 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-[#5B45FF]">
+      <button
+        type="button"
+        onClick={onOpen}
+        aria-label={`Edit ${label}`}
+        className="min-w-0 text-left py-1 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-[#5B45FF]"
+      >
         <span className="block text-sm font-semibold text-[#18152B] wrap-break-word">{label}</span>
-        {description && <span className="text-xs text-slate-500 mt-1 line-clamp-2 wrap-break-word">{description}</span>}
+        {description && (
+          <span className="text-xs text-slate-500 mt-1 line-clamp-2 wrap-break-word">
+            {description}
+          </span>
+        )}
       </button>
       <button
         type="button"
@@ -689,34 +1277,58 @@ function SortableSubheadingRow({ id, label, description = '', visible, sortable 
   );
 }
 
-function serializeResumeForAI(resume) {
-  const lines = [];
+function serializeResumeForAI(resume: ResumeData): string {
+  const lines: string[] = [];
   lines.push(`Name: ${resume.personal.fullName}`);
   lines.push(`Title: ${resume.personal.title}`);
   lines.push(`Location: ${resume.personal.location}`);
   resume.sections.forEach((sec) => {
     if (!isSectionVisible(sec)) return;
     lines.push(`\n## ${sec.title}`);
-    if (sec.type === 'summary') lines.push(parseInlineMarks(sec.summaryText || '').map((run) => run.text).join(''));
-    if (sec.type === 'skills') {
-      (sec.skills || []).filter(isSubheadingVisible).forEach((g) => lines.push(`${g.group}: ${g.items}`));
+    if (sec.type === "summary")
+      lines.push(
+        parseInlineMarks(sec.summaryText || "")
+          .map((run) => run.text)
+          .join(""),
+      );
+    if (sec.type === "skills") {
+      (sec.skills || [])
+        .filter(isSubheadingVisible)
+        .forEach((g) => lines.push(`${g.group}: ${g.items}`));
     }
     if (sec.items) {
       sec.items.filter(isSubheadingVisible).forEach((it) => {
-        lines.push(`- ${it.role} at ${it.org} (${it.startDate} to ${it.present ? 'Present' : it.endDate})`);
-        if (it.description) lines.push(parseInlineMarks(it.description).map((run) => run.text).join(''));
+        lines.push(
+          `- ${it.role} at ${it.org} (${it.startDate} to ${it.present ? "Present" : it.endDate})`,
+        );
+        if (it.description)
+          lines.push(
+            parseInlineMarks(it.description)
+              .map((run) => run.text)
+              .join(""),
+          );
       });
     }
   });
-  return lines.join('\n');
+  return lines.join("\n");
 }
 
-async function callGeminiAPI({ systemPrompt, prompt, jsonSchema, byokConfig }) {
+async function callGeminiAPI({
+  systemPrompt,
+  prompt,
+  jsonSchema,
+  byokConfig,
+}: {
+  systemPrompt: string;
+  prompt: string;
+  jsonSchema?: Record<string, unknown>;
+  byokConfig: ByokConfig;
+}) {
   return callByokAI({
     config: byokConfig,
     systemPrompt,
     prompt,
-    jsonSchema,
+    ...(jsonSchema !== undefined ? { jsonSchema } : {}),
     expectJson: Boolean(jsonSchema),
   });
 }
@@ -725,18 +1337,27 @@ async function callGeminiAPI({ systemPrompt, prompt, jsonSchema, byokConfig }) {
 // REACT ERROR BOUNDARY (Prevents Blank Screen & Offers 1-Click Recovery)
 // ============================================================================
 
-class ErrorBoundary extends React.Component {
-  constructor(props) {
+interface ErrorBoundaryProps {
+  children: React.ReactNode;
+}
+
+interface ErrorBoundaryState {
+  hasError: boolean;
+  error: unknown;
+}
+
+class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoundaryState> {
+  constructor(props: ErrorBoundaryProps) {
     super(props);
     this.state = { hasError: false, error: null };
   }
 
-  static getDerivedStateFromError(error) {
+  static getDerivedStateFromError(error: unknown): ErrorBoundaryState {
     return { hasError: true, error };
   }
 
-  componentDidCatch(error, info) {
-    console.error('ResumeFlow ErrorBoundary caught:', error, info);
+  override componentDidCatch(error: unknown, info: React.ErrorInfo) {
+    console.error("ResumeFlow ErrorBoundary caught:", error, info);
   }
 
   handleReset = () => {
@@ -748,8 +1369,12 @@ class ErrorBoundary extends React.Component {
     window.location.reload();
   };
 
-  render() {
+  override render() {
     if (this.state.hasError) {
+      const errMessage =
+        this.state.error instanceof Error
+          ? this.state.error.message
+          : String(this.state.error || "Unknown runtime error");
       return (
         <div className="min-h-screen bg-[#FBF8F6] flex items-center justify-center p-6 font-sans">
           <div className="bg-white rounded-3xl border border-slate-200 shadow-xl max-w-md w-full p-7 text-center space-y-4">
@@ -758,10 +1383,11 @@ class ErrorBoundary extends React.Component {
             </div>
             <h1 className="text-xl font-extrabold text-[#18152B]">Something went wrong</h1>
             <p className="text-xs text-slate-600 leading-relaxed">
-              ResumeFlow encountered an unexpected error. You can reset your saved local data to recover immediately.
+              ResumeFlow encountered an unexpected error. You can reset your saved local data to
+              recover immediately.
             </p>
             <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-left text-[11px] font-mono text-rose-700 break-words">
-              {String(this.state.error?.message || this.state.error || 'Unknown runtime error')}
+              {errMessage}
             </div>
             <button
               onClick={this.handleReset}
@@ -781,7 +1407,7 @@ class ErrorBoundary extends React.Component {
 // TEMPLATE MINIATURE PREVIEW CARD
 // ============================================================================
 
-function TemplateMiniPreview({ template }) {
+function TemplateMiniPreview({ template }: { template: DesignTemplate }) {
   const previewResume = useMemo(() => templateSample(template), [template]);
 
   return (
@@ -795,13 +1421,25 @@ function TemplateMiniPreview({ template }) {
 // RESUME CANVAS PREVIEW COMPONENT (A4 / US Letter, Exact mm Margins)
 // ============================================================================
 
-export function ResumePreview({ resume, zoom = 1, printable = true, onPageCountChange = undefined }) {
+export interface ResumePreviewProps {
+  resume: ResumeData;
+  zoom?: number;
+  printable?: boolean;
+  onPageCountChange?: ((count: number) => void) | undefined;
+}
+
+export function ResumePreview({
+  resume,
+  zoom = 1,
+  printable = true,
+  onPageCountChange = undefined,
+}: ResumePreviewProps) {
   const { personal, sections, customize: c } = resume;
-  const pageW = c.document.pageFormat === 'Letter' ? '215.9mm' : '210mm';
-  const pageMinH = c.document.pageFormat === 'Letter' ? '279.4mm' : '297mm';
+  const pageW = c.document.pageFormat === "Letter" ? "215.9mm" : "210mm";
+  const pageMinH = c.document.pageFormat === "Letter" ? "279.4mm" : "297mm";
 
   const bodyFont = fontStack(c.font.body);
-  const nameFont = c.font.name === 'same' ? bodyFont : fontStack(c.font.name);
+  const nameFont = c.font.name === "same" ? bodyFont : fontStack(c.font.name);
   const basePt = c.fontSize.base;
   const namePt = basePt + c.fontSize.fullNameOffset;
   const titlePt = basePt + c.fontSize.titleOffset;
@@ -809,17 +1447,17 @@ export function ResumePreview({ resume, zoom = 1, printable = true, onPageCountC
   const entryHeaderPt = basePt + c.fontSize.entryHeaderOffset;
 
   const primaryColor = c.colors.primary;
-  const secondaryColor = c.colors.mode === 'twotone' ? c.colors.secondary : primaryColor;
-  const variant = c.templateVariant || 'standard';
-  const isSidebarLayout = variant === 'sidebar-dark' || variant === 'sidebar-light';
-  const isDarkSidebar = variant === 'sidebar-dark';
-  const isDarkBanner = variant === 'banner-dark' || c.colors.applyTo === 'header';
-  const isSoftBanner = variant === 'banner-soft';
+  const secondaryColor = c.colors.mode === "twotone" ? c.colors.secondary : primaryColor;
+  const variant = c.templateVariant || "standard";
+  const isSidebarLayout = variant === "sidebar-dark" || variant === "sidebar-light";
+  const isDarkSidebar = variant === "sidebar-dark";
+  const isDarkBanner = variant === "banner-dark" || c.colors.applyTo === "header";
+  const isSoftBanner = variant === "banner-soft";
 
   // PAGES: content that passes the end of a page moves to the next sheet
-  const isLetter = c.document.pageFormat === 'Letter';
+  const isLetter = c.document.pageFormat === "Letter";
   const hasFooter = !isSidebarLayout && Boolean(c.footer.showPageNumbers || c.footer.customText);
-  const sheetRef = useRef(null);
+  const sheetRef = useRef<HTMLDivElement | null>(null);
   const pageCount = usePagedLayout(
     sheetRef,
     {
@@ -835,17 +1473,20 @@ export function ResumePreview({ resume, zoom = 1, printable = true, onPageCountC
   }, [pageCount, onPageCountChange]);
   const sheetMinH = `calc(${pageCount} * ${pageMinH} + ${pageCount - 1} * var(--pb-gap))`;
   const sheetStyle = {
-    '--pb-gap': `${PAGE_GAP_PX}px`,
-    '--pb-pages': pageCount,
-    '--pb-page-h': pageMinH,
+    "--pb-gap": `${PAGE_GAP_PX}px`,
+    "--pb-pages": pageCount,
+    "--pb-page-h": pageMinH,
     minHeight: sheetMinH,
     marginBottom: `calc((${sheetMinH}) * ${zoom - 1})`,
     marginLeft: `calc(${pageW} * ${(zoom - 1) / 2})`,
     marginRight: `calc(${pageW} * ${(zoom - 1) / 2})`,
     flexShrink: 0,
-    isolation: 'isolate',
-  };
-  const renderPageChrome = (borderTopPx = 0, renderFooter = null) =>
+    isolation: "isolate",
+  } as React.CSSProperties;
+  const renderPageChrome = (
+    borderTopPx = 0,
+    renderFooter: ((pageIndex: number) => React.ReactNode) | null = null,
+  ) =>
     Array.from({ length: pageCount }, (_, k) => {
       const top = `calc(${k} * (${pageMinH} + var(--pb-gap)) - ${borderTopPx}px)`;
       return (
@@ -854,12 +1495,12 @@ export function ResumePreview({ resume, zoom = 1, printable = true, onPageCountC
             className="pb-sheet"
             data-page-index={k + 1}
             style={{
-              position: 'absolute',
+              position: "absolute",
               left: 0,
               right: 0,
               top: k === 0 ? 0 : top,
               height: k === 0 ? `calc(${pageMinH} - ${borderTopPx}px)` : pageMinH,
-              backgroundColor: '#ffffff',
+              backgroundColor: "#ffffff",
               zIndex: -1,
             }}
           />
@@ -868,18 +1509,27 @@ export function ResumePreview({ resume, zoom = 1, printable = true, onPageCountC
               className="no-print"
               data-testid="page-gap"
               style={{
-                position: 'absolute',
-                left: '-28px',
-                right: '-28px',
+                position: "absolute",
+                left: "-28px",
+                right: "-28px",
                 top: `calc(${k} * ${pageMinH} + ${k - 1} * var(--pb-gap) - ${borderTopPx}px)`,
-                height: 'var(--pb-gap)',
-                backgroundColor: '#F3EFEA',
+                height: "var(--pb-gap)",
+                backgroundColor: "#F3EFEA",
                 zIndex: 10,
               }}
             />
           )}
           {renderFooter && (
-            <div style={{ position: 'absolute', left: 0, right: 0, top, height: pageMinH, pointerEvents: 'none' }}>
+            <div
+              style={{
+                position: "absolute",
+                left: 0,
+                right: 0,
+                top,
+                height: pageMinH,
+                pointerEvents: "none",
+              }}
+            >
               {renderFooter(k)}
             </div>
           )}
@@ -890,90 +1540,101 @@ export function ResumePreview({ resume, zoom = 1, printable = true, onPageCountC
   const contactMeta = {
     email: { value: personal.email, href: `mailto:${personal.email}`, icon: Mail },
     phone: { value: personal.phone, href: `tel:${personal.phone}`, icon: Phone },
-    location: { value: personal.location, href: '', icon: MapPin },
+    location: { value: personal.location, href: "", icon: MapPin },
     linkedin: {
       value: cleanUrlDisplay(personal.linkedin, c.links.hideHttps),
-      href: personal.linkedin?.startsWith('http') ? personal.linkedin : `https://${personal.linkedin}`,
+      href: personal.linkedin?.startsWith("http")
+        ? personal.linkedin
+        : `https://${personal.linkedin}`,
       icon: Linkedin,
     },
     website: {
       value: cleanUrlDisplay(personal.website, c.links.hideHttps),
-      href: personal.website?.startsWith('http') ? personal.website : `https://${personal.website}`,
+      href: personal.website?.startsWith("http") ? personal.website : `https://${personal.website}`,
       icon: Globe,
     },
   };
 
-  const activeContacts = (personal.contactOrder || ['email', 'phone', 'location', 'linkedin', 'website'])
+  const activeContacts = (
+    personal.contactOrder ||
+    (["email", "phone", "location", "linkedin", "website"] as ContactFieldKey[])
+  )
     .map((key) => ({ key, ...contactMeta[key] }))
-    .filter((item) => item.value && item.value.trim() !== '');
+    .filter((item) => item.value && item.value.trim() !== "");
 
-  const renderHeading = (sec, inverted = false) => {
+  const renderHeading = (sec: ResumeSection, inverted = false) => {
     const styleIdx = normalizeHeadingStyle(c.headings.style);
-    const isUpper = c.headings.capitalization === 'uppercase';
-    const textTransform = isUpper ? 'uppercase' : 'capitalize';
+    const isUpper = c.headings.capitalization === "uppercase";
+    const textTransform = isUpper ? "uppercase" : "capitalize";
     const isCentered = Boolean(c.headings.centered && !inverted);
-    const activePrimary = inverted ? '#ffffff' : primaryColor;
-    const baseTextColor = inverted ? '#ffffff' : styleIdx === 5 ? primaryColor : '#0f172a';
+    const activePrimary = inverted ? "#ffffff" : primaryColor;
+    const baseTextColor = inverted ? "#ffffff" : styleIdx === 5 ? primaryColor : "#0f172a";
     const isSolidBanner = styleIdx === 10;
 
     const iconColor = isSolidBanner
       ? inverted
-        ? c.headings.icons === 'filled'
-          ? '#ffffff'
+        ? c.headings.icons === "filled"
+          ? "#ffffff"
           : primaryColor
-        : c.headings.icons === 'filled'
-        ? primaryColor
-        : '#ffffff'
+        : c.headings.icons === "filled"
+          ? primaryColor
+          : "#ffffff"
       : inverted
-      ? '#1b365d'
-      : c.headings.icons === 'filled'
-      ? '#ffffff'
-      : primaryColor;
+        ? "#1b365d"
+        : c.headings.icons === "filled"
+          ? "#ffffff"
+          : primaryColor;
 
     const iconBg = isSolidBanner
       ? inverted
-        ? c.headings.icons === 'filled'
+        ? c.headings.icons === "filled"
           ? primaryColor
-          : 'transparent'
-        : c.headings.icons === 'filled'
-        ? '#ffffff'
-        : 'transparent'
+          : "transparent"
+        : c.headings.icons === "filled"
+          ? "#ffffff"
+          : "transparent"
       : inverted
-      ? '#ffffff'
-      : c.headings.icons === 'filled'
-      ? primaryColor
-      : 'transparent';
+        ? "#ffffff"
+        : c.headings.icons === "filled"
+          ? primaryColor
+          : "transparent";
 
     const iconEl =
-      c.headings.icons !== 'none' ? (
+      c.headings.icons !== "none" ? (
         <span
           className="inline-flex items-center justify-center mr-1.5"
           style={{
             color: iconColor,
             backgroundColor: iconBg,
-            borderRadius: '4px',
-            padding: c.headings.icons === 'filled' || (inverted && !isSolidBanner) ? '2px' : '0px',
+            borderRadius: "4px",
+            padding: c.headings.icons === "filled" || (inverted && !isSolidBanner) ? "2px" : "0px",
           }}
         >
-          {getSectionIcon(sec.kind || sec.type, 'w-3.5 h-3.5')}
+          {getSectionIcon(sec.kind || sec.type, "w-3.5 h-3.5")}
         </span>
       ) : null;
 
     const baseStyle = {
       fontSize: `${headingPt}pt`,
       fontWeight: 700,
-      letterSpacing: isUpper ? '0.06em' : '0.01em',
+      letterSpacing: isUpper ? "0.06em" : "0.01em",
       textTransform,
       color: baseTextColor,
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: isCentered ? 'center' : 'flex-start',
+      display: "flex",
+      alignItems: "center",
+      justifyContent: isCentered ? "center" : "flex-start",
       marginBottom: `${Math.max(4, c.spacing.elementGap * 0.6)}px`,
     };
 
     if (styleIdx === 0) {
       return (
-        <h2 style={{ ...baseStyle, borderBottom: `1.5px solid ${inverted ? 'rgba(255,255,255,0.35)' : activePrimary}`, paddingBottom: '2px' }}>
+        <h2
+          style={{
+            ...baseStyle,
+            borderBottom: `1.5px solid ${inverted ? "rgba(255,255,255,0.35)" : activePrimary}`,
+            paddingBottom: "2px",
+          }}
+        >
           {iconEl}
           {sec.title}
         </h2>
@@ -982,17 +1643,31 @@ export function ResumePreview({ resume, zoom = 1, printable = true, onPageCountC
     if (styleIdx === 1) {
       return (
         <div style={{ marginBottom: `${Math.max(4, c.spacing.elementGap * 0.6)}px` }}>
-          <h2 style={{ ...baseStyle, marginBottom: '3px' }}>
+          <h2 style={{ ...baseStyle, marginBottom: "3px" }}>
             {iconEl}
             {sec.title}
           </h2>
-          <div style={{ width: '32px', height: '2px', backgroundColor: activePrimary, margin: isCentered ? '0 auto' : '0' }} />
+          <div
+            style={{
+              width: "32px",
+              height: "2px",
+              backgroundColor: activePrimary,
+              margin: isCentered ? "0 auto" : "0",
+            }}
+          />
         </div>
       );
     }
     if (styleIdx === 2) {
       return (
-        <h2 style={{ ...baseStyle, color: activePrimary, borderBottom: `1px solid ${inverted ? 'rgba(255,255,255,0.3)' : '#cbd5e1'}`, paddingBottom: '2px' }}>
+        <h2
+          style={{
+            ...baseStyle,
+            color: activePrimary,
+            borderBottom: `1px solid ${inverted ? "rgba(255,255,255,0.3)" : "#cbd5e1"}`,
+            paddingBottom: "2px",
+          }}
+        >
           {iconEl}
           {sec.title}
         </h2>
@@ -1000,7 +1675,14 @@ export function ResumePreview({ resume, zoom = 1, printable = true, onPageCountC
     }
     if (styleIdx === 3) {
       return (
-        <h2 style={{ ...baseStyle, borderTop: `1px solid ${activePrimary}`, borderBottom: `1px solid ${activePrimary}`, padding: '3px 0' }}>
+        <h2
+          style={{
+            ...baseStyle,
+            borderTop: `1px solid ${activePrimary}`,
+            borderBottom: `1px solid ${activePrimary}`,
+            padding: "3px 0",
+          }}
+        >
           {iconEl}
           {sec.title}
         </h2>
@@ -1008,7 +1690,14 @@ export function ResumePreview({ resume, zoom = 1, printable = true, onPageCountC
     }
     if (styleIdx === 4) {
       return (
-        <h2 style={{ ...baseStyle, borderLeft: `3.5px solid ${activePrimary}`, paddingLeft: '7px', color: activePrimary }}>
+        <h2
+          style={{
+            ...baseStyle,
+            borderLeft: `3.5px solid ${activePrimary}`,
+            paddingLeft: "7px",
+            color: activePrimary,
+          }}
+        >
           {iconEl}
           {sec.title}
         </h2>
@@ -1019,10 +1708,10 @@ export function ResumePreview({ resume, zoom = 1, printable = true, onPageCountC
         <h2
           style={{
             ...baseStyle,
-            backgroundColor: inverted ? 'rgba(255,255,255,0.14)' : '#f1f5f9',
-            color: inverted ? '#ffffff' : '#1e293b',
-            padding: '3.5px 8px',
-            borderRadius: '3px',
+            backgroundColor: inverted ? "rgba(255,255,255,0.14)" : "#f1f5f9",
+            color: inverted ? "#ffffff" : "#1e293b",
+            padding: "3.5px 8px",
+            borderRadius: "3px",
           }}
         >
           {iconEl}
@@ -1040,22 +1729,28 @@ export function ResumePreview({ resume, zoom = 1, printable = true, onPageCountC
     }
     if (styleIdx === 7) {
       return (
-        <h2 style={{ ...baseStyle, borderBottom: `1.5px dotted ${activePrimary}`, paddingBottom: '2px' }}>
+        <h2
+          style={{
+            ...baseStyle,
+            borderBottom: `1.5px dotted ${activePrimary}`,
+            paddingBottom: "2px",
+          }}
+        >
           {iconEl}
           {sec.title}
         </h2>
       );
     }
     if (styleIdx === 8) {
-      const ruleColor = inverted ? 'rgba(255,255,255,0.45)' : activePrimary;
+      const ruleColor = inverted ? "rgba(255,255,255,0.45)" : activePrimary;
       return (
-        <h2 style={{ ...baseStyle, color: activePrimary, justifyContent: 'center', gap: '8px' }}>
-          <span style={{ flex: 1, height: '1px', backgroundColor: ruleColor }} />
+        <h2 style={{ ...baseStyle, color: activePrimary, justifyContent: "center", gap: "8px" }}>
+          <span style={{ flex: 1, height: "1px", backgroundColor: ruleColor }} />
           <span className="inline-flex items-center shrink-0">
             {iconEl}
             {sec.title}
           </span>
-          <span style={{ flex: 1, height: '1px', backgroundColor: ruleColor }} />
+          <span style={{ flex: 1, height: "1px", backgroundColor: ruleColor }} />
         </h2>
       );
     }
@@ -1065,12 +1760,16 @@ export function ResumePreview({ resume, zoom = 1, printable = true, onPageCountC
         <h2
           style={{
             ...baseStyle,
-            backgroundColor: inverted ? 'rgba(255,255,255,0.16)' : isHex6 ? `${primaryColor}14` : '#eff6ff',
-            border: `1px solid ${inverted ? 'rgba(255,255,255,0.28)' : isHex6 ? `${primaryColor}33` : '#bfdbfe'}`,
+            backgroundColor: inverted
+              ? "rgba(255,255,255,0.16)"
+              : isHex6
+                ? `${primaryColor}14`
+                : "#eff6ff",
+            border: `1px solid ${inverted ? "rgba(255,255,255,0.28)" : isHex6 ? `${primaryColor}33` : "#bfdbfe"}`,
             color: activePrimary,
-            justifyContent: 'center',
-            padding: '3.5px 8px',
-            borderRadius: '3px',
+            justifyContent: "center",
+            padding: "3.5px 8px",
+            borderRadius: "3px",
           }}
         >
           {iconEl}
@@ -1083,10 +1782,10 @@ export function ResumePreview({ resume, zoom = 1, printable = true, onPageCountC
         <h2
           style={{
             ...baseStyle,
-            backgroundColor: inverted ? '#ffffff' : primaryColor,
-            color: inverted ? primaryColor : '#ffffff',
-            padding: '3.5px 8px',
-            borderRadius: '3px',
+            backgroundColor: inverted ? "#ffffff" : primaryColor,
+            color: inverted ? primaryColor : "#ffffff",
+            padding: "3.5px 8px",
+            borderRadius: "3px",
           }}
         >
           {iconEl}
@@ -1096,7 +1795,7 @@ export function ResumePreview({ resume, zoom = 1, printable = true, onPageCountC
     }
     return (
       <div style={{ marginBottom: `${Math.max(4, c.spacing.elementGap * 0.6)}px` }}>
-        <h2 style={{ ...baseStyle, marginBottom: '2px' }}>
+        <h2 style={{ ...baseStyle, marginBottom: "2px" }}>
           {iconEl}
           {sec.title}
         </h2>
@@ -1106,7 +1805,7 @@ export function ResumePreview({ resume, zoom = 1, printable = true, onPageCountC
           viewBox="0 0 240 5"
           preserveAspectRatio="none"
           aria-hidden="true"
-          style={{ display: 'block', width: '100%', height: '5px' }}
+          style={{ display: "block", width: "100%", height: "5px" }}
         >
           <path
             d="M0 2.5 Q3 0.5 6 2.5 T12 2.5 T18 2.5 T24 2.5 T30 2.5 T36 2.5 T42 2.5 T48 2.5 T54 2.5 T60 2.5 T66 2.5 T72 2.5 T78 2.5 T84 2.5 T90 2.5 T96 2.5 T102 2.5 T108 2.5 T114 2.5 T120 2.5 T126 2.5 T132 2.5 T138 2.5 T144 2.5 T150 2.5 T156 2.5 T162 2.5 T168 2.5 T174 2.5 T180 2.5 T186 2.5 T192 2.5 T198 2.5 T204 2.5 T210 2.5 T216 2.5 T222 2.5 T228 2.5 T234 2.5 T240 2.5"
@@ -1124,32 +1823,58 @@ export function ResumePreview({ resume, zoom = 1, printable = true, onPageCountC
   const entryCfg = normalizeEntryLayoutConfig(c.entries);
   const activeBulletGlyph = entryListGlyph(entryCfg.listStyle, c.sections.bulletStyle);
 
-  const renderDescription = (text, inverted = false, indent = false) => {
+  const renderDescription = (text: string | null | undefined, inverted = false, indent = false) => {
     if (!text) return null;
-    const indentStyle = indent ? { paddingLeft: '14px' } : undefined;
-    if (String(text).startsWith('@resume-rich:')) {
-      return <div className="mt-1 space-y-0.5" style={indentStyle}>{textParagraphs(parseInlineMarks(text)).map((paragraph, i) => {
-        const runs = paragraph.runs.map((run) => ({ ...run }));
-        const first = runs[0];
-        const isBullet = first && /^[-•▪–▸*]\s+/.test(first.text);
-        if (isBullet) first.text = first.text.replace(/^[-•▪–▸*]\s+/, '');
-        return <div key={i} data-pb="" style={{ textAlign: paragraph.align }} className={inverted ? 'text-white/90' : ''}>
-          {isBullet && <span style={{ color: inverted ? '#ffffff' : secondaryColor }}>{activeBulletGlyph} </span>}
-          {renderInlineRichText(runsToMarkdown(runs.map((run) => ({ ...run, align: 'left' }))))}
-        </div>;
-      })}</div>;
+    const indentStyle = indent ? { paddingLeft: "14px" } : undefined;
+    if (String(text).startsWith("@resume-rich:")) {
+      return (
+        <div className="mt-1 space-y-0.5" style={indentStyle}>
+          {textParagraphs(parseInlineMarks(text)).map((paragraph, i) => {
+            const runs = paragraph.runs.map((run) => ({ ...run }));
+            const first = runs[0];
+            const isBullet = first && /^[-•▪–▸*]\s+/.test(first.text);
+            if (isBullet) first.text = first.text.replace(/^[-•▪–▸*]\s+/, "");
+            return (
+              <div
+                key={i}
+                data-pb=""
+                style={{ textAlign: paragraph.align }}
+                className={inverted ? "text-white/90" : ""}
+              >
+                {isBullet && (
+                  <span style={{ color: inverted ? "#ffffff" : secondaryColor }}>
+                    {activeBulletGlyph}{" "}
+                  </span>
+                )}
+                {renderInlineRichText(
+                  runsToMarkdown(runs.map((run) => ({ ...run, align: "left" }))),
+                )}
+              </div>
+            );
+          })}
+        </div>
+      );
     }
-    const lines = String(text).split('\n').filter((l) => l.trim() !== '');
+    const lines = String(text)
+      .split("\n")
+      .filter((l) => l.trim() !== "");
     return (
       <div className="mt-1 space-y-0.5" style={indentStyle}>
         {lines.map((line, i) => {
           const trimmed = line.trim();
           const isBullet = /^[-•▪–▸*]\s+/.test(trimmed);
-          const content = isBullet ? trimmed.replace(/^[-•▪–▸*]\s+/, '') : trimmed;
+          const content = isBullet ? trimmed.replace(/^[-•▪–▸*]\s+/, "") : trimmed;
           if (isBullet) {
             return (
-              <div key={i} data-pb="" className={`flex items-start gap-1.5 ${inverted ? 'text-white/90' : ''}`}>
-                <span className="shrink-0 select-none" style={{ color: inverted ? '#ffffff' : secondaryColor }}>
+              <div
+                key={i}
+                data-pb=""
+                className={`flex items-start gap-1.5 ${inverted ? "text-white/90" : ""}`}
+              >
+                <span
+                  className="shrink-0 select-none"
+                  style={{ color: inverted ? "#ffffff" : secondaryColor }}
+                >
                   {activeBulletGlyph}
                 </span>
                 <span>{renderInlineRichText(content)}</span>
@@ -1157,7 +1882,7 @@ export function ResumePreview({ resume, zoom = 1, printable = true, onPageCountC
             );
           }
           return (
-            <p key={i} data-pb="" className={inverted ? 'text-white/90' : ''}>
+            <p key={i} data-pb="" className={inverted ? "text-white/90" : ""}>
               {renderInlineRichText(content)}
             </p>
           );
@@ -1166,12 +1891,17 @@ export function ResumePreview({ resume, zoom = 1, printable = true, onPageCountC
     );
   };
 
-  const plainRichText = (text) => parseInlineMarks(text || '').map((run) => run.text).join('').trim();
-  const sectionHasContent = (sec) => {
-    if (sec.type === 'summary') return plainRichText(sec.summaryText) !== '';
-    if (sec.type === 'skills') {
+  const plainRichText = (text: string | null | undefined) =>
+    parseInlineMarks(text || "")
+      .map((run) => run.text)
+      .join("")
+      .trim();
+  const sectionHasContent = (sec: ResumeSection) => {
+    if (sec.type === "summary") return plainRichText(sec.summaryText) !== "";
+    if (sec.type === "skills") {
       return (sec.skills || []).some(
-        (g) => isSubheadingVisible(g) && (Boolean(g.group?.trim()) || plainRichText(g.items) !== '')
+        (g) =>
+          isSubheadingVisible(g) && (Boolean(g.group?.trim()) || plainRichText(g.items) !== ""),
       );
     }
     return (sec.items || []).some(
@@ -1182,35 +1912,51 @@ export function ResumePreview({ resume, zoom = 1, printable = true, onPageCountC
           Boolean(it.location?.trim()) ||
           Boolean(it.startDate?.trim()) ||
           Boolean(it.endDate?.trim()) ||
-          plainRichText(it.description) !== '')
+          plainRichText(it.description) !== ""),
     );
   };
-  const optionsOf = (sec) => resolveSectionOptions(sec, c.sections.skillsFormat);
-  const isHeaderSummary = (sec) => sec.type === 'summary' && optionsOf(sec).inHeader;
-  const isShownInBody = (sec) => isSectionVisible(sec) && sectionHasContent(sec) && !isHeaderSummary(sec);
-  const headerSummaries = sections.filter((sec) => isSectionVisible(sec) && sectionHasContent(sec) && isHeaderSummary(sec));
-  const newPageIds = sectionsStartingNewPage(sections, isShownInBody, isSidebarLayout || c.layout.columns !== 'one', !isSidebarLayout && c.layout.columns === 'mix');
+  const optionsOf = (sec: ResumeSection) => resolveSectionOptions(sec, c.sections.skillsFormat);
+  const isHeaderSummary = (sec: ResumeSection) => sec.type === "summary" && optionsOf(sec).inHeader;
+  const isShownInBody = (sec: ResumeSection) =>
+    isSectionVisible(sec) && sectionHasContent(sec) && !isHeaderSummary(sec);
+  const headerSummaries = sections.filter(
+    (sec) => isSectionVisible(sec) && sectionHasContent(sec) && isHeaderSummary(sec),
+  );
+  const newPageIds = sectionsStartingNewPage(
+    sections,
+    isShownInBody,
+    isSidebarLayout || c.layout.columns !== "one",
+    !isSidebarLayout && c.layout.columns === "mix",
+  );
 
-  const renderEntryTitle = (item, order, inverted, hideOrg = false, subtitleBelow = false) => {
-    const first = order === 'org-first' && !hideOrg ? item.org : item.role;
-    const second = hideOrg ? '' : order === 'org-first' ? item.role : item.org;
-    const subtle = inverted ? 'text-white/85' : 'text-slate-700';
+  const renderEntryTitle = (
+    item: ResumeEntryItem,
+    order: SectionOptions["order"],
+    inverted: boolean,
+    hideOrg = false,
+    subtitleBelow = false,
+  ) => {
+    const first = order === "org-first" && !hideOrg ? item.org : item.role;
+    const second = hideOrg ? "" : order === "org-first" ? item.role : item.org;
+    const subtle = inverted ? "text-white/85" : "text-slate-700";
     const subtitleCls = `${entryTextStyleClasses(entryCfg.subtitleStyle)} ${subtle}`;
     const subtitleInline = entryTextStyleInline(entryCfg.subtitleStyle);
     if (subtitleBelow && first && second) {
       return (
         <div className="flex flex-col">
-          <span className={`font-bold ${inverted ? 'text-white' : 'text-slate-900'}`}>{first}</span>
-          <span className={subtitleCls} style={subtitleInline}>{second}</span>
+          <span className={`font-bold ${inverted ? "text-white" : "text-slate-900"}`}>{first}</span>
+          <span className={subtitleCls} style={subtitleInline}>
+            {second}
+          </span>
         </div>
       );
     }
     return (
       <>
-        <span className={`font-bold ${inverted ? 'text-white' : 'text-slate-900'}`}>{first}</span>
+        <span className={`font-bold ${inverted ? "text-white" : "text-slate-900"}`}>{first}</span>
         {second && (
           <span className={subtitleCls} style={subtitleInline}>
-            {first ? ', ' : ''}
+            {first ? ", " : ""}
             {second}
           </span>
         )}
@@ -1218,62 +1964,104 @@ export function ResumePreview({ resume, zoom = 1, printable = true, onPageCountC
     );
   };
 
-  const renderEntry = (item, inverted, order, hideOrg = false, columnWidthPct = 100) => {
-    const dateText = formatDateRange(item.startDate, item.endDate, item.present, c.document.dateFormat);
-    const locText = item.location || '';
+  const renderEntry = (
+    item: ResumeEntryItem,
+    inverted: boolean,
+    order: SectionOptions["order"],
+    hideOrg = false,
+    columnWidthPct = 100,
+  ) => {
+    const dateText = formatDateRange(
+      item.startDate,
+      item.endDate,
+      item.present,
+      c.document.dateFormat,
+    );
+    const locText = item.location || "";
     const isNarrow = isColumnNarrow(columnWidthPct);
-    const metaColor = inverted ? 'text-white/75' : 'text-slate-600';
+    const metaColor = inverted ? "text-white/75" : "text-slate-600";
     const dateCls = entryTextStyleClasses(entryCfg.dateStyle);
     const locCls = entryTextStyleClasses(entryCfg.locationStyle);
     const dateInline = entryTextStyleInline(entryCfg.dateStyle);
     const locInline = entryTextStyleInline(entryCfg.locationStyle);
-    const isLocFirst = entryCfg.dateLocationOrder === 'location-date';
-    const firstMeta = isLocFirst
-      ? (locText ? { text: locText, cls: locCls, style: locInline } : null)
-      : (dateText ? { text: dateText, cls: dateCls, style: dateInline } : null);
-    const secondMeta = isLocFirst
-      ? (dateText ? { text: dateText, cls: dateCls, style: dateInline } : null)
-      : (locText ? { text: locText, cls: locCls, style: locInline } : null);
-    const metaItems = [firstMeta, secondMeta].filter(Boolean);
-    const subtitleBelow = entryCfg.subtitlePlacement === 'below';
+    const isLocFirst = entryCfg.dateLocationOrder === "location-date";
+    type EntryMetaItem = { text: string; cls: string; style: React.CSSProperties | undefined };
+    const firstMeta: EntryMetaItem | null = isLocFirst
+      ? locText
+        ? { text: locText, cls: locCls, style: locInline }
+        : null
+      : dateText
+        ? { text: dateText, cls: dateCls, style: dateInline }
+        : null;
+    const secondMeta: EntryMetaItem | null = isLocFirst
+      ? dateText
+        ? { text: dateText, cls: dateCls, style: dateInline }
+        : null
+      : locText
+        ? { text: locText, cls: locCls, style: locInline }
+        : null;
+    const metaItems: EntryMetaItem[] = [firstMeta, secondMeta].filter(
+      (m): m is EntryMetaItem => m !== null,
+    );
+    const subtitleBelow = entryCfg.subtitlePlacement === "below";
 
     const renderMetaInline = (stacked = false, alignRight = false) => {
       if (metaItems.length === 0) return null;
       if (stacked) {
         return (
-          <div className={`text-[0.92em] flex flex-col ${alignRight ? 'items-end text-right' : 'items-start text-left'} ${metaColor}`}>
+          <div
+            className={`text-[0.92em] flex flex-col ${alignRight ? "items-end text-right" : "items-start text-left"} ${metaColor}`}
+          >
             {metaItems.map((m, idx) => (
-              <div key={idx} className={m.cls} style={m.style}>{m.text}</div>
+              <div key={idx} className={m.cls} style={m.style}>
+                {m.text}
+              </div>
             ))}
           </div>
         );
       }
       return (
-        <div className={`text-[0.92em] ${alignRight ? 'text-right' : ''} ${metaColor}`}>
+        <div className={`text-[0.92em] ${alignRight ? "text-right" : ""} ${metaColor}`}>
           {metaItems.map((m, idx) => (
             <React.Fragment key={idx}>
-              {idx > 0 && <span className="font-normal not-italic" style={{ fontWeight: 400, fontStyle: 'normal' }}>{entryCfg.separator || ' | '}</span>}
-              <span className={m.cls} style={m.style}>{m.text}</span>
+              {idx > 0 && (
+                <span
+                  className="font-normal not-italic"
+                  style={{ fontWeight: 400, fontStyle: "normal" }}
+                >
+                  {entryCfg.separator || " | "}
+                </span>
+              )}
+              <span className={m.cls} style={m.style}>
+                {m.text}
+              </span>
             </React.Fragment>
           ))}
         </div>
       );
     };
 
-    if (entryCfg.structure === 'columns' && !isNarrow && !inverted) {
+    if (entryCfg.structure === "columns" && !isNarrow && !inverted) {
       const colPos = entryCfg.columnsDatePos;
-      if (colPos === 'split') {
-        const w = entryCfg.columnWidthMode === 'manual' ? entryCfg.columnsSplitWidths : DEFAULT_COLUMNS_SPLIT_WIDTHS;
+      if (colPos === "split") {
+        const w =
+          entryCfg.columnWidthMode === "manual"
+            ? entryCfg.columnsSplitWidths
+            : DEFAULT_COLUMNS_SPLIT_WIDTHS;
         return (
           <div
             key={item.id}
             data-pb="keep"
             data-pb-scope=""
             className="grid items-start"
-            style={{ gridTemplateColumns: `${w.left}% ${w.middle}% ${w.right}%`, gap: '10px' }}
+            style={{ gridTemplateColumns: `${w.left}% ${w.middle}% ${w.right}%`, gap: "10px" }}
           >
             <div className={`text-[0.9em] pt-0.5 min-w-0 ${metaColor}`}>
-              {firstMeta && <div className={firstMeta.cls} style={firstMeta.style}>{firstMeta.text}</div>}
+              {firstMeta && (
+                <div className={firstMeta.cls} style={firstMeta.style}>
+                  {firstMeta.text}
+                </div>
+              )}
             </div>
             <div className="min-w-0">
               <div style={{ fontSize: `${entryHeaderPt}pt` }}>
@@ -1282,21 +2070,28 @@ export function ResumePreview({ resume, zoom = 1, printable = true, onPageCountC
               {renderDescription(item.description, false, entryCfg.indentBody)}
             </div>
             <div className={`text-[0.9em] pt-0.5 min-w-0 text-right ${metaColor}`}>
-              {secondMeta && <div className={secondMeta.cls} style={secondMeta.style}>{secondMeta.text}</div>}
+              {secondMeta && (
+                <div className={secondMeta.cls} style={secondMeta.style}>
+                  {secondMeta.text}
+                </div>
+              )}
             </div>
           </div>
         );
       }
 
-      if (colPos === 'left') {
-        const leftPct = entryCfg.columnWidthMode === 'manual' ? entryCfg.columnsLeftLeft : DEFAULT_COLUMNS_LEFT_LEFT;
+      if (colPos === "left") {
+        const leftPct =
+          entryCfg.columnWidthMode === "manual"
+            ? entryCfg.columnsLeftLeft
+            : DEFAULT_COLUMNS_LEFT_LEFT;
         return (
           <div
             key={item.id}
             data-pb="keep"
             data-pb-scope=""
             className="grid items-start"
-            style={{ gridTemplateColumns: `${leftPct}% ${100 - leftPct}%`, gap: '12px' }}
+            style={{ gridTemplateColumns: `${leftPct}% ${100 - leftPct}%`, gap: "12px" }}
           >
             <div className="pt-0.5 min-w-0">{renderMetaInline(true, false)}</div>
             <div className="min-w-0">
@@ -1310,14 +2105,17 @@ export function ResumePreview({ resume, zoom = 1, printable = true, onPageCountC
       }
 
       // colPos === 'right'
-      const leftPct = entryCfg.columnWidthMode === 'manual' ? entryCfg.columnsRightLeft : DEFAULT_COLUMNS_RIGHT_LEFT;
+      const leftPct =
+        entryCfg.columnWidthMode === "manual"
+          ? entryCfg.columnsRightLeft
+          : DEFAULT_COLUMNS_RIGHT_LEFT;
       return (
         <div
           key={item.id}
           data-pb="keep"
           data-pb-scope=""
           className="grid items-start"
-          style={{ gridTemplateColumns: `${leftPct}% ${100 - leftPct}%`, gap: '12px' }}
+          style={{ gridTemplateColumns: `${leftPct}% ${100 - leftPct}%`, gap: "12px" }}
         >
           <div className="min-w-0">
             <div style={{ fontSize: `${entryHeaderPt}pt` }}>
@@ -1330,8 +2128,8 @@ export function ResumePreview({ resume, zoom = 1, printable = true, onPageCountC
       );
     }
 
-    const effectiveDatePos = isNarrow || inverted ? 'below' : entryCfg.datePos;
-    const isManualRight = effectiveDatePos === 'right' && entryCfg.headerSplit === 'manual';
+    const effectiveDatePos = isNarrow || inverted ? "below" : entryCfg.datePos;
+    const isManualRight = effectiveDatePos === "right" && entryCfg.headerSplit === "manual";
 
     return (
       <div key={item.id} data-pb-scope="">
@@ -1339,30 +2137,39 @@ export function ResumePreview({ resume, zoom = 1, printable = true, onPageCountC
           <div
             data-pb="keep"
             className="grid items-baseline"
-            style={{ gridTemplateColumns: `${entryCfg.headerSplitLeft}% ${100 - entryCfg.headerSplitLeft}%`, gap: '12px' }}
+            style={{
+              gridTemplateColumns: `${entryCfg.headerSplitLeft}% ${100 - entryCfg.headerSplitLeft}%`,
+              gap: "12px",
+            }}
           >
             <div className="min-w-0" style={{ fontSize: `${entryHeaderPt}pt` }}>
               {renderEntryTitle(item, order, inverted, hideOrg, subtitleBelow)}
             </div>
             <div className="min-w-0">
-              {renderMetaInline(entryCfg.locationPlacement === 'below', true)}
+              {renderMetaInline(entryCfg.locationPlacement === "below", true)}
             </div>
           </div>
         ) : (
           <div
             data-pb="keep"
             className={
-              effectiveDatePos === 'below'
-                ? 'flex flex-col'
-                : 'flex items-baseline justify-between gap-3 flex-wrap'
+              effectiveDatePos === "below"
+                ? "flex flex-col"
+                : "flex items-baseline justify-between gap-3 flex-wrap"
             }
           >
             <div style={{ fontSize: `${entryHeaderPt}pt` }}>
-              {renderEntryTitle(item, order, inverted, hideOrg, effectiveDatePos === 'below' ? subtitleBelow : false)}
+              {renderEntryTitle(
+                item,
+                order,
+                inverted,
+                hideOrg,
+                effectiveDatePos === "below" ? subtitleBelow : false,
+              )}
             </div>
             {metaItems.length > 0 && (
               <div className="shrink-0">
-                {renderMetaInline(false, effectiveDatePos === 'right')}
+                {renderMetaInline(false, effectiveDatePos === "right")}
               </div>
             )}
           </div>
@@ -1372,86 +2179,116 @@ export function ResumePreview({ resume, zoom = 1, printable = true, onPageCountC
     );
   };
 
-  const renderBubble = (text, key, inverted) => (
+  const renderBubble = (text: string, key: React.Key, inverted: boolean) => (
     <span
       key={key}
       className="px-2 py-0.5 rounded text-[0.9em] font-medium"
       style={{
-        backgroundColor: inverted ? 'rgba(255,255,255,0.16)' : `${primaryColor}12`,
-        color: inverted ? '#ffffff' : primaryColor,
+        backgroundColor: inverted ? "rgba(255,255,255,0.16)" : `${primaryColor}12`,
+        color: inverted ? "#ffffff" : primaryColor,
       }}
     >
       {text}
     </span>
   );
 
-  const renderSkills = (sec, opts, inverted) => {
+  const renderSkills = (sec: ResumeSection, opts: SectionOptions, inverted: boolean) => {
     const groups = (sec.skills || []).filter(isSubheadingVisible);
-    const plainItemsOf = (g) => parseInlineMarks(g.items || '').map((run) => run.text).join('');
-    const skillsOf = (g) => {
+    const plainItemsOf = (g: ResumeSkillGroup) =>
+      parseInlineMarks(g.items || "")
+        .map((run) => run.text)
+        .join("");
+    const skillsOf = (g: ResumeSkillGroup) => {
       const raw = plainItemsOf(g);
-      const parts = raw.split(',').map((s) => s.trim()).filter(Boolean);
-      return parts.length > 0 ? parts : (g.group ? [g.group] : []);
+      const parts = raw
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
+      return parts.length > 0 ? parts : g.group ? [g.group] : [];
     };
-    const isRichBlock = (text) =>
-      typeof text === 'string' && (text.startsWith('@resume-rich:') || text.includes('\n') || /^[-•▪–▸*]\s+/m.test(text));
-    const strong = inverted ? 'text-white' : 'text-slate-900';
-    const soft = inverted ? 'text-white/85' : 'text-slate-800';
-    const columns = { display: 'grid', gridTemplateColumns: `repeat(${opts.columns}, minmax(0, 1fr))`, columnGap: '16px', rowGap: '6px' };
+    const isRichBlock = (text: unknown): text is string =>
+      typeof text === "string" &&
+      (text.startsWith("@resume-rich:") || text.includes("\n") || /^[-•▪–▸*]\s+/m.test(text));
+    const strong = inverted ? "text-white" : "text-slate-900";
+    const soft = inverted ? "text-white/85" : "text-slate-800";
+    const columns = {
+      display: "grid",
+      gridTemplateColumns: `repeat(${opts.columns}, minmax(0, 1fr))`,
+      columnGap: "16px",
+      rowGap: "6px",
+    };
 
-    if (opts.format === 'bubble') {
+    if (opts.format === "bubble") {
       return (
         <div data-pb="" className="flex flex-wrap gap-1.5">
           {groups.flatMap(skillsOf).map((skill, i) => renderBubble(skill, i, inverted))}
         </div>
       );
     }
-    if (opts.format === 'grid') {
+    if (opts.format === "grid") {
       return (
         <div style={columns}>
           {groups.map((g) => (
             <div key={g.id} data-pb="">
               {g.group && <div className={`font-bold ${strong}`}>{g.group}</div>}
-              {g.items && (
-                isRichBlock(g.items)
-                  ? <div className={inverted ? 'text-white/80' : 'text-slate-700'}>{renderDescription(g.items, inverted)}</div>
-                  : <div className={inverted ? 'text-white/80' : 'text-slate-700'}>{renderInlineRichText(g.items)}</div>
-              )}
+              {g.items &&
+                (isRichBlock(g.items) ? (
+                  <div className={inverted ? "text-white/80" : "text-slate-700"}>
+                    {renderDescription(g.items, inverted)}
+                  </div>
+                ) : (
+                  <div className={inverted ? "text-white/80" : "text-slate-700"}>
+                    {renderInlineRichText(g.items)}
+                  </div>
+                ))}
             </div>
           ))}
         </div>
       );
     }
-    if (opts.format === 'compact') {
+    if (opts.format === "compact") {
       return (
         <p data-pb="" className={soft}>
           {groups.map((g, i) => (
             <React.Fragment key={g.id}>
               {i > 0 && <span className="opacity-50"> · </span>}
-              {g.group && <span className={`font-bold ${strong}`}>{g.group}{g.items ? ': ' : ''}</span>}
+              {g.group && (
+                <span className={`font-bold ${strong}`}>
+                  {g.group}
+                  {g.items ? ": " : ""}
+                </span>
+              )}
               {g.items && renderInlineRichText(g.items)}
             </React.Fragment>
           ))}
         </p>
       );
     }
-    if (opts.format === 'level') {
+    if (opts.format === "level") {
       return (
         <div className="space-y-1.5">
           {groups.map((g) => (
             <div key={g.id} data-pb="">
               {g.group && <div className={`font-bold ${strong}`}>{g.group}</div>}
-              <div style={{ ...columns, rowGap: '2px' }}>
+              <div style={{ ...columns, rowGap: "2px" }}>
                 {skillsOf(g).map((skill, i) => {
                   const { name, level } = splitSkillLevel(skill);
                   return (
                     <div
                       key={i}
                       className="flex items-baseline justify-between gap-2"
-                      style={{ borderBottom: `1px dotted ${inverted ? 'rgba(255,255,255,0.35)' : '#cbd5e1'}` }}
+                      style={{
+                        borderBottom: `1px dotted ${inverted ? "rgba(255,255,255,0.35)" : "#cbd5e1"}`,
+                      }}
                     >
                       <span className={soft}>{name}</span>
-                      {level && <span className={`text-[0.88em] shrink-0 ${inverted ? 'text-white/70' : 'text-slate-500'}`}>{level}</span>}
+                      {level && (
+                        <span
+                          className={`text-[0.88em] shrink-0 ${inverted ? "text-white/70" : "text-slate-500"}`}
+                        >
+                          {level}
+                        </span>
+                      )}
                     </div>
                   );
                 })}
@@ -1467,52 +2304,75 @@ export function ResumePreview({ resume, zoom = 1, printable = true, onPageCountC
           <div key={g.id} data-pb="">
             {g.group && (
               <span className={`font-bold ${strong}`}>
-                {g.group}{g.items && !isRichBlock(g.items) ? ': ' : ''}
+                {g.group}
+                {g.items && !isRichBlock(g.items) ? ": " : ""}
               </span>
             )}
-            {g.items && (
-              isRichBlock(g.items)
-                ? <div className={soft}>{renderDescription(g.items, inverted, entryCfg.indentBody)}</div>
-                : <span className={soft}>{renderInlineRichText(g.items)}</span>
-            )}
+            {g.items &&
+              (isRichBlock(g.items) ? (
+                <div className={soft}>
+                  {renderDescription(g.items, inverted, entryCfg.indentBody)}
+                </div>
+              ) : (
+                <span className={soft}>{renderInlineRichText(g.items)}</span>
+              ))}
           </div>
         ))}
       </div>
     );
   };
 
-  const renderEntries = (sec, opts, inverted, columnWidthPct = 100) => {
-    const items = sec.items.filter(isSubheadingVisible);
-    const dateOf = (item) => formatDateRange(item.startDate, item.endDate, item.present, c.document.dateFormat);
-    const meta = inverted ? 'text-white/70' : 'text-slate-600';
+  const renderEntries = (
+    sec: ResumeSection,
+    opts: SectionOptions,
+    inverted: boolean,
+    columnWidthPct = 100,
+  ) => {
+    const items = (sec.items || []).filter(isSubheadingVisible);
+    const dateOf = (item: ResumeEntryItem) =>
+      formatDateRange(item.startDate, item.endDate, item.present, c.document.dateFormat);
+    const meta = inverted ? "text-white/70" : "text-slate-600";
 
-    if (opts.format === 'bubble') {
+    if (opts.format === "bubble") {
       return (
         <div data-pb="" className="flex flex-wrap gap-1.5">
           {items.map((item) => renderBubble(item.role || item.org, item.id, inverted))}
         </div>
       );
     }
-    if (opts.format === 'compact') {
+    if (opts.format === "compact") {
       return (
         <div className="space-y-0.5">
           {items.map((item) => (
             <div key={item.id} data-pb="" className="flex items-baseline justify-between gap-3">
               <div>{renderEntryTitle(item, opts.order, inverted)}</div>
-              {dateOf(item) && <div className={`text-[0.92em] shrink-0 ${meta}`}>{dateOf(item)}</div>}
+              {dateOf(item) && (
+                <div className={`text-[0.92em] shrink-0 ${meta}`}>{dateOf(item)}</div>
+              )}
             </div>
           ))}
         </div>
       );
     }
-    if (opts.format === 'grid') {
+    if (opts.format === "grid") {
       return (
-        <div style={{ display: 'grid', gridTemplateColumns: `repeat(${opts.columns}, minmax(0, 1fr))`, columnGap: '16px', rowGap: `${c.spacing.elementGap * 0.85}px` }}>
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: `repeat(${opts.columns}, minmax(0, 1fr))`,
+            columnGap: "16px",
+            rowGap: `${c.spacing.elementGap * 0.85}px`,
+          }}
+        >
           {items.map((item) => (
             <div key={item.id} data-pb-scope="">
               <div data-pb="keep">
-                <div className={`font-bold ${inverted ? 'text-white' : 'text-slate-900'}`}>{item.role || item.org}</div>
-                {item.role && item.org && <div className={inverted ? 'text-white/85' : 'text-slate-700'}>{item.org}</div>}
+                <div className={`font-bold ${inverted ? "text-white" : "text-slate-900"}`}>
+                  {item.role || item.org}
+                </div>
+                {item.role && item.org && (
+                  <div className={inverted ? "text-white/85" : "text-slate-700"}>{item.org}</div>
+                )}
                 {dateOf(item) && <div className={`text-[0.92em] ${meta}`}>{dateOf(item)}</div>}
               </div>
               {renderDescription(item.description, inverted, entryCfg.indentBody)}
@@ -1522,28 +2382,44 @@ export function ResumePreview({ resume, zoom = 1, printable = true, onPageCountC
       );
     }
 
-    const groups = opts.groupPromotions ? groupByEmployer(items) : items.map((item) => ({ org: '', items: [item] }));
+    const groups = opts.groupPromotions
+      ? groupByEmployer(items)
+      : items.map((item) => ({ org: "", items: [item] }));
     return (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: `${c.spacing.elementGap * 0.85}px` }}>
+      <div
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          gap: `${c.spacing.elementGap * 0.85}px`,
+        }}
+      >
         {groups.map((group) => {
           const first = group.items[0];
-          if (group.items.length === 1) return renderEntry(first, inverted, opts.order, false, columnWidthPct);
+          if (!first) return null;
+          if (group.items.length === 1)
+            return renderEntry(first, inverted, opts.order, false, columnWidthPct);
           return (
             <div key={`group-${first.id}`} data-pb-scope="" data-testid="employer-group">
-              <div data-pb="keep" className={`font-bold ${inverted ? 'text-white' : 'text-slate-900'}`} style={{ fontSize: `${entryHeaderPt}pt` }}>
+              <div
+                data-pb="keep"
+                className={`font-bold ${inverted ? "text-white" : "text-slate-900"}`}
+                style={{ fontSize: `${entryHeaderPt}pt` }}
+              >
                 {group.org}
               </div>
               <div
                 style={{
-                  display: 'flex',
-                  flexDirection: 'column',
+                  display: "flex",
+                  flexDirection: "column",
                   gap: `${c.spacing.elementGap * 0.6}px`,
-                  marginTop: '2px',
-                  paddingLeft: '10px',
-                  borderLeft: `1.5px solid ${inverted ? 'rgba(255,255,255,0.35)' : '#cbd5e1'}`,
+                  marginTop: "2px",
+                  paddingLeft: "10px",
+                  borderLeft: `1.5px solid ${inverted ? "rgba(255,255,255,0.35)" : "#cbd5e1"}`,
                 }}
               >
-                {group.items.map((item) => renderEntry(item, inverted, opts.order, true, columnWidthPct))}
+                {group.items.map((item) =>
+                  renderEntry(item, inverted, opts.order, true, columnWidthPct),
+                )}
               </div>
             </div>
           );
@@ -1552,7 +2428,7 @@ export function ResumePreview({ resume, zoom = 1, printable = true, onPageCountC
     );
   };
 
-  const renderSection = (sec, inverted = false, columnWidthPct = 100) => {
+  const renderSection = (sec: ResumeSection, inverted = false, columnWidthPct = 100) => {
     if (!isShownInBody(sec)) return null;
     const opts = optionsOf(sec);
 
@@ -1560,37 +2436,48 @@ export function ResumePreview({ resume, zoom = 1, printable = true, onPageCountC
       <section
         key={sec.id}
         data-pb-scope=""
-        data-pb-break={newPageIds.includes(sec.id) ? '' : undefined}
+        data-pb-break={newPageIds.includes(sec.id) ? "" : undefined}
         style={{ marginBottom: `${c.spacing.elementGap * 1.3}px` }}
       >
-        {(sec.type !== 'summary' || opts.showHeading) && React.cloneElement(renderHeading(sec, inverted), { 'data-pb': 'keep' })}
+        {(sec.type !== "summary" || opts.showHeading) &&
+          React.cloneElement(
+            renderHeading(sec, inverted) as React.ReactElement<Record<string, unknown>>,
+            { "data-pb": "keep" },
+          )}
 
-        {sec.type === 'summary' && (
-          <p data-pb="" className={inverted ? 'text-white/90' : 'text-slate-800'}>{renderInlineRichText(sec.summaryText)}</p>
+        {sec.type === "summary" && (
+          <p data-pb="" className={inverted ? "text-white/90" : "text-slate-800"}>
+            {renderInlineRichText(sec.summaryText)}
+          </p>
         )}
 
-        {sec.type === 'skills' && renderSkills(sec, opts, inverted)}
+        {sec.type === "skills" && renderSkills(sec, opts, inverted)}
 
         {sec.items && renderEntries(sec, opts, inverted, columnWidthPct)}
       </section>
     );
   };
 
-  const isBorderAccent = c.colors.applyTo === 'border';
-  const photoRadius = c.photo.shape === 'circle' ? '9999px' : c.photo.shape === 'rounded' ? '12px' : '2px';
+  const isBorderAccent = c.colors.applyTo === "border";
+  const photoRadius =
+    c.photo.shape === "circle" ? "9999px" : c.photo.shape === "rounded" ? "12px" : "2px";
 
   const layoutCfg = normalizeLayoutConfig(c.layout);
   const rightWidth = 100 - layoutCfg.leftWidth;
   const colGridTemplate = `${layoutCfg.leftWidth}fr ${rightWidth}fr`;
 
   const visibleSections = sections.filter(isShownInBody);
-  const leftTwoSections = visibleSections.filter((s) => resolveSectionColumn(s.column, 'two') === 'left');
-  const rightTwoSections = visibleSections.filter((s) => resolveSectionColumn(s.column, 'two') === 'right');
+  const leftTwoSections = visibleSections.filter(
+    (s) => resolveSectionColumn(s.column, "two") === "left",
+  );
+  const rightTwoSections = visibleSections.filter(
+    (s) => resolveSectionColumn(s.column, "two") === "right",
+  );
 
-  const renderMixBandsList = (secs, inverted = false) => {
+  const renderMixBandsList = (secs: ResumeSection[], inverted = false) => {
     const bands = buildMixBands(secs);
     return bands.map((band, idx) => {
-      if (band.kind === 'full') {
+      if (band.kind === "full") {
         return <div key={band.section.id}>{renderSection(band.section, inverted, 100)}</div>;
       }
       return (
@@ -1610,63 +2497,82 @@ export function ResumePreview({ resume, zoom = 1, printable = true, onPageCountC
   if (isSidebarLayout) {
     const sbBg = c.sidebarBg || primaryColor;
     const sbInverted = isDarkSidebar;
-    const sbTextColor = c.sidebarText || (sbInverted ? '#ffffff' : '#1f2937');
+    const sbTextColor = c.sidebarText || (sbInverted ? "#ffffff" : "#1f2937");
     const sbPos = layoutCfg.headerPosition;
 
     const sbHeaderCfg = normalizeHeaderConfig(c.header);
-    const sbShowIcon = sbHeaderCfg.separator === 'icon' || c.links.showIcons;
-    const sbNameWeight = sbHeaderCfg.nameStyle === 'normal' ? 400 : 700;
+    const sbShowIcon = sbHeaderCfg.separator === "icon" || c.links.showIcons;
+    const sbNameWeight = sbHeaderCfg.nameStyle === "normal" ? 400 : 700;
     const sbTitleStyle = sbHeaderCfg.titleStyle;
     const sbIconAccent = sbInverted ? sbBg : primaryColor;
 
     const renderSidebarPersonal = (horizontal = false) => (
       <div
-        className={horizontal ? 'flex items-center justify-between gap-4' : 'flex flex-col gap-4'}
+        className={horizontal ? "flex items-center justify-between gap-4" : "flex flex-col gap-4"}
         style={{ textAlign: sbHeaderCfg.alignment }}
       >
         <div className="min-w-0 flex-1">
           <div
             className={
               sbHeaderCfg.sameLineTitle
-                ? `flex flex-wrap items-baseline gap-x-2.5 ${sbHeaderCfg.alignment === 'center' ? 'justify-center' : ''}`
-                : ''
+                ? `flex flex-wrap items-baseline gap-x-2.5 ${sbHeaderCfg.alignment === "center" ? "justify-center" : ""}`
+                : ""
             }
           >
-            <h1 style={{ fontFamily: nameFont, fontSize: `${namePt * (horizontal ? 1 : 0.85)}pt`, fontWeight: sbNameWeight, lineHeight: 1.15, color: sbTextColor }}>
-              {personal.fullName || 'Your Name'}
+            <h1
+              style={{
+                fontFamily: nameFont,
+                fontSize: `${namePt * (horizontal ? 1 : 0.85)}pt`,
+                fontWeight: sbNameWeight,
+                lineHeight: 1.15,
+                color: sbTextColor,
+              }}
+            >
+              {personal.fullName || "Your Name"}
             </h1>
             {personal.title && (
-              <div style={{ fontSize: `${titlePt * (horizontal ? 1 : 0.9)}pt`, fontStyle: sbTitleStyle, opacity: 0.88, marginTop: sbHeaderCfg.sameLineTitle ? '0px' : '3px' }}>
+              <div
+                style={{
+                  fontSize: `${titlePt * (horizontal ? 1 : 0.9)}pt`,
+                  fontStyle: sbTitleStyle,
+                  opacity: 0.88,
+                  marginTop: sbHeaderCfg.sameLineTitle ? "0px" : "3px",
+                }}
+              >
                 {personal.title}
               </div>
             )}
           </div>
           {headerSummaries.map((sec) => (
-            <p key={sec.id} data-testid="header-summary" className="mt-2 text-[0.92em]">{renderInlineRichText(sec.summaryText)}</p>
+            <p key={sec.id} data-testid="header-summary" className="mt-2 text-[0.92em]">
+              {renderInlineRichText(sec.summaryText)}
+            </p>
           ))}
           {horizontal && activeContacts.length > 0 && (
             <div
               className={`mt-2 text-[0.88em] ${
-                sbHeaderCfg.arrangement === 'stacked'
-                  ? 'flex flex-col gap-1'
-                  : sbHeaderCfg.arrangement === 'two-col'
-                  ? 'grid grid-cols-2 gap-x-4 gap-y-1'
-                  : `flex flex-wrap items-center gap-y-1 ${sbHeaderCfg.alignment === 'center' ? 'justify-center' : ''}`
+                sbHeaderCfg.arrangement === "stacked"
+                  ? "flex flex-col gap-1"
+                  : sbHeaderCfg.arrangement === "two-col"
+                    ? "grid grid-cols-2 gap-x-4 gap-y-1"
+                    : `flex flex-wrap items-center gap-y-1 ${sbHeaderCfg.alignment === "center" ? "justify-center" : ""}`
               }`}
             >
               {activeContacts.map((item, idx) => {
                 const sepChar =
-                  sbHeaderCfg.arrangement === 'inline' && idx > 0
-                    ? sbHeaderCfg.separator === 'bar'
-                      ? '|'
-                      : sbHeaderCfg.separator === 'bullet'
-                      ? '•'
-                      : ''
-                    : '';
+                  sbHeaderCfg.arrangement === "inline" && idx > 0
+                    ? sbHeaderCfg.separator === "bar"
+                      ? "|"
+                      : sbHeaderCfg.separator === "bullet"
+                        ? "•"
+                        : ""
+                    : "";
                 return (
                   <React.Fragment key={item.key}>
                     {sepChar && <span className="mx-2 opacity-50 select-none">{sepChar}</span>}
-                    {sbHeaderCfg.arrangement === 'inline' && !sepChar && idx > 0 && <span className="mx-2" />}
+                    {sbHeaderCfg.arrangement === "inline" && !sepChar && idx > 0 && (
+                      <span className="mx-2" />
+                    )}
                     <span className="inline-flex items-center gap-1.5">
                       {sbShowIcon && (
                         <ContactIconBadge
@@ -1677,7 +2583,13 @@ export function ResumePreview({ resume, zoom = 1, printable = true, onPageCountC
                         />
                       )}
                       {c.links.clickable && item.href ? (
-                        <a href={item.href} target="_blank" rel="noreferrer" className="hover:underline" style={{ color: 'inherit' }}>
+                        <a
+                          href={item.href}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="hover:underline"
+                          style={{ color: "inherit" }}
+                        >
                           {item.value}
                         </a>
                       ) : (
@@ -1692,7 +2604,7 @@ export function ResumePreview({ resume, zoom = 1, printable = true, onPageCountC
         </div>
 
         {personal.photo && (
-          <div className={horizontal ? 'shrink-0' : 'flex justify-center my-1'}>
+          <div className={horizontal ? "shrink-0" : "flex justify-center my-1"}>
             <img
               src={personal.photo}
               alt={personal.fullName}
@@ -1700,9 +2612,11 @@ export function ResumePreview({ resume, zoom = 1, printable = true, onPageCountC
                 width: `${c.photo.size}px`,
                 height: `${c.photo.size}px`,
                 borderRadius: photoRadius,
-                objectFit: 'cover',
-                filter: c.photo.grayscale ? 'grayscale(100%)' : 'none',
-                border: sbInverted ? '2px solid rgba(255,255,255,0.35)' : '2px solid rgba(0,0,0,0.1)',
+                objectFit: "cover",
+                filter: c.photo.grayscale ? "grayscale(100%)" : "none",
+                border: sbInverted
+                  ? "2px solid rgba(255,255,255,0.35)"
+                  : "2px solid rgba(0,0,0,0.1)",
               }}
             />
           </div>
@@ -1721,7 +2635,13 @@ export function ResumePreview({ resume, zoom = 1, printable = true, onPageCountC
                   />
                 )}
                 {c.links.clickable && item.href ? (
-                  <a href={item.href} target="_blank" rel="noreferrer" className="hover:underline" style={{ color: 'inherit' }}>
+                  <a
+                    href={item.href}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="hover:underline"
+                    style={{ color: "inherit" }}
+                  >
                     {item.value}
                   </a>
                 ) : (
@@ -1735,10 +2655,10 @@ export function ResumePreview({ resume, zoom = 1, printable = true, onPageCountC
     );
 
     // Header Position = Top: colored panel becomes a top banner above the body columns
-    if (sbPos === 'top') {
+    if (sbPos === "top") {
       return (
         <div
-          id={printable ? 'resume-print-area' : undefined}
+          id={printable ? "resume-print-area" : undefined}
           ref={sheetRef}
           className="transition-all duration-150 origin-top"
           style={{
@@ -1748,8 +2668,8 @@ export function ResumePreview({ resume, zoom = 1, printable = true, onPageCountC
             fontFamily: bodyFont,
             fontSize: `${basePt}pt`,
             lineHeight: c.spacing.lineHeight,
-            color: '#1e293b',
-            position: 'relative',
+            color: "#1e293b",
+            position: "relative",
           }}
         >
           {renderPageChrome()}
@@ -1763,12 +2683,21 @@ export function ResumePreview({ resume, zoom = 1, printable = true, onPageCountC
           >
             {renderSidebarPersonal(true)}
           </header>
-          <div style={{ padding: `${c.spacing.elementGap * 1.4}px ${c.spacing.marginX}mm ${c.spacing.marginY}mm` }}>
-            {layoutCfg.columns === 'mix' ? (
+          <div
+            style={{
+              padding: `${c.spacing.elementGap * 1.4}px ${c.spacing.marginX}mm ${c.spacing.marginY}mm`,
+            }}
+          >
+            {layoutCfg.columns === "mix" ? (
               renderMixBandsList(visibleSections, false)
             ) : (
-              <div className="grid gap-6 items-start" style={{ gridTemplateColumns: colGridTemplate }}>
-                <div>{leftTwoSections.map((sec) => renderSection(sec, false, layoutCfg.leftWidth))}</div>
+              <div
+                className="grid gap-6 items-start"
+                style={{ gridTemplateColumns: colGridTemplate }}
+              >
+                <div>
+                  {leftTwoSections.map((sec) => renderSection(sec, false, layoutCfg.leftWidth))}
+                </div>
                 <div>{rightTwoSections.map((sec) => renderSection(sec, false, rightWidth))}</div>
               </div>
             )}
@@ -1778,14 +2707,14 @@ export function ResumePreview({ resume, zoom = 1, printable = true, onPageCountC
     }
 
     // Header Position = Left or Right: colored sidebar panel sits in that column
-    const isRightSidebar = sbPos === 'right';
+    const isRightSidebar = sbPos === "right";
     const asideWidthPct = isRightSidebar ? rightWidth : layoutCfg.leftWidth;
     const asideSections = isRightSidebar ? rightTwoSections : leftTwoSections;
     const bodySections = isRightSidebar ? leftTwoSections : rightTwoSections;
 
     const asideEl = (
       <aside
-        data-testid={isRightSidebar ? 'sidebar-panel-right' : 'sidebar-panel-left'}
+        data-testid={isRightSidebar ? "sidebar-panel-right" : "sidebar-panel-left"}
         style={{
           width: `${asideWidthPct}%`,
           backgroundColor: sbBg,
@@ -1795,19 +2724,24 @@ export function ResumePreview({ resume, zoom = 1, printable = true, onPageCountC
         className="shrink-0 flex flex-col gap-4"
       >
         {renderSidebarPersonal(false)}
-        <div className="pt-1">{asideSections.map((sec) => renderSection(sec, sbInverted, asideWidthPct))}</div>
+        <div className="pt-1">
+          {asideSections.map((sec) => renderSection(sec, sbInverted, asideWidthPct))}
+        </div>
       </aside>
     );
 
     const mainEl = (
-      <div className="flex-1 min-w-0" style={{ padding: `${c.spacing.marginY}mm ${c.spacing.marginX}mm` }}>
+      <div
+        className="flex-1 min-w-0"
+        style={{ padding: `${c.spacing.marginY}mm ${c.spacing.marginX}mm` }}
+      >
         {bodySections.map((sec) => renderSection(sec, false, 100 - asideWidthPct))}
       </div>
     );
 
     return (
       <div
-        id={printable ? 'resume-print-area' : undefined}
+        id={printable ? "resume-print-area" : undefined}
         ref={sheetRef}
         className="transition-all duration-150 origin-top flex"
         style={{
@@ -1817,8 +2751,8 @@ export function ResumePreview({ resume, zoom = 1, printable = true, onPageCountC
           fontFamily: bodyFont,
           fontSize: `${basePt}pt`,
           lineHeight: c.spacing.lineHeight,
-          color: '#1e293b',
-          position: 'relative',
+          color: "#1e293b",
+          position: "relative",
         }}
       >
         {renderPageChrome()}
@@ -1839,10 +2773,15 @@ export function ResumePreview({ resume, zoom = 1, printable = true, onPageCountC
 
   // STANDARD & TOP-BANNER TEMPLATES
   const headerCfg = normalizeHeaderConfig(c.header);
-  const isSideHeader = layoutCfg.columns !== 'one' && layoutCfg.headerPosition !== 'top';
-  const headerBg = !isSideHeader && isDarkBanner ? c.bannerBg || primaryColor : !isSideHeader && isSoftBanner ? c.bannerBg || '#f3f4f6' : 'transparent';
+  const isSideHeader = layoutCfg.columns !== "one" && layoutCfg.headerPosition !== "top";
+  const headerBg =
+    !isSideHeader && isDarkBanner
+      ? c.bannerBg || primaryColor
+      : !isSideHeader && isSoftBanner
+        ? c.bannerBg || "#f3f4f6"
+        : "transparent";
   const headerLightText = !isSideHeader && isDarkBanner;
-  const photoPos = headerCfg.photoPos || 'right';
+  const photoPos = headerCfg.photoPos || "right";
 
   const photoEl = personal.photo ? (
     <img
@@ -1852,9 +2791,9 @@ export function ResumePreview({ resume, zoom = 1, printable = true, onPageCountC
         width: `${c.photo.size}px`,
         height: `${c.photo.size}px`,
         borderRadius: photoRadius,
-        objectFit: 'cover',
-        filter: c.photo.grayscale ? 'grayscale(100%)' : 'none',
-        border: headerLightText ? '2px solid rgba(255,255,255,0.4)' : `2px solid ${primaryColor}22`,
+        objectFit: "cover",
+        filter: c.photo.grayscale ? "grayscale(100%)" : "none",
+        border: headerLightText ? "2px solid rgba(255,255,255,0.4)" : `2px solid ${primaryColor}22`,
       }}
       className="shrink-0"
     />
@@ -1868,40 +2807,40 @@ export function ResumePreview({ resume, zoom = 1, printable = true, onPageCountC
           : isDarkBanner || isSoftBanner
             ? `${c.spacing.marginY}mm ${c.spacing.marginX}mm ${c.spacing.marginY * 0.8}mm`
             : `${c.spacing.marginY}mm ${c.spacing.marginX}mm ${c.spacing.elementGap * 0.8}px`,
-        backgroundColor: inColumn ? 'transparent' : headerBg,
-        color: !inColumn && headerLightText ? '#ffffff' : '#0f172a',
+        backgroundColor: inColumn ? "transparent" : headerBg,
+        color: !inColumn && headerLightText ? "#ffffff" : "#0f172a",
         textAlign: headerCfg.alignment,
       }}
     >
       <div
         className={`flex items-center gap-4 ${
-          headerCfg.alignment === 'center' || photoPos === 'top' || inColumn
-            ? 'flex-col justify-center'
-            : photoPos === 'left'
-            ? 'flex-row-reverse justify-end'
-            : 'justify-between'
+          headerCfg.alignment === "center" || photoPos === "top" || inColumn
+            ? "flex-col justify-center"
+            : photoPos === "left"
+              ? "flex-row-reverse justify-end"
+              : "justify-between"
         }`}
       >
-        {(photoPos === 'top' || inColumn) && photoEl}
+        {(photoPos === "top" || inColumn) && photoEl}
 
         <div className="flex-1 min-w-0 w-full">
           <div
             className={
               headerCfg.sameLineTitle
-                ? `flex flex-wrap items-baseline gap-x-2.5 ${headerCfg.alignment === 'center' ? 'justify-center' : ''}`
-                : ''
+                ? `flex flex-wrap items-baseline gap-x-2.5 ${headerCfg.alignment === "center" ? "justify-center" : ""}`
+                : ""
             }
           >
             <h1
               style={{
                 fontFamily: nameFont,
                 fontSize: `${inColumn ? namePt * 0.92 : namePt}pt`,
-                fontWeight: headerCfg.nameStyle === 'normal' ? 400 : 700,
+                fontWeight: headerCfg.nameStyle === "normal" ? 400 : 700,
                 lineHeight: 1.15,
-                color: !inColumn && headerLightText ? '#ffffff' : primaryColor,
+                color: !inColumn && headerLightText ? "#ffffff" : primaryColor,
               }}
             >
-              {personal.fullName || 'Your Name'}
+              {personal.fullName || "Your Name"}
             </h1>
             {personal.title && (
               <div
@@ -1909,7 +2848,7 @@ export function ResumePreview({ resume, zoom = 1, printable = true, onPageCountC
                   fontSize: `${titlePt}pt`,
                   fontWeight: 400,
                   fontStyle: headerCfg.titleStyle,
-                  color: !inColumn && headerLightText ? 'rgba(255,255,255,0.88)' : secondaryColor,
+                  color: !inColumn && headerLightText ? "rgba(255,255,255,0.88)" : secondaryColor,
                 }}
               >
                 {personal.title}
@@ -1920,24 +2859,24 @@ export function ResumePreview({ resume, zoom = 1, printable = true, onPageCountC
           {activeContacts.length > 0 && (
             <div
               className={`mt-2 text-[0.92em] ${
-                headerCfg.arrangement === 'stacked'
-                  ? `flex flex-col gap-1 ${headerCfg.alignment === 'center' ? 'items-center' : ''}`
-                  : headerCfg.arrangement === 'two-col'
-                  ? 'grid grid-cols-2 gap-x-4 gap-y-1'
-                  : `flex flex-wrap items-center gap-y-1 ${headerCfg.alignment === 'center' ? 'justify-center' : ''}`
+                headerCfg.arrangement === "stacked"
+                  ? `flex flex-col gap-1 ${headerCfg.alignment === "center" ? "items-center" : ""}`
+                  : headerCfg.arrangement === "two-col"
+                    ? "grid grid-cols-2 gap-x-4 gap-y-1"
+                    : `flex flex-wrap items-center gap-y-1 ${headerCfg.alignment === "center" ? "justify-center" : ""}`
               }`}
-              style={{ color: !inColumn && headerLightText ? 'rgba(255,255,255,0.92)' : '#1e293b' }}
+              style={{ color: !inColumn && headerLightText ? "rgba(255,255,255,0.92)" : "#1e293b" }}
             >
               {activeContacts.map((item, idx) => {
-                const showIcon = headerCfg.separator === 'icon' || c.links.showIcons;
+                const showIcon = headerCfg.separator === "icon" || c.links.showIcons;
                 const sepChar =
-                  headerCfg.arrangement === 'inline' && idx > 0
-                    ? headerCfg.separator === 'bar'
-                      ? '|'
-                      : headerCfg.separator === 'bullet'
-                      ? '•'
-                      : ''
-                    : '';
+                  headerCfg.arrangement === "inline" && idx > 0
+                    ? headerCfg.separator === "bar"
+                      ? "|"
+                      : headerCfg.separator === "bullet"
+                        ? "•"
+                        : ""
+                    : "";
 
                 const inner = (
                   <span className="inline-flex items-center gap-1.5">
@@ -1956,9 +2895,17 @@ export function ResumePreview({ resume, zoom = 1, printable = true, onPageCountC
                 return (
                   <React.Fragment key={item.key}>
                     {sepChar && <span className="mx-2 opacity-50 select-none">{sepChar}</span>}
-                    {headerCfg.arrangement === 'inline' && !sepChar && idx > 0 && <span className="mx-2" />}
+                    {headerCfg.arrangement === "inline" && !sepChar && idx > 0 && (
+                      <span className="mx-2" />
+                    )}
                     {c.links.clickable && item.href ? (
-                      <a href={item.href} target="_blank" rel="noreferrer" className="hover:underline" style={{ color: 'inherit' }}>
+                      <a
+                        href={item.href}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="hover:underline"
+                        style={{ color: "inherit" }}
+                      >
                         {inner}
                       </a>
                     ) : (
@@ -1975,24 +2922,24 @@ export function ResumePreview({ resume, zoom = 1, printable = true, onPageCountC
               key={sec.id}
               data-testid="header-summary"
               className="mt-2"
-              style={{ color: !inColumn && headerLightText ? 'rgba(255,255,255,0.92)' : '#1e293b' }}
+              style={{ color: !inColumn && headerLightText ? "rgba(255,255,255,0.92)" : "#1e293b" }}
             >
               {renderInlineRichText(sec.summaryText)}
             </p>
           ))}
         </div>
 
-        {!inColumn && photoPos !== 'top' && photoEl}
+        {!inColumn && photoPos !== "top" && photoEl}
       </div>
     </header>
   );
 
   // Leading header-side sections in Mix mode when header is Left or Right
   let mixHeaderSideVisibleCount = 0;
-  if (layoutCfg.columns === 'mix' && isSideHeader) {
-    const oppositeSide = layoutCfg.headerPosition === 'left' ? 'right' : 'left';
+  if (layoutCfg.columns === "mix" && isSideHeader) {
+    const oppositeSide = layoutCfg.headerPosition === "left" ? "right" : "left";
     for (const sec of visibleSections) {
-      if (resolveSectionColumn(sec.column, 'mix') === oppositeSide) {
+      if (resolveSectionColumn(sec.column, "mix") === oppositeSide) {
         mixHeaderSideVisibleCount += 1;
       } else {
         break;
@@ -2004,7 +2951,7 @@ export function ResumePreview({ resume, zoom = 1, printable = true, onPageCountC
 
   return (
     <div
-      id={printable ? 'resume-print-area' : undefined}
+      id={printable ? "resume-print-area" : undefined}
       ref={sheetRef}
       className="transition-all duration-150 origin-top"
       style={{
@@ -2014,9 +2961,9 @@ export function ResumePreview({ resume, zoom = 1, printable = true, onPageCountC
         fontFamily: bodyFont,
         fontSize: `${basePt}pt`,
         lineHeight: c.spacing.lineHeight,
-        color: '#1e293b',
-        borderTop: isBorderAccent ? `6px solid ${primaryColor}` : 'none',
-        position: 'relative',
+        color: "#1e293b",
+        borderTop: isBorderAccent ? `6px solid ${primaryColor}` : "none",
+        position: "relative",
       }}
     >
       {!isSideHeader && renderStandardHeader(false)}
@@ -2028,33 +2975,44 @@ export function ResumePreview({ resume, zoom = 1, printable = true, onPageCountC
             : `${isDarkBanner || isSoftBanner ? c.spacing.elementGap * 1.4 : c.spacing.elementGap * 0.5}px ${c.spacing.marginX}mm ${c.spacing.marginY}mm`,
         }}
       >
-        {layoutCfg.columns === 'one' && <div>{visibleSections.map((sec) => renderSection(sec, false, 100))}</div>}
+        {layoutCfg.columns === "one" && (
+          <div>{visibleSections.map((sec) => renderSection(sec, false, 100))}</div>
+        )}
 
-        {layoutCfg.columns === 'two' && (
+        {layoutCfg.columns === "two" && (
           <div className="grid gap-6 items-start" style={{ gridTemplateColumns: colGridTemplate }}>
             <div className="min-w-0">
-              {layoutCfg.headerPosition === 'left' && renderStandardHeader(true)}
+              {layoutCfg.headerPosition === "left" && renderStandardHeader(true)}
               {leftTwoSections.map((sec) => renderSection(sec, false, layoutCfg.leftWidth))}
             </div>
             <div className="min-w-0">
-              {layoutCfg.headerPosition === 'right' && renderStandardHeader(true)}
+              {layoutCfg.headerPosition === "right" && renderStandardHeader(true)}
               {rightTwoSections.map((sec) => renderSection(sec, false, rightWidth))}
             </div>
           </div>
         )}
 
-        {layoutCfg.columns === 'mix' && (
+        {layoutCfg.columns === "mix" && (
           <div>
             {isSideHeader && (
-              <div className="grid gap-6 items-start" style={{ gridTemplateColumns: colGridTemplate }}>
-                {layoutCfg.headerPosition === 'left' ? (
+              <div
+                className="grid gap-6 items-start"
+                style={{ gridTemplateColumns: colGridTemplate }}
+              >
+                {layoutCfg.headerPosition === "left" ? (
                   <>
                     <div className="min-w-0">{renderStandardHeader(true)}</div>
-                    <div className="min-w-0">{mixHeaderSideVisible.map((sec) => renderSection(sec, false, rightWidth))}</div>
+                    <div className="min-w-0">
+                      {mixHeaderSideVisible.map((sec) => renderSection(sec, false, rightWidth))}
+                    </div>
                   </>
                 ) : (
                   <>
-                    <div className="min-w-0">{mixHeaderSideVisible.map((sec) => renderSection(sec, false, layoutCfg.leftWidth))}</div>
+                    <div className="min-w-0">
+                      {mixHeaderSideVisible.map((sec) =>
+                        renderSection(sec, false, layoutCfg.leftWidth),
+                      )}
+                    </div>
                     <div className="min-w-0">{renderStandardHeader(true)}</div>
                   </>
                 )}
@@ -2071,8 +3029,8 @@ export function ResumePreview({ resume, zoom = 1, printable = true, onPageCountC
           ? (pageIndex) => (
               <footer
                 style={{
-                  position: 'absolute',
-                  bottom: '6mm',
+                  position: "absolute",
+                  bottom: "6mm",
                   left: `${c.spacing.marginX}mm`,
                   right: `${c.spacing.marginX}mm`,
                   fontSize: `${Math.max(7.5, basePt - 1.5)}pt`,
@@ -2083,7 +3041,7 @@ export function ResumePreview({ resume, zoom = 1, printable = true, onPageCountC
                 {c.footer.showPageNumbers && <span>Page {pageIndex + 1}</span>}
               </footer>
             )
-          : null
+          : null,
       )}
     </div>
   );
@@ -2104,7 +3062,7 @@ function ResumeFlowStudio() {
         }
       }
     } catch (e) {
-      console.warn('Failed to parse localStorage resumes, falling back to default:', e);
+      console.warn("Failed to parse localStorage resumes, falling back to default:", e);
     }
     return [createBlankResume()];
   });
@@ -2114,13 +3072,17 @@ function ResumeFlowStudio() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
   );
-  const [activeId, setActiveId] = useState(() => initialNav.activeId || resumes[0]?.id || 'resume-ba-default');
+  const [activeId, setActiveId] = useState(
+    () => initialNav.activeId || resumes[0]?.id || "resume-ba-default",
+  );
   const [view, setView] = useState<StudioView>(() => initialNav.view);
-  const [overviewMenuId, setOverviewMenuId] = useState(null);
-  const [editingSectionId, setEditingSectionId] = useState(null);
-  const [editingSubheadingId, setEditingSubheadingId] = useState(null);
+  const [overviewMenuId, setOverviewMenuId] = useState<string | null>(null);
+  const [editingSectionId, setEditingSectionId] = useState<string | null>(null);
+  const [editingSubheadingId, setEditingSubheadingId] = useState<string | null>(null);
   const [headingEditorOpen, setHeadingEditorOpen] = useState(false);
-  const [activeCustomizeNav, setActiveCustomizeNav] = useState(() => initialNav.customizeNav || 'document');
+  const [activeCustomizeNav, setActiveCustomizeNav] = useState(
+    () => initialNav.customizeNav || "document",
+  );
 
   useEffect(() => {
     writeStudioNavState({
@@ -2129,10 +3091,12 @@ function ResumeFlowStudio() {
       customizeNav: activeCustomizeNav || null,
     });
   }, [view, activeId, activeCustomizeNav]);
-  const [fontPreview, setFontPreview] = useState(null);
+  const [fontPreview, setFontPreview] = useState<FontPreviewState | null>(null);
   const [sectionCustomOpen, setSectionCustomOpen] = useState(true);
-  const subheadingSensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
-  const pendingSubheadingRef = useRef(null);
+  const subheadingSensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+  );
+  const pendingSubheadingRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (pendingSubheadingRef.current) {
@@ -2151,8 +3115,8 @@ function ResumeFlowStudio() {
   const isDesktop = useIsDesktopLayout();
   const [mobilePreviewOpen, setMobilePreviewOpen] = useState(false);
   const [mobilePrintPending, setMobilePrintPending] = useState(false);
-  const previewButtonRef = useRef(null);
-  const keyboardOpen = useVirtualKeyboardOpen(!isDesktop && view !== 'overview');
+  const previewButtonRef = useRef<HTMLButtonElement | null>(null);
+  const keyboardOpen = useVirtualKeyboardOpen(!isDesktop && view !== "overview");
 
   const handleDownloadPdf = useCallback(() => {
     if (isDesktop || mobilePreviewOpen) {
@@ -2168,7 +3132,7 @@ function ResumeFlowStudio() {
     const cleanup = () => {
       if (!cancelled) setMobilePrintPending(false);
     };
-    window.addEventListener('afterprint', cleanup, { once: true });
+    window.addEventListener("afterprint", cleanup, { once: true });
     const timer = window.setTimeout(() => {
       if (cancelled) return;
       window.print();
@@ -2177,50 +3141,53 @@ function ResumeFlowStudio() {
     return () => {
       cancelled = true;
       window.clearTimeout(timer);
-      window.removeEventListener('afterprint', cleanup);
+      window.removeEventListener("afterprint", cleanup);
     };
   }, [mobilePrintPending]);
 
   // AI Tools & Multi-Provider Local BYOK State
-  const [aiSubTab, setAiSubTab] = useState<AiToolId>('audit');
-  const [aiHubScreen, setAiHubScreen] = useState<'home' | 'tool'>('home');
+  const [aiSubTab, setAiSubTab] = useState<AiToolId>("audit");
+  const [aiHubScreen, setAiHubScreen] = useState<"home" | "tool">("home");
   const [byokConfig, setByokConfig] = useState(() => loadByokConfig());
   const [byokOpen, setByokOpen] = useState(false);
   const [byokSaving, setByokSaving] = useState(false);
-  const [byokTestStatus, setByokTestStatus] = useState(null);
-  const [lastImportedSource, setLastImportedSource] = useState(null);
+  const [byokTestStatus, setByokTestStatus] = useState<ByokTestStatus | null>(null);
+  const [lastImportedSource, setLastImportedSource] = useState<LastImportedSource | null>(null);
   const [reparsingWithAi, setReparsingWithAi] = useState(false);
-  const [inlineAiLoadingId, setInlineAiLoadingId] = useState(null);
+  const [inlineAiLoadingId, setInlineAiLoadingId] = useState<string | null>(null);
 
-  const [jdText, setJdText] = useState('');
+  const [jdText, setJdText] = useState("");
   const [jdLoading, setJdLoading] = useState(false);
-  const [jdResult, setJdResult] = useState(null);
-  const [jdError, setJdError] = useState('');
+  const [jdResult, setJdResult] = useState<JdMatchResult | null>(null);
+  const [jdError, setJdError] = useState("");
 
-  const [selectedEntryKey, setSelectedEntryKey] = useState('');
-  const [bulletTone, setBulletTone] = useState('Impact & Metrics');
-  const [bulletTargetRole, setBulletTargetRole] = useState('');
+  const [selectedEntryKey, setSelectedEntryKey] = useState("");
+  const [bulletTone, setBulletTone] = useState("Impact & Metrics");
+  const [bulletTargetRole, setBulletTargetRole] = useState("");
   const [bulletLoading, setBulletLoading] = useState(false);
-  const [bulletResult, setBulletResult] = useState('');
-  const [bulletError, setBulletError] = useState('');
-  const [bulletDiffMode, setBulletDiffMode] = useState<'compare' | 'after'>('compare');
-  const [bulletUndoSnapshot, setBulletUndoSnapshot] = useState<{ key: string; prevDescription: string } | null>(null);
+  const [bulletResult, setBulletResult] = useState("");
+  const [bulletError, setBulletError] = useState("");
+  const [bulletDiffMode, setBulletDiffMode] = useState<"compare" | "after">("compare");
+  const [bulletUndoSnapshot, setBulletUndoSnapshot] = useState<{
+    key: string;
+    prevDescription: string;
+  } | null>(null);
 
-  const [summaryFocus, setSummaryFocus] = useState('');
+  const [summaryFocus, setSummaryFocus] = useState("");
   const [summaryLoading, setSummaryLoading] = useState(false);
-  const [summaryResults, setSummaryResults] = useState([]);
-  const [summaryError, setSummaryError] = useState('');
+  const [summaryResults, setSummaryResults] = useState<SummaryVariation[]>([]);
+  const [summaryError, setSummaryError] = useState("");
 
   const [auditLoading, setAuditLoading] = useState(false);
-  const [auditResult, setAuditResult] = useState(null);
-  const [auditError, setAuditError] = useState('');
+  const [auditResult, setAuditResult] = useState<AuditResult | null>(null);
+  const [auditError, setAuditError] = useState("");
 
-  const [coverMode, setCoverMode] = useState('full');
-  const [coverCompany, setCoverCompany] = useState('');
-  const [coverJd, setCoverJd] = useState('');
+  const [coverMode, setCoverMode] = useState("full");
+  const [coverCompany, setCoverCompany] = useState("");
+  const [coverJd, setCoverJd] = useState("");
   const [coverLoading, setCoverLoading] = useState(false);
-  const [coverResult, setCoverResult] = useState('');
-  const [coverError, setCoverError] = useState('');
+  const [coverResult, setCoverResult] = useState("");
+  const [coverError, setCoverError] = useState("");
   const [copiedCover, setCopiedCover] = useState(false);
 
   // Dropdowns & Modals
@@ -2228,34 +3195,40 @@ function ResumeFlowStudio() {
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [addSectionOpen, setAddSectionOpen] = useState(false);
   const [templateModalOpen, setTemplateModalOpen] = useState(false);
-  const [templateFilter, setTemplateFilter] = useState('All Templates');
-  const [renamingId, setRenamingId] = useState(null);
-  const [renameDraft, setRenameDraft] = useState('');
+  const [templateFilter, setTemplateFilter] = useState("All Templates");
+  const [renamingId, setRenamingId] = useState<string | null>(null);
+  const [renameDraft, setRenameDraft] = useState("");
 
   const [advancedHeaderOpen, setAdvancedHeaderOpen] = useState(false);
-  const [toast, setToast] = useState(null);
-  const [confirmState, setConfirmState] = useState(null);
+  const [toast, setToast] = useState<string | null>(null);
+  const [confirmState, setConfirmState] = useState<ConfirmState | null>(null);
 
-  const [history, setHistory] = useState({ past: [], future: [] });
+  const [history, setHistory] = useState<{ past: ResumeData[]; future: ResumeData[] }>({
+    past: [],
+    future: [],
+  });
 
-  const fileInputRef = useRef(null);
-  const photoInputRef = useRef(null);
-  const resumeMenuRef = useRef(null);
-  const moreMenuRef = useRef(null);
-  const overviewMenuRef = useRef(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const photoInputRef = useRef<HTMLInputElement | null>(null);
+  const resumeMenuRef = useRef<HTMLDivElement | null>(null);
+  const moreMenuRef = useRef<HTMLDivElement | null>(null);
+  const overviewMenuRef = useRef<HTMLDivElement | null>(null);
 
   useClickOutside(resumeMenuRef, () => setResumeMenuOpen(false), resumeMenuOpen);
   useClickOutside(moreMenuRef, () => setMoreMenuOpen(false), moreMenuOpen);
   useClickOutside(overviewMenuRef, () => setOverviewMenuId(null), overviewMenuId !== null);
 
-  const activeResume = useMemo(
-    () => resumes.find((r) => r.id === activeId) || resumes[0],
-    [resumes, activeId]
+  const activeResume = useMemo<ResumeData>(
+    () => resumes.find((r) => r.id === activeId) ?? resumes[0] ?? createBlankResume(),
+    [resumes, activeId],
   );
 
-  const showToast = useCallback((msg) => {
+  const showToast = useCallback((msg: string) => {
     setToast(msg);
-    setTimeout(() => setToast((prev) => (prev === msg ? null : prev)), Math.max(2600, msg.length * 70));
+    setTimeout(
+      () => setToast((prev) => (prev === msg ? null : prev)),
+      Math.max(2600, msg.length * 70),
+    );
   }, []);
 
   const storageWarnedRef = useRef(false);
@@ -2265,28 +3238,30 @@ function ResumeFlowStudio() {
       storageWarnedRef.current = false;
       return;
     }
-    console.warn('localStorage save failed:', result.error);
+    console.warn("localStorage save failed:", result.error);
     if (!storageWarnedRef.current) {
       storageWarnedRef.current = true;
       showToast(STORAGE_QUOTA_WARNING_MESSAGE);
     }
   }, [resumes, showToast]);
 
-
-
   const handleDownloadDocx = useCallback(() => {
     try {
-      const fileName = buildResumeFileName(activeResume?.personal?.fullName, activeResume?.name, 'docx');
+      const fileName = buildResumeFileName(
+        activeResume?.personal?.fullName,
+        activeResume?.name,
+        "docx",
+      );
       const bytes = generateResumeDocxBytes(activeResume);
       triggerBlobDownload(
         bytes,
         fileName,
-        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
       );
       showToast(`Downloaded ${fileName}`);
     } catch (err) {
-      console.error('DOCX export failed:', err);
-      showToast('Could not generate Word file. Please try again.');
+      console.error("DOCX export failed:", err);
+      showToast("Could not generate Word file. Please try again.");
     }
   }, [activeResume, showToast]);
 
@@ -2294,10 +3269,10 @@ function ResumeFlowStudio() {
   const [accountOpen, setAccountOpen] = useState(false);
   const account = useResumeAccount({
     resumes,
-    setResumes,
+    setResumes: setResumes as React.Dispatch<React.SetStateAction<StoredResume[]>>,
     normalize: (r) => deepMergeResume(r),
-    isPristine: (r) => isUntouchedBlank(r),
-    isPlaceholder: (r) => isUntouchedBlank(r),
+    isPristine: (r) => isUntouchedBlank(r as unknown as Parameters<typeof isUntouchedBlank>[0]),
+    isPlaceholder: (r) => isUntouchedBlank(r as unknown as Parameters<typeof isUntouchedBlank>[0]),
     makeDefault: () => createBlankResume(),
     onReplaced: () => {
       setHistory({ past: [], future: [] });
@@ -2308,43 +3283,44 @@ function ResumeFlowStudio() {
 
   // Start screen: shown until a first-time visitor has a resume of their own, and when making a new one.
   const [startOpen, setStartOpen] = useState(false);
-  const [accountMode, setAccountMode] = useState('login');
+  const [accountMode, setAccountMode] = useState<"login" | "signup">("login");
   const [importing, setImporting] = useState(false);
-  const importInputRef = useRef(null);
+  const importInputRef = useRef<HTMLInputElement | null>(null);
   const importIntoActiveRef = useRef(false);
   const resumesRef = useRef(resumes);
   resumesRef.current = resumes;
-  const onlyPlaceholder = resumes.length === 1 && isUntouchedBlank(resumes[0]);
-  const startShown = startOpen || (onlyPlaceholder && account.status !== 'loading');
+  const onlyPlaceholder =
+    resumes.length === 1 && Boolean(resumes[0] && isUntouchedBlank(resumes[0]));
+  const startShown = startOpen || (onlyPlaceholder && account.status !== "loading");
 
   // Puts a resume the person just made at the front, replacing the first-visit placeholder.
   // Works from the list as it is now, so resumes loaded or edited meanwhile are kept.
-  const addOwnResume = (make) => {
-    const id = createUniqueId('resume');
+  const addOwnResume = (make: (id: string, name: string) => ResumeData) => {
+    const id = createUniqueId("resume");
     setResumes((prev) => {
-      const kept = prev.filter((r) => !(r.id === 'resume-new' && isUntouchedBlank(r)));
+      const kept = prev.filter((r) => !(r.id === "resume-new" && isUntouchedBlank(r)));
       return [make(id, `Resume ${kept.length + 1}`), ...kept];
     });
     setActiveId(id);
     setHistory({ past: [], future: [] });
-    setView('content');
+    setView("content");
     setEditingSectionId(null);
     setStartOpen(false);
   };
 
-  const startFromTemplate = (template) => {
+  const startFromTemplate = (template: DesignTemplate) => {
     addOwnResume((id, name) => createBlankResume(id, name, true, template));
     showToast(`Started a blank resume with ${template.name}`);
   };
 
-  const pickImportFile = (intoActive) => {
+  const pickImportFile = (intoActive: boolean) => {
     importIntoActiveRef.current = intoActive;
     importInputRef.current?.click();
   };
 
-  const handleImportResume = async (e) => {
+  const handleImportResume = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    e.target.value = '';
+    e.target.value = "";
     if (!file || importing) return;
     const fillId = importIntoActiveRef.current ? activeResume.id : null;
     setImporting(true);
@@ -2360,24 +3336,33 @@ function ResumeFlowStudio() {
             prompt: text.slice(0, RESUME_AI_MAX_PROMPT_CHARS),
             expectJson: true,
           });
-          if (aiParsed && typeof aiParsed === 'object') {
-            parsed = aiParsed;
+          if (aiParsed && typeof aiParsed === "object") {
+            parsed = aiParsed as ImportedResume;
             usedAiFallback = true;
           }
         } catch (aiErr) {
-          console.warn('BYOK AI import fallback failed, using local parse:', aiErr);
+          console.warn("BYOK AI import fallback failed, using local parse:", aiErr);
         }
       }
-      const content = importedToContent(parsed, createUniqueId('imp'));
-      if (!content.personal.fullName && content.sections.length === 0) {
-        throw new ResumeImportError('No resume content was found in this file.');
+      const content = importedToContent(parsed, createUniqueId("imp"));
+      const importedPersonal = content.personal as unknown as ResumePersonal;
+      const importedSections = content.sections as unknown as ResumeSection[];
+      if (!importedPersonal.fullName && importedSections.length === 0) {
+        throw new ResumeImportError("No resume content was found in this file.");
       }
       const target = fillId ? resumesRef.current.find((r) => r.id === fillId) : null;
-      const fileName = file.name.replace(/\.[^.]+$/, '').trim().slice(0, 60);
-      const asNew = (id, name) => ({ ...createBlankResume(id, fileName || name, true), ...content });
+      const fileName = file.name
+        .replace(/\.[^.]+$/, "")
+        .trim()
+        .slice(0, 60);
+      const asNew = (id: string, name: string): ResumeData => ({
+        ...createBlankResume(id, fileName || name, true),
+        personal: importedPersonal,
+        sections: importedSections,
+      });
       let importedResumeId = fillId;
       if (target && target.started === true && isEmptyResume(target)) {
-        const newId = createUniqueId('resume');
+        const newId = createUniqueId("resume");
         setResumes((prev) => {
           const current = prev.find((r) => r.id === fillId);
           if (!current || !isEmptyResume(current)) {
@@ -2386,24 +3371,38 @@ function ResumeFlowStudio() {
           }
           return prev.map((r) =>
             r.id === fillId
-              ? { ...r, personal: { ...content.personal, photo: r.personal.photo }, sections: content.sections, updatedAt: new Date().toISOString() }
-              : r
+              ? {
+                  ...r,
+                  personal: { ...importedPersonal, photo: r.personal.photo },
+                  sections: importedSections,
+                  updatedAt: new Date().toISOString(),
+                }
+              : r,
           );
         });
         setEditingSectionId(null);
       } else {
         addOwnResume(asNew);
       }
-      setLastImportedSource({ resumeId: importedResumeId, fileName: file.name, text, usedAi: usedAiFallback });
+      setLastImportedSource({
+        resumeId: importedResumeId,
+        fileName: file.name,
+        text,
+        usedAi: usedAiFallback,
+      });
       setAddSectionOpen(false);
       showToast(
         usedAiFallback
-          ? 'Resume imported using your BYOK AI key.'
-          : 'Resume imported offline (no AI used). Review details or re-parse with your AI key anytime.'
+          ? "Resume imported using your BYOK AI key."
+          : "Resume imported offline (no AI used). Review details or re-parse with your AI key anytime.",
       );
     } catch (error) {
-      console.error('resume import failed', error);
-      showToast(error instanceof ResumeImportError ? error.message : 'This file could not be imported. Please try again.');
+      console.error("resume import failed", error);
+      showToast(
+        error instanceof ResumeImportError
+          ? error.message
+          : "This file could not be imported. Please try again.",
+      );
     } finally {
       setImporting(false);
     }
@@ -2412,9 +3411,9 @@ function ResumeFlowStudio() {
   const handleReparseImportedWithAi = async () => {
     if (!lastImportedSource?.text || reparsingWithAi) return;
     if (!isByokConfigured(byokConfig)) {
-      setView('ai');
+      setView("ai");
       setByokOpen(true);
-      showToast('Add your own API key in API Settings (BYOK) to re-parse with AI.');
+      showToast("Add your own API key in API Settings (BYOK) to re-parse with AI.");
       return;
     }
     setReparsingWithAi(true);
@@ -2425,19 +3424,21 @@ function ResumeFlowStudio() {
         prompt: lastImportedSource.text.slice(0, RESUME_AI_MAX_PROMPT_CHARS),
         expectJson: true,
       });
-      const content = importedToContent(aiParsed, createUniqueId('ai'));
-      if (!content.personal.fullName && content.sections.length === 0) {
-        throw new Error('AI could not extract resume content from the text.');
+      const content = importedToContent(aiParsed as ImportedResume, createUniqueId("ai"));
+      const importedPersonal = content.personal as unknown as ResumePersonal;
+      const importedSections = content.sections as unknown as ResumeSection[];
+      if (!importedPersonal.fullName && importedSections.length === 0) {
+        throw new Error("AI could not extract resume content from the text.");
       }
       updateActiveResume((r) => ({
         ...r,
-        personal: { ...content.personal, photo: r.personal.photo },
-        sections: content.sections,
+        personal: { ...importedPersonal, photo: r.personal.photo },
+        sections: importedSections,
       }));
       setLastImportedSource((prev) => (prev ? { ...prev, usedAi: true } : null));
-      showToast('Re-parsed resume using your BYOK AI key (Cmd/Ctrl+Z to undo).');
+      showToast("Re-parsed resume using your BYOK AI key (Cmd/Ctrl+Z to undo).");
     } catch (err) {
-      showToast(err?.message || 'AI re-parse failed.');
+      showToast(err instanceof Error ? err.message : "AI re-parse failed.");
     } finally {
       setReparsingWithAi(false);
     }
@@ -2451,66 +3452,82 @@ function ResumeFlowStudio() {
   }, [conflictCount]);
 
   // Plain-language facts about a resume, so two versions can be compared side by side.
-  const describeResume = (r) => {
-    const plain = (text) => parseInlineMarks(String(text || '')).map((run) => run.text).join('').replace(/\s+/g, ' ').trim();
-    const short = (text) => (text.length > 160 ? `${text.slice(0, 160)}…` : text);
-    const p = r.personal || {};
+  const describeResume = (raw: StoredResume) => {
+    const r = raw as Partial<ResumeData>;
+    const plain = (text: string | null | undefined) =>
+      parseInlineMarks(String(text || ""))
+        .map((run) => run.text)
+        .join("")
+        .replace(/\s+/g, " ")
+        .trim();
+    const short = (text: string) => (text.length > 160 ? `${text.slice(0, 160)}…` : text);
+    const p = (r.personal || {}) as Partial<ResumePersonal>;
     const facts = [
-      { id: 'name', label: 'Resume name', value: r.name || '', key: r.name || '' },
+      { id: "name", label: "Resume name", value: r.name || "", key: r.name || "" },
       {
-        id: 'personal',
-        label: 'Personal details',
-        value: [p.fullName, p.title, p.email, p.phone, p.location].filter(Boolean).join(' · '),
+        id: "personal",
+        label: "Personal details",
+        value: [p.fullName, p.title, p.email, p.phone, p.location].filter(Boolean).join(" · "),
         key: JSON.stringify(p),
       },
     ];
     (r.sections || []).forEach((s) => {
-      let value = '';
-      if (s.type === 'summary') value = short(plain(s.summaryText));
-      else if (Array.isArray(s.skills)) value = s.skills.map((g) => g.group).filter(Boolean).join(' · ');
+      let value = "";
+      if (s.type === "summary") value = short(plain(s.summaryText));
+      else if (Array.isArray(s.skills))
+        value = s.skills
+          .map((g) => g.group)
+          .filter(Boolean)
+          .join(" · ");
       else if (Array.isArray(s.items)) {
         value = s.items
-          .map((i) => [i.role, i.title, i.name, i.degree, i.org, i.school, i.issuer].filter(Boolean).slice(0, 2).join(', '))
+          .map((i) =>
+            [i.role, i.title, i.name, i.degree, i.org, i.school, i.issuer]
+              .filter(Boolean)
+              .slice(0, 2)
+              .join(", "),
+          )
           .filter(Boolean)
-          .join(' · ');
+          .join(" · ");
       }
       const count = (s.items || s.skills || []).length;
       facts.push({
         id: s.id,
-        label: s.title || 'Section',
-        value: value || (count ? `${count} entries` : 'Empty'),
+        label: s.title || "Section",
+        value: value || (count ? `${count} entries` : "Empty"),
         key: JSON.stringify(s),
       });
     });
     facts.push({
-      id: 'design',
-      label: 'Design and layout',
-      value: 'Template, fonts, colours or spacing',
+      id: "design",
+      label: "Design and layout",
+      value: "Template, fonts, colours or spacing",
       key: JSON.stringify(r.customize || {}),
     });
     return facts;
   };
 
   const updateActiveResume = useCallback(
-    (updater, recordHistory = true) => {
+    (updater: ResumeData | ((prev: ResumeData) => ResumeData), recordHistory = true) => {
       setResumes((prev) =>
         prev.map((r) => {
           if (r.id !== activeResume.id) return r;
           if (recordHistory) {
             setHistory((h) => ({ past: [...h.past.slice(-39), r], future: [] }));
           }
-          const next = typeof updater === 'function' ? updater(r) : updater;
+          const next = typeof updater === "function" ? updater(r) : updater;
           return { ...next, updatedAt: new Date().toISOString() };
-        })
+        }),
       );
     },
-    [activeResume.id]
+    [activeResume.id],
   );
 
   const handleUndo = useCallback(() => {
     setHistory((h) => {
       if (h.past.length === 0) return h;
       const previous = h.past[h.past.length - 1];
+      if (!previous) return h;
       setResumes((prev) => prev.map((r) => (r.id === activeResume.id ? previous : r)));
       return { past: h.past.slice(0, -1), future: [activeResume, ...h.future.slice(0, 39)] };
     });
@@ -2520,35 +3537,45 @@ function ResumeFlowStudio() {
     setHistory((h) => {
       if (h.future.length === 0) return h;
       const next = h.future[0];
+      if (!next) return h;
       setResumes((prev) => prev.map((r) => (r.id === activeResume.id ? next : r)));
       return { past: [...h.past, activeResume], future: h.future.slice(1) };
     });
   }, [activeResume]);
 
   useEffect(() => {
-    const onKeyDown = (e) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
-        if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.isContentEditable) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") {
+        const target = e.target as HTMLElement | null;
+        if (
+          target &&
+          (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)
+        )
+          return;
         e.preventDefault();
         if (e.shiftKey) handleRedo();
         else handleUndo();
       }
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
   }, [handleUndo, handleRedo]);
 
-  const experienceEntries = useMemo(() => {
-    const list = [];
+  const experienceEntries = useMemo<ExperienceEntryOption[]>(() => {
+    const list: ExperienceEntryOption[] = [];
     activeResume.sections.forEach((sec) => {
-      if ((sec.type === 'experience' || sec.type === 'internship') && isSectionVisible(sec) && sec.items) {
+      if (
+        (sec.type === "experience" || sec.type === "internship") &&
+        isSectionVisible(sec) &&
+        sec.items
+      ) {
         sec.items.filter(isSubheadingVisible).forEach((it) => {
           list.push({
             key: `${sec.id}::${it.id}`,
             secId: sec.id,
             itemId: it.id,
-            label: `${it.role || 'Untitled Role'} — ${it.org || 'Company'}`,
-            description: it.description || '',
+            label: `${it.role || "Untitled Role"} — ${it.org || "Company"}`,
+            description: it.description || "",
             role: it.role,
             org: it.org,
           });
@@ -2559,8 +3586,9 @@ function ResumeFlowStudio() {
   }, [activeResume.sections]);
 
   useEffect(() => {
-    if (experienceEntries.length > 0 && !experienceEntries.some((e) => e.key === selectedEntryKey)) {
-      setSelectedEntryKey(experienceEntries[0].key);
+    const firstEntry = experienceEntries[0];
+    if (firstEntry && !experienceEntries.some((e) => e.key === selectedEntryKey)) {
+      setSelectedEntryKey(firstEntry.key);
     }
   }, [experienceEntries, selectedEntryKey]);
 
@@ -2574,17 +3602,27 @@ function ResumeFlowStudio() {
     ensureFontLoaded(fontPreview?.name);
   }, [resumes, fontPreview]);
 
-  const patchCustomize = (sectionKey, patchObj) => {
-    updateActiveResume((r) => ({
-      ...r,
-      customize: {
-        ...r.customize,
-        [sectionKey]:
-          typeof patchObj === 'object' && !Array.isArray(patchObj)
-            ? { ...r.customize[sectionKey], ...patchObj }
-            : patchObj,
-      },
-    }));
+  const patchCustomize = (sectionKey: keyof ResumeCustomize, patchObj: unknown) => {
+    updateActiveResume((r) => {
+      const current = r.customize[sectionKey];
+      return {
+        ...r,
+        customize: {
+          ...r.customize,
+          [sectionKey]:
+            patchObj !== null &&
+            typeof patchObj === "object" &&
+            !Array.isArray(patchObj) &&
+            current !== null &&
+            typeof current === "object"
+              ? {
+                  ...(current as Record<string, unknown>),
+                  ...(patchObj as Record<string, unknown>),
+                }
+              : patchObj,
+        },
+      };
+    });
   };
 
   // Multi-resume operations
@@ -2596,77 +3634,90 @@ function ResumeFlowStudio() {
   const duplicateResume = (targetId = activeResume.id) => {
     const src = resumes.find((r) => r.id === targetId);
     if (!src) return;
-    const copy = JSON.parse(JSON.stringify(src));
-    copy.id = createUniqueId('resume');
+    const copy = JSON.parse(JSON.stringify(src)) as ResumeData;
+    copy.id = createUniqueId("resume");
     copy.name = `${src.name} (Copy)`;
     copy.updatedAt = new Date().toISOString();
     setResumes((prev) => [copy, ...prev]);
     setActiveId(copy.id);
     setMoreMenuOpen(false);
-    showToast('Resume duplicated');
+    showToast("Resume duplicated");
   };
 
-  const deleteResume = (targetId) => {
+  const deleteResume = (targetId: string) => {
     setConfirmState({
-      title: 'Delete Resume?',
-      message: account.user ? 'This will permanently remove this resume from your account.' : 'This will permanently remove this resume from your browser storage.',
+      title: "Delete Resume?",
+      message: account.user
+        ? "This will permanently remove this resume from your account."
+        : "This will permanently remove this resume from your browser storage.",
       onConfirm: () => {
-        const remaining = deleteResumeFromList(resumesRef.current, targetId, () => createBlankResume());
+        const remaining = deleteResumeFromList(resumesRef.current, targetId, () =>
+          createBlankResume(),
+        );
         setResumes(remaining);
-        if (activeId === targetId) setActiveId(remaining[0].id);
+        if (activeId === targetId && remaining[0]) setActiveId(remaining[0].id);
         setHistory({ past: [], future: [] });
         setEditingSectionId(null);
         setConfirmState(null);
-        showToast('Resume deleted');
+        showToast("Resume deleted");
       },
     });
   };
 
   const exportJSON = () => {
-    const blob = new Blob([JSON.stringify(activeResume, null, 2)], { type: 'application/json' });
+    const blob = new Blob([JSON.stringify(activeResume, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
+    const a = document.createElement("a");
     a.href = url;
-    a.download = `${activeResume.name.replace(/\s+/g, '_').toLowerCase()}.json`;
+    a.download = `${activeResume.name.replace(/\s+/g, "_").toLowerCase()}.json`;
     a.click();
     URL.revokeObjectURL(url);
     setMoreMenuOpen(false);
-    showToast('Exported JSON backup');
+    showToast("Exported JSON backup");
   };
 
-  const handleImportJSON = (e) => {
+  const handleImportJSON = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
     reader.onload = (ev) => {
       try {
-        const parsed = JSON.parse(ev.target.result);
+        const rawText = typeof ev.target?.result === "string" ? ev.target.result : "";
+        const parsed: unknown = JSON.parse(rawText);
         if (!isValidResumeJson(parsed)) {
-          showToast('That file does not look like a valid ResumeFlow JSON backup.');
+          showToast("That file does not look like a valid ResumeFlow JSON backup.");
           return;
         }
-        const imported = deepMergeResume({ ...parsed, id: createUniqueId('resume') });
+        const imported = deepMergeResume({
+          ...(parsed as Partial<ResumeData>),
+          id: createUniqueId("resume"),
+        });
         setResumes((prev) => [imported, ...prev]);
         setActiveId(imported.id);
-        setView('content');
+        setView("content");
         setEditingSectionId(null);
         showToast(`Imported "${imported.name}"`);
       } catch {
-        showToast('Could not parse JSON file');
+        showToast("Could not parse JSON file");
       }
     };
     reader.readAsText(file);
-    e.target.value = '';
+    e.target.value = "";
     setMoreMenuOpen(false);
   };
 
   const resetToSample = () => {
     setMoreMenuOpen(false);
     setConfirmState({
-      title: 'Reset to Sample Resume?',
-      message: 'This will replace the active resume content and styling with a fresh MIT/Harvard-style sample resume.',
+      title: "Reset to Sample Resume?",
+      message:
+        "This will replace the active resume content and styling with a fresh MIT/Harvard-style sample resume.",
       onConfirm: () => {
-        const fresh = createSampleResume(activeResume.id, activeResume.name, activeResume.personal?.fullName);
+        const fresh = createSampleResume(
+          activeResume.id,
+          activeResume.name,
+          activeResume.personal?.fullName,
+        );
         updateActiveResume(fresh);
         setConfirmState(null);
         showToast(`Loaded sample resume: ${fresh.personal.fullName}`);
@@ -2674,31 +3725,33 @@ function ResumeFlowStudio() {
     });
   };
 
-  const scrollToCustomize = (id) => {
+  const scrollToCustomize = (id: string) => {
     setActiveCustomizeNav(id);
     const el = document.getElementById(`cust-${id}`);
-    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
-  const patchSectionOptions = (sectionId, patch) => {
+  const patchSectionOptions = (sectionId: string, patch: Partial<SectionOptions>) => {
     updateActiveResume((r) => ({
       ...r,
-      sections: r.sections.map((s) => (s.id === sectionId ? { ...s, options: { ...(s.options || {}), ...patch } } : s)),
+      sections: r.sections.map((s) =>
+        s.id === sectionId ? { ...s, options: { ...(s.options || {}), ...patch } } : s,
+      ),
     }));
   };
 
-  const addNewSection = (option) => {
-    const built = buildSection(option, createUniqueId('sec'));
-    const newSec =
-      (option.id === 'interests' || option.id === 'languages') && built.skills?.[0]
-        ? { ...built, skills: [{ ...built.skills[0], group: '' }] }
+  const addNewSection = (option: Parameters<typeof buildSection>[0]) => {
+    const built = buildSection(option, createUniqueId("sec")) as unknown as ResumeSection;
+    const newSec: ResumeSection =
+      (option.id === "interests" || option.id === "languages") && built.skills?.[0]
+        ? { ...built, skills: [{ ...built.skills[0], group: "" }] }
         : built;
     const firstSubheadingId =
-      newSec.type === 'summary'
+      newSec.type === "summary"
         ? SUMMARY_SUBHEADING_ID
-        : newSec.type === 'skills'
-          ? newSec.skills?.[0]?.id ?? null
-          : newSec.items?.[0]?.id ?? null;
+        : newSec.type === "skills"
+          ? (newSec.skills?.[0]?.id ?? null)
+          : (newSec.items?.[0]?.id ?? null);
     updateActiveResume((r) => ({ ...r, sections: [...r.sections, newSec] }));
     setAddSectionOpen(false);
     pendingSubheadingRef.current = firstSubheadingId;
@@ -2714,25 +3767,37 @@ function ResumeFlowStudio() {
     if (editingSubheadingId && editingSectionId) {
       const sec = activeResume.sections.find((s) => s.id === editingSectionId);
       if (sec) {
-        const plainText = (v) => parseInlineMarks(v || '').map((run) => run.text).join('').trim();
+        const plainText = (v: string | null | undefined) =>
+          parseInlineMarks(v || "")
+            .map((run) => run.text)
+            .join("")
+            .trim();
         let removedEmptySection = false;
-        if (sec.type === 'summary') {
-          if (plainText(sec.summaryText) === '') {
-            updateActiveResume((r) => ({ ...r, sections: r.sections.filter((s) => s.id !== sec.id) }));
+        if (sec.type === "summary") {
+          if (plainText(sec.summaryText) === "") {
+            updateActiveResume((r) => ({
+              ...r,
+              sections: r.sections.filter((s) => s.id !== sec.id),
+            }));
             removedEmptySection = true;
           }
-        } else if (sec.type === 'skills') {
+        } else if (sec.type === "skills") {
           const target = (sec.skills || []).find((g) => g.id === editingSubheadingId);
-          const isEmpty = target && !target.group?.trim() && plainText(target.items) === '';
+          const isEmpty = target && !target.group?.trim() && plainText(target.items) === "";
           if (isEmpty) {
             const remaining = (sec.skills || []).filter((g) => g.id !== editingSubheadingId);
             if (remaining.length === 0) {
-              updateActiveResume((r) => ({ ...r, sections: r.sections.filter((s) => s.id !== sec.id) }));
+              updateActiveResume((r) => ({
+                ...r,
+                sections: r.sections.filter((s) => s.id !== sec.id),
+              }));
               removedEmptySection = true;
             } else {
               updateActiveResume((r) => ({
                 ...r,
-                sections: r.sections.map((s) => (s.id === sec.id ? { ...s, skills: remaining } : s)),
+                sections: r.sections.map((s) =>
+                  s.id === sec.id ? { ...s, skills: remaining } : s,
+                ),
               }));
             }
           }
@@ -2745,11 +3810,14 @@ function ResumeFlowStudio() {
             !target.location?.trim() &&
             !target.startDate?.trim() &&
             !target.endDate?.trim() &&
-            plainText(target.description) === '';
+            plainText(target.description) === "";
           if (isEmpty) {
             const remaining = (sec.items || []).filter((it) => it.id !== editingSubheadingId);
             if (remaining.length === 0) {
-              updateActiveResume((r) => ({ ...r, sections: r.sections.filter((s) => s.id !== sec.id) }));
+              updateActiveResume((r) => ({
+                ...r,
+                sections: r.sections.filter((s) => s.id !== sec.id),
+              }));
               removedEmptySection = true;
             } else {
               updateActiveResume((r) => ({
@@ -2769,19 +3837,19 @@ function ResumeFlowStudio() {
     setEditingSectionId(null);
   };
 
-  const handlePhotoUpload = async (e) => {
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    e.target.value = '';
+    e.target.value = "";
     if (!file) return;
     try {
       const processed = await processResumePhoto(file);
       updateActiveResume((r) => ({ ...r, personal: { ...r.personal, photo: processed.dataUrl } }));
-      showToast('Photo uploaded');
+      showToast("Photo uploaded");
     } catch (err) {
       showToast(
         err instanceof ResumePhotoError
           ? err.message
-          : 'Could not process that image. Please try a JPG, PNG, or WebP photo.'
+          : "Could not process that image. Please try a JPG, PNG, or WebP photo.",
       );
     }
   };
@@ -2794,13 +3862,16 @@ function ResumeFlowStudio() {
     try {
       const result = await testByokConnection(byokConfig);
       saveByokConfig(byokConfig);
-      setByokTestStatus({ type: 'success', message: result.message });
+      setByokTestStatus({ type: "success", message: result.message });
       showToast(result.message);
       setByokOpen(false);
     } catch (err) {
       setByokTestStatus({
-        type: 'error',
-        message: err?.message || 'Connection test failed. Please check your API key and model.',
+        type: "error",
+        message:
+          err instanceof Error
+            ? err.message
+            : "Connection test failed. Please check your API key and model.",
       });
     } finally {
       setByokSaving(false);
@@ -2809,56 +3880,79 @@ function ResumeFlowStudio() {
 
   const runJdMatch = async () => {
     if (!jdText.trim()) {
-      setJdError('Please paste a job description first.');
+      setJdError("Please paste a job description first.");
       return;
     }
-    setJdError('');
+    setJdError("");
     setJdLoading(true);
     try {
       const schema = {
-        type: 'OBJECT',
+        type: "OBJECT",
         properties: {
-          score: { type: 'INTEGER' },
-          matchedKeywords: { type: 'ARRAY', items: { type: 'STRING' } },
-          missingKeywords: { type: 'ARRAY', items: { type: 'STRING' } },
-          recommendations: { type: 'ARRAY', items: { type: 'STRING' } },
+          score: { type: "INTEGER" },
+          matchedKeywords: { type: "ARRAY", items: { type: "STRING" } },
+          missingKeywords: { type: "ARRAY", items: { type: "STRING" } },
+          recommendations: { type: "ARRAY", items: { type: "STRING" } },
         },
-        required: ['score', 'matchedKeywords', 'missingKeywords', 'recommendations'],
+        required: ["score", "matchedKeywords", "missingKeywords", "recommendations"],
       };
       const res = await callGeminiAPI({
-        systemPrompt: 'You are an expert ATS recruiter and resume strategist. Analyze the resume against the job description objectively.',
+        systemPrompt:
+          "You are an expert ATS recruiter and resume strategist. Analyze the resume against the job description objectively.",
         prompt: `RESUME:\n${serializeResumeForAI(activeResume)}\n\nJOB DESCRIPTION:\n${jdText}\n\nReturn an ATS match score (0-100), up to 10 matched keywords, up to 10 missing high-impact keywords, and exactly 4 concise tailoring recommendations.`,
         jsonSchema: schema,
         byokConfig,
       });
-      setJdResult(res);
+      setJdResult(res as JdMatchResult);
     } catch (err) {
-      setJdError(err.message || 'Analysis failed.');
+      setJdError(err instanceof Error ? err.message : "Analysis failed.");
     } finally {
       setJdLoading(false);
     }
   };
 
-  const addKeywordToSkills = (keyword) => {
+  const addKeywordToSkills = (keyword: string) => {
     updateActiveResume((r) => {
-      const hasSkillsSec = r.sections.some((s) => s.type === 'skills');
+      const hasSkillsSec = r.sections.some((s) => s.type === "skills");
       if (!hasSkillsSec) {
         return {
           ...r,
           sections: [
             ...r.sections,
-            { id: createUniqueId('sec-skills'), type: 'skills', title: 'Skills', visible: true, column: 'sidebar', skills: [{ id: createUniqueId('sk'), group: 'Core Skills', items: keyword, visible: true }] },
+            {
+              id: createUniqueId("sec-skills"),
+              type: "skills",
+              title: "Skills",
+              visible: true,
+              column: "sidebar",
+              skills: [
+                { id: createUniqueId("sk"), group: "Core Skills", items: keyword, visible: true },
+              ],
+            },
           ],
         };
       }
       return {
         ...r,
         sections: r.sections.map((s) => {
-          if (s.type !== 'skills') return s;
-          const groups = s.skills && s.skills.length > 0 ? [...s.skills] : [{ id: createUniqueId('sk'), group: 'Core Skills', items: '', visible: true }];
-          const existing = (groups[0].items || '').split(',').map((x) => x.trim()).filter(Boolean);
-          if (!existing.some((x) => x.toLowerCase() === keyword.toLowerCase())) existing.push(keyword);
-          groups[0] = { ...groups[0], items: existing.join(', '), visible: true };
+          if (s.type !== "skills") return s;
+          const groups =
+            s.skills && s.skills.length > 0
+              ? [...s.skills]
+              : [{ id: createUniqueId("sk"), group: "Core Skills", items: "", visible: true }];
+          const firstGroup = groups[0] ?? {
+            id: createUniqueId("sk"),
+            group: "Core Skills",
+            items: "",
+            visible: true,
+          };
+          const existing = (firstGroup.items || "")
+            .split(",")
+            .map((x) => x.trim())
+            .filter(Boolean);
+          if (!existing.some((x) => x.toLowerCase() === keyword.toLowerCase()))
+            existing.push(keyword);
+          groups[0] = { ...firstGroup, items: existing.join(", "), visible: true };
           return { ...s, visible: true, skills: groups };
         }),
       };
@@ -2869,21 +3963,22 @@ function ResumeFlowStudio() {
   const runBulletPolisher = async () => {
     const entry = experienceEntries.find((e) => e.key === selectedEntryKey);
     if (!entry || !entry.description.trim()) {
-      setBulletError('Select an experience entry with existing bullets to rewrite.');
+      setBulletError("Select an experience entry with existing bullets to rewrite.");
       return;
     }
-    setBulletError('');
+    setBulletError("");
     setBulletLoading(true);
     try {
       const text = await callGeminiAPI({
-        systemPrompt: 'You are an executive resume writer. Rewrite resume bullets using strong action verbs, quantified impact, and **bold** markdown around key metrics. Return ONLY bullet lines starting with "• ".',
-        prompt: `Role: ${entry.role} at ${entry.org}\nTone: ${bulletTone}\n${bulletTargetRole ? `Target Role: ${bulletTargetRole}\n` : ''}\nOriginal Bullets:\n${entry.description}`,
+        systemPrompt:
+          'You are an executive resume writer. Rewrite resume bullets using strong action verbs, quantified impact, and **bold** markdown around key metrics. Return ONLY bullet lines starting with "• ".',
+        prompt: `Role: ${entry.role} at ${entry.org}\nTone: ${bulletTone}\n${bulletTargetRole ? `Target Role: ${bulletTargetRole}\n` : ""}\nOriginal Bullets:\n${entry.description}`,
         byokConfig,
       });
-      setBulletResult(text.trim());
+      setBulletResult(String(text).trim());
       setBulletUndoSnapshot(null);
     } catch (err) {
-      setBulletError(err.message || 'Could not rewrite bullets.');
+      setBulletError(err instanceof Error ? err.message : "Could not rewrite bullets.");
     } finally {
       setBulletLoading(false);
     }
@@ -2899,11 +3994,16 @@ function ResumeFlowStudio() {
       ...r,
       sections: r.sections.map((s) =>
         s.id === entry.secId
-          ? { ...s, items: s.items.map((it) => (it.id === entry.itemId ? { ...it, description: bulletResult.trim() } : it)) }
-          : s
+          ? {
+              ...s,
+              items: (s.items || []).map((it) =>
+                it.id === entry.itemId ? { ...it, description: bulletResult.trim() } : it,
+              ),
+            }
+          : s,
       ),
     }));
-    showToast('Applied polished bullets');
+    showToast("Applied polished bullets");
   };
 
   const undoPolishedBullets = () => {
@@ -2914,77 +4014,103 @@ function ResumeFlowStudio() {
       ...r,
       sections: r.sections.map((s) =>
         s.id === entry.secId
-          ? { ...s, items: s.items.map((it) => (it.id === entry.itemId ? { ...it, description: bulletUndoSnapshot.prevDescription } : it)) }
-          : s
+          ? {
+              ...s,
+              items: (s.items || []).map((it) =>
+                it.id === entry.itemId
+                  ? { ...it, description: bulletUndoSnapshot.prevDescription }
+                  : it,
+              ),
+            }
+          : s,
       ),
     }));
     setBulletUndoSnapshot(null);
-    showToast('Restored original bullets');
+    showToast("Restored original bullets");
   };
 
   const runSummaryGenerator = async () => {
-    setSummaryError('');
+    setSummaryError("");
     setSummaryLoading(true);
     try {
       const schema = {
-        type: 'ARRAY',
+        type: "ARRAY",
         items: {
-          type: 'OBJECT',
-          properties: { style: { type: 'STRING' }, text: { type: 'STRING' } },
-          required: ['style', 'text'],
+          type: "OBJECT",
+          properties: { style: { type: "STRING" }, text: { type: "STRING" } },
+          required: ["style", "text"],
         },
       };
       const res = await callGeminiAPI({
-        systemPrompt: 'You are an expert resume writer. Generate 3 distinct professional summaries (Concise, Impact-Driven, Executive) based strictly on the resume. Use **bold** markdown for key metrics.',
-        prompt: `RESUME:\n${serializeResumeForAI(activeResume)}\n${summaryFocus ? `\nTarget Role / Focus: ${summaryFocus}` : ''}\n\nReturn 3 variations as a JSON array of { "style": string, "text": string }.`,
+        systemPrompt:
+          "You are an expert resume writer. Generate 3 distinct professional summaries (Concise, Impact-Driven, Executive) based strictly on the resume. Use **bold** markdown for key metrics.",
+        prompt: `RESUME:\n${serializeResumeForAI(activeResume)}\n${summaryFocus ? `\nTarget Role / Focus: ${summaryFocus}` : ""}\n\nReturn 3 variations as a JSON array of { "style": string, "text": string }.`,
         jsonSchema: schema,
         byokConfig,
       });
-      setSummaryResults(Array.isArray(res) ? res : []);
+      setSummaryResults(Array.isArray(res) ? (res as SummaryVariation[]) : []);
     } catch (err) {
-      setSummaryError(err.message || 'Could not generate summaries.');
+      setSummaryError(err instanceof Error ? err.message : "Could not generate summaries.");
     } finally {
       setSummaryLoading(false);
     }
   };
 
-  const applySummaryText = (text) => {
+  const applySummaryText = (text: string) => {
     updateActiveResume((r) => {
-      const hasSummary = r.sections.some((s) => s.type === 'summary');
+      const hasSummary = r.sections.some((s) => s.type === "summary");
       if (!hasSummary) {
         return {
           ...r,
-          sections: [{ id: createUniqueId('sec-summary'), type: 'summary', title: 'Summary', visible: true, column: 'main', summaryText: text, summaryVisible: true }, ...r.sections],
+          sections: [
+            {
+              id: createUniqueId("sec-summary"),
+              type: "summary",
+              title: "Summary",
+              visible: true,
+              column: "main",
+              summaryText: text,
+              summaryVisible: true,
+            },
+            ...r.sections,
+          ],
         };
       }
-      return { ...r, sections: r.sections.map((s) => (s.type === 'summary' ? { ...s, summaryText: text, visible: true, summaryVisible: true } : s)) };
+      return {
+        ...r,
+        sections: r.sections.map((s) =>
+          s.type === "summary"
+            ? { ...s, summaryText: text, visible: true, summaryVisible: true }
+            : s,
+        ),
+      };
     });
-    showToast('Summary updated on resume');
+    showToast("Summary updated on resume");
   };
 
   const runResumeAudit = async () => {
-    setAuditError('');
+    setAuditError("");
     setAuditLoading(true);
     try {
       const schema = {
-        type: 'OBJECT',
+        type: "OBJECT",
         properties: {
-          grade: { type: 'STRING' },
-          verdict: { type: 'STRING' },
-          strengths: { type: 'ARRAY', items: { type: 'STRING' } },
-          fixes: { type: 'ARRAY', items: { type: 'STRING' } },
+          grade: { type: "STRING" },
+          verdict: { type: "STRING" },
+          strengths: { type: "ARRAY", items: { type: "STRING" } },
+          fixes: { type: "ARRAY", items: { type: "STRING" } },
         },
-        required: ['grade', 'verdict', 'strengths', 'fixes'],
+        required: ["grade", "verdict", "strengths", "fixes"],
       };
       const res = await callGeminiAPI({
-        systemPrompt: 'You are a senior hiring manager conducting a candid resume audit.',
+        systemPrompt: "You are a senior hiring manager conducting a candid resume audit.",
         prompt: `Audit this resume:\n${serializeResumeForAI(activeResume)}\n\nReturn a JSON object with keys: grade, verdict (1-2 sentences), strengths (3-4 strings), and fixes (4-5 strings).`,
         jsonSchema: schema,
         byokConfig,
       });
-      setAuditResult(res);
+      setAuditResult(res as AuditResult);
     } catch (err) {
-      setAuditError(err.message || 'Audit failed.');
+      setAuditError(err instanceof Error ? err.message : "Audit failed.");
     } finally {
       setAuditLoading(false);
     }
@@ -2992,67 +4118,84 @@ function ResumeFlowStudio() {
 
   const runCoverLetter = async () => {
     if (!coverCompany.trim() && !coverJd.trim()) {
-      setCoverError('Enter a company name or paste a job description.');
+      setCoverError("Enter a company name or paste a job description.");
       return;
     }
-    setCoverError('');
+    setCoverError("");
     setCoverLoading(true);
     setCopiedCover(false);
     try {
       const modeInstruction =
-        coverMode === 'full'
-          ? 'Write a tailored 3-paragraph cover letter (220-280 words) connecting the candidate’s top quantified achievements to the role.'
-          : 'Write a punchy, personalized LinkedIn / recruiter outreach message (under 110 words) with a clear call to action.';
+        coverMode === "full"
+          ? "Write a tailored 3-paragraph cover letter (220-280 words) connecting the candidate’s top quantified achievements to the role."
+          : "Write a punchy, personalized LinkedIn / recruiter outreach message (under 110 words) with a clear call to action.";
       const text = await callGeminiAPI({
         systemPrompt: `You are a career coach. ${modeInstruction}`,
-        prompt: `RESUME:\n${serializeResumeForAI(activeResume)}\n\nCOMPANY: ${coverCompany || 'Target Company'}\nJD:\n${coverJd || 'Not provided'}`,
+        prompt: `RESUME:\n${serializeResumeForAI(activeResume)}\n\nCOMPANY: ${coverCompany || "Target Company"}\nJD:\n${coverJd || "Not provided"}`,
         byokConfig,
       });
-      setCoverResult(text.trim());
+      setCoverResult(String(text).trim());
     } catch (err) {
-      setCoverError(err.message || 'Generation failed.');
+      setCoverError(err instanceof Error ? err.message : "Generation failed.");
     } finally {
       setCoverLoading(false);
     }
   };
 
-  const runInlinePolish = async (secId, itemId, currentText, contextLabel) => {
-    if (currentText?.startsWith('@resume-rich:')) currentText = parseInlineMarks(currentText).map((run) => run.text).join('');
-    if (!currentText || !currentText.trim()) {
-      showToast('Add some text first before polishing with AI');
+  const runInlinePolish = async (
+    secId: string,
+    itemId: string,
+    currentText: string | null | undefined,
+    contextLabel: string,
+  ) => {
+    let sourceText = currentText || "";
+    if (sourceText.startsWith("@resume-rich:"))
+      sourceText = parseInlineMarks(sourceText)
+        .map((run) => run.text)
+        .join("");
+    if (!sourceText.trim()) {
+      showToast("Add some text first before polishing with AI");
       return;
     }
     const loadKey = `${secId}-${itemId}`;
     setInlineAiLoadingId(loadKey);
     try {
-      const isSummary = itemId === 'summary';
-      const polished = await callGeminiAPI({
-        systemPrompt: isSummary
-          ? 'Tighten and elevate this professional summary for maximum impact, using **bold** around key metrics. Return ONLY the improved paragraph.'
-          : 'Improve these resume bullets with strong action verbs and **bold** around key metrics. Return ONLY bullet lines starting with "• ".',
-        prompt: `Context: ${contextLabel}\n\nOriginal:\n${currentText}`,
-        byokConfig,
-      });
+      const isSummary = itemId === "summary";
+      const polished = String(
+        await callGeminiAPI({
+          systemPrompt: isSummary
+            ? "Tighten and elevate this professional summary for maximum impact, using **bold** around key metrics. Return ONLY the improved paragraph."
+            : 'Improve these resume bullets with strong action verbs and **bold** around key metrics. Return ONLY bullet lines starting with "• ".',
+          prompt: `Context: ${contextLabel}\n\nOriginal:\n${sourceText}`,
+          byokConfig,
+        }),
+      ).trim();
       updateActiveResume((r) => ({
         ...r,
         sections: r.sections.map((s) => {
           if (s.id !== secId) return s;
-          if (isSummary) return { ...s, summaryText: polished.trim(), visible: true, summaryVisible: true };
-          return { ...s, items: s.items.map((it) => (it.id === itemId ? { ...it, description: polished.trim() } : it)) };
+          if (isSummary)
+            return { ...s, summaryText: polished, visible: true, summaryVisible: true };
+          return {
+            ...s,
+            items: (s.items || []).map((it) =>
+              it.id === itemId ? { ...it, description: polished } : it,
+            ),
+          };
         }),
       }));
-      showToast('Polished with AI! (Cmd/Ctrl+Z to undo)');
+      showToast("Polished with AI! (Cmd/Ctrl+Z to undo)");
     } catch (err) {
-      showToast(err.message || 'AI polish failed');
+      showToast(err instanceof Error ? err.message : "AI polish failed");
     } finally {
       setInlineAiLoadingId(null);
     }
   };
 
   const c = activeResume.customize;
-  const activeTemplatePatch = useMemo(
+  const activeTemplatePatch = useMemo<Partial<TemplatePatch>>(
     () => DESIGN_TEMPLATES.find((t) => t.id === c.template)?.patch || {},
-    [c.template]
+    [c.template],
   );
   const sliderDefaults = useMemo(
     () => ({
@@ -3060,24 +4203,28 @@ function ResumeFlowStudio() {
       spacing: { ...DEFAULT_CUSTOMIZE.spacing, ...(activeTemplatePatch.spacing || {}) },
       photo: { ...DEFAULT_CUSTOMIZE.photo, ...(activeTemplatePatch.photo || {}) },
     }),
-    [activeTemplatePatch]
+    [activeTemplatePatch],
   );
   // A font being pointed at is shown on the resume without being saved.
-  const shownResume = fontPreview ? { ...activeResume, customize: { ...c, font: { ...c.font, ...fontPreview } } } : activeResume;
+  const shownResume = fontPreview
+    ? { ...activeResume, customize: { ...c, font: { ...c.font, ...fontPreview } } }
+    : activeResume;
 
   const computeFitZoom = useCallback(() => {
     const el = previewPaneRef.current;
     if (!el || el.clientWidth <= 0) return null;
-    const styles = typeof window !== 'undefined' ? window.getComputedStyle(el) : null;
-    const padX = styles ? (parseFloat(styles.paddingLeft) || 0) + (parseFloat(styles.paddingRight) || 0) : 48;
+    const styles = typeof window !== "undefined" ? window.getComputedStyle(el) : null;
+    const padX = styles
+      ? (parseFloat(styles.paddingLeft) || 0) + (parseFloat(styles.paddingRight) || 0)
+      : 48;
     const availableWidth = Math.max(0, el.clientWidth - padX - 16);
-    const pageWidthPx = (c.document.pageFormat === 'Letter' ? 215.9 : 210) * MM_TO_PX;
+    const pageWidthPx = (c.document.pageFormat === "Letter" ? 215.9 : 210) * MM_TO_PX;
     if (availableWidth <= 0 || pageWidthPx <= 0) return null;
     return Math.max(0.4, Math.min(1, +(availableWidth / pageWidthPx).toFixed(2)));
   }, [c.document.pageFormat]);
 
   useEffect(() => {
-    if (!isDesktop || view === 'overview') return;
+    if (!isDesktop || view === "overview") return;
     const el = previewPaneRef.current;
     if (!el) return;
     const applyFit = () => {
@@ -3086,7 +4233,7 @@ function ResumeFlowStudio() {
       if (next !== null) setZoom(next);
     };
     applyFit();
-    if (typeof ResizeObserver === 'undefined') return;
+    if (typeof ResizeObserver === "undefined") return;
     const ro = new ResizeObserver(applyFit);
     ro.observe(el);
     return () => ro.disconnect();
@@ -3095,19 +4242,19 @@ function ResumeFlowStudio() {
   useEffect(() => {
     if (!desktopLightboxOpen) return;
     const updateLightboxZoom = () => {
-      const pageWidthPx = (c.document.pageFormat === 'Letter' ? 215.9 : 210) * MM_TO_PX;
+      const pageWidthPx = (c.document.pageFormat === "Letter" ? 215.9 : 210) * MM_TO_PX;
       const maxW = Math.max(320, window.innerWidth - 112);
       setLightboxZoom(Math.max(0.5, Math.min(1.18, +(maxW / pageWidthPx).toFixed(2))));
     };
-    const onKeyDown = (e) => {
-      if (e.key === 'Escape') setDesktopLightboxOpen(false);
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setDesktopLightboxOpen(false);
     };
     updateLightboxZoom();
-    window.addEventListener('resize', updateLightboxZoom);
-    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener("resize", updateLightboxZoom);
+    window.addEventListener("keydown", onKeyDown);
     return () => {
-      window.removeEventListener('resize', updateLightboxZoom);
-      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener("resize", updateLightboxZoom);
+      window.removeEventListener("keydown", onKeyDown);
     };
   }, [desktopLightboxOpen, c.document.pageFormat]);
 
@@ -3125,7 +4272,7 @@ function ResumeFlowStudio() {
         .thin-scroll::-webkit-scrollbar-thumb:hover { background: #a8a29e; }
 
         @media print {
-          @page { margin: 0; size: ${activeResume?.customize?.document?.pageFormat === 'Letter' ? 'letter' : 'A4'}; }
+          @page { margin: 0; size: ${activeResume?.customize?.document?.pageFormat === "Letter" ? "letter" : "A4"}; }
           html, body {
             background: #ffffff !important;
             margin: 0 !important;
@@ -3178,9 +4325,28 @@ function ResumeFlowStudio() {
         }
       `}</style>
 
-      <input ref={fileInputRef} type="file" accept=".json" onChange={handleImportJSON} className="hidden" />
-      <input ref={photoInputRef} type="file" accept="image/*" onChange={handlePhotoUpload} className="hidden" />
-      <input ref={importInputRef} type="file" accept={IMPORT_ACCEPT} onChange={handleImportResume} className="hidden" data-testid="import-resume-input" />
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept=".json"
+        onChange={handleImportJSON}
+        className="hidden"
+      />
+      <input
+        ref={photoInputRef}
+        type="file"
+        accept="image/*"
+        onChange={handlePhotoUpload}
+        className="hidden"
+      />
+      <input
+        ref={importInputRef}
+        type="file"
+        accept={IMPORT_ACCEPT}
+        onChange={handleImportResume}
+        className="hidden"
+        data-testid="import-resume-input"
+      />
 
       {startShown && (
         <StartScreen
@@ -3190,20 +4356,26 @@ function ResumeFlowStudio() {
           onImport={() => pickImportFile(false)}
           importing={importing}
           userName={account.user ? account.user.name || account.user.email : null}
-          onLogin={() => { setAccountMode('login'); setAccountOpen(true); }}
-          onSignup={() => { setAccountMode('signup'); setAccountOpen(true); }}
+          onLogin={() => {
+            setAccountMode("login");
+            setAccountOpen(true);
+          }}
+          onSignup={() => {
+            setAccountMode("signup");
+            setAccountOpen(true);
+          }}
           onLogout={account.signOut}
-          onClose={onlyPlaceholder ? undefined : () => setStartOpen(false)}
+          {...(!onlyPlaceholder ? { onClose: () => setStartOpen(false) } : {})}
         />
       )}
 
       {/* MOBILE CONDENSED HEADER + FIXED BOTTOM ACTION BAR (<lg) */}
-      {view !== 'overview' && (
+      {view !== "overview" && (
         <MobileEditorBars
           view={view}
           onChangeView={(next) => {
             setView(next);
-            if (next === 'overview') setEditingSectionId(null);
+            if (next === "overview") setEditingSectionId(null);
           }}
           activeResume={activeResume}
           resumes={resumes}
@@ -3230,193 +4402,202 @@ function ResumeFlowStudio() {
           previewButtonRef={previewButtonRef}
           keyboardOpen={keyboardOpen}
           userLabel={account.user ? account.user.name || account.user.email : null}
-          onOpenAccount={() => { setAccountMode('login'); setAccountOpen(true); }}
+          onOpenAccount={() => {
+            setAccountMode("login");
+            setAccountOpen(true);
+          }}
           onLogout={account.signOut}
         />
       )}
 
       {/* DESKTOP TOP NAVIGATION BAR (lg+ only; preserves exact desktop experience) */}
-      {view !== 'overview' && (
-      <header className="no-print hidden lg:flex sticky top-0 z-40 h-16 bg-white/95 backdrop-blur border-b border-[#ECE7E4] px-4 sm:px-6 items-center justify-between gap-3">
-        <div className="flex items-center gap-2 sm:gap-3">
-          <button
-            onClick={() => {
-              setView('overview');
-              setEditingSectionId(null);
-            }}
-            aria-label="Overview"
-            className={`px-3.5 py-2 rounded-xl text-sm font-semibold border transition flex items-center gap-2 ${
-              view === 'overview'
-                ? 'bg-[#FFF0F5] border-[#F43F7A]/30 text-[#F43F7A]'
-                : 'bg-white border-slate-200 text-[#18152B] hover:bg-slate-50'
-            }`}
-          >
-            <LayoutGrid className="w-4 h-4" />
-            <span className="hidden lg:inline">Overview</span>
-          </button>
-
-          <div className="h-5 w-[1px] bg-slate-200 hidden sm:block" />
-
-          <button
-            onClick={() => setView('content')}
-            className={`px-3.5 py-2 rounded-xl text-sm font-semibold transition flex items-center gap-2 ${
-              view === 'content' ? 'bg-[#FFF0F5] text-[#F43F7A]' : 'text-slate-600 hover:text-[#18152B] hover:bg-slate-100/70'
-            }`}
-          >
-            <FileText className="w-4 h-4" />
-            <span>Content</span>
-          </button>
-
-          <button
-            onClick={() => setView('customize')}
-            className={`px-3.5 py-2 rounded-xl text-sm font-semibold transition flex items-center gap-2 ${
-              view === 'customize' ? 'bg-[#FFF0F5] text-[#F43F7A]' : 'text-slate-600 hover:text-[#18152B] hover:bg-slate-100/70'
-            }`}
-          >
-            <Sliders className="w-4 h-4" />
-            <span>Customize</span>
-          </button>
-
-          <button
-            onClick={() => setView('ai')}
-            className={`px-3.5 py-2 rounded-xl text-sm font-semibold transition flex items-center gap-2 ${
-              view === 'ai' ? 'bg-[#FFF0F5] text-[#F43F7A]' : 'text-slate-600 hover:text-[#18152B] hover:bg-slate-100/70'
-            }`}
-          >
-            <Wand2 className="w-4 h-4" />
-            <span>AI Tools</span>
-          </button>
-
-          <Link
-            to="/jobs"
-            className="px-3.5 py-2 rounded-xl text-sm font-semibold transition flex items-center gap-2 text-slate-600 hover:text-[#18152B] hover:bg-slate-100/70"
-          >
-            <Briefcase className="w-4 h-4" />
-            <span className="hidden md:inline">Job Tracker</span>
-          </Link>
-        </div>
-
-        <div className="flex items-center justify-end gap-2 sm:gap-2.5 min-w-0 flex-1">
-          <div ref={resumeMenuRef} className="relative min-w-[88px]">
+      {view !== "overview" && (
+        <header className="no-print hidden lg:flex sticky top-0 z-40 h-16 bg-white/95 backdrop-blur border-b border-[#ECE7E4] px-4 sm:px-6 items-center justify-between gap-3">
+          <div className="flex items-center gap-2 sm:gap-3">
             <button
-              aria-expanded={resumeMenuOpen}
               onClick={() => {
-                setResumeMenuOpen((o) => !o);
-                setMoreMenuOpen(false);
+                setView("overview");
+                setEditingSectionId(null);
               }}
-              className="px-3.5 py-2 rounded-xl bg-[#F3F2F7] hover:bg-[#EAE8F2] text-sm font-medium text-[#18152B] flex items-center gap-2 w-full max-w-[170px] sm:max-w-[210px] transition"
+              aria-label="Overview"
+              className="px-3.5 py-2 rounded-xl text-sm font-semibold border transition flex items-center gap-2 bg-white border-slate-200 text-[#18152B] hover:bg-slate-50"
             >
-              <span className="truncate">{activeResume.name}</span>
-              <ChevronDown className="w-4 h-4 shrink-0 text-slate-500" />
+              <LayoutGrid className="w-4 h-4" />
+              <span className="hidden lg:inline">Overview</span>
             </button>
 
-            {resumeMenuOpen && (
-              <div className="absolute right-0 mt-2 w-64 bg-white rounded-2xl shadow-xl border border-[#ECE7E4] p-2 z-50">
-                <div className="px-2.5 py-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">Your Resumes</div>
-                <div className="max-h-56 overflow-y-auto space-y-1">
-                  {resumes.map((r) => (
-                    <div
-                      key={r.id}
+            <div className="h-5 w-[1px] bg-slate-200 hidden sm:block" />
+
+            <button
+              onClick={() => setView("content")}
+              className={`px-3.5 py-2 rounded-xl text-sm font-semibold transition flex items-center gap-2 ${
+                view === "content"
+                  ? "bg-[#FFF0F5] text-[#F43F7A]"
+                  : "text-slate-600 hover:text-[#18152B] hover:bg-slate-100/70"
+              }`}
+            >
+              <FileText className="w-4 h-4" />
+              <span>Content</span>
+            </button>
+
+            <button
+              onClick={() => setView("customize")}
+              className={`px-3.5 py-2 rounded-xl text-sm font-semibold transition flex items-center gap-2 ${
+                view === "customize"
+                  ? "bg-[#FFF0F5] text-[#F43F7A]"
+                  : "text-slate-600 hover:text-[#18152B] hover:bg-slate-100/70"
+              }`}
+            >
+              <Sliders className="w-4 h-4" />
+              <span>Customize</span>
+            </button>
+
+            <button
+              onClick={() => setView("ai")}
+              className={`px-3.5 py-2 rounded-xl text-sm font-semibold transition flex items-center gap-2 ${
+                view === "ai"
+                  ? "bg-[#FFF0F5] text-[#F43F7A]"
+                  : "text-slate-600 hover:text-[#18152B] hover:bg-slate-100/70"
+              }`}
+            >
+              <Wand2 className="w-4 h-4" />
+              <span>AI Tools</span>
+            </button>
+
+            <Link
+              to="/jobs"
+              className="px-3.5 py-2 rounded-xl text-sm font-semibold transition flex items-center gap-2 text-slate-600 hover:text-[#18152B] hover:bg-slate-100/70"
+            >
+              <Briefcase className="w-4 h-4" />
+              <span className="hidden md:inline">Job Tracker</span>
+            </Link>
+          </div>
+
+          <div className="flex items-center justify-end gap-2 sm:gap-2.5 min-w-0 flex-1">
+            <div ref={resumeMenuRef} className="relative min-w-[88px]">
+              <button
+                aria-expanded={resumeMenuOpen}
+                onClick={() => {
+                  setResumeMenuOpen((o) => !o);
+                  setMoreMenuOpen(false);
+                }}
+                className="px-3.5 py-2 rounded-xl bg-[#F3F2F7] hover:bg-[#EAE8F2] text-sm font-medium text-[#18152B] flex items-center gap-2 w-full max-w-[170px] sm:max-w-[210px] transition"
+              >
+                <span className="truncate">{activeResume.name}</span>
+                <ChevronDown className="w-4 h-4 shrink-0 text-slate-500" />
+              </button>
+
+              {resumeMenuOpen && (
+                <div className="absolute right-0 mt-2 w-64 bg-white rounded-2xl shadow-xl border border-[#ECE7E4] p-2 z-50">
+                  <div className="px-2.5 py-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                    Your Resumes
+                  </div>
+                  <div className="max-h-56 overflow-y-auto space-y-1">
+                    {resumes.map((r) => (
+                      <div
+                        key={r.id}
+                        onClick={() => {
+                          setActiveId(r.id);
+                          setHistory({ past: [], future: [] });
+                          setResumeMenuOpen(false);
+                        }}
+                        className={`flex items-center justify-between px-2.5 py-2 rounded-xl text-sm cursor-pointer transition ${
+                          r.id === activeResume.id
+                            ? "bg-[#F3F0FF] text-[#5B45FF] font-semibold"
+                            : "hover:bg-slate-50 text-slate-700"
+                        }`}
+                      >
+                        <span className="truncate">{r.name}</span>
+                        {r.id === activeResume.id && <Check className="w-4 h-4 shrink-0" />}
+                      </div>
+                    ))}
+                  </div>
+                  <div className="border-t border-slate-100 mt-2 pt-2 space-y-1">
+                    <button
                       onClick={() => {
-                        setActiveId(r.id);
-                        setHistory({ past: [], future: [] });
+                        setRenamingId(activeResume.id);
+                        setRenameDraft(activeResume.name);
                         setResumeMenuOpen(false);
                       }}
-                      className={`flex items-center justify-between px-2.5 py-2 rounded-xl text-sm cursor-pointer transition ${
-                        r.id === activeResume.id ? 'bg-[#F3F0FF] text-[#5B45FF] font-semibold' : 'hover:bg-slate-50 text-slate-700'
-                      }`}
+                      className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-50 flex items-center gap-2"
                     >
-                      <span className="truncate">{r.name}</span>
-                      {r.id === activeResume.id && <Check className="w-4 h-4 shrink-0" />}
-                    </div>
-                  ))}
+                      <Edit3 className="w-3.5 h-3.5" /> Rename Active Resume
+                    </button>
+                    <button
+                      onClick={() => {
+                        setResumeMenuOpen(false);
+                        createNewResume();
+                      }}
+                      className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-semibold text-[#5B45FF] hover:bg-[#F3F0FF] flex items-center gap-2"
+                    >
+                      <Plus className="w-3.5 h-3.5" /> Create New Resume
+                    </button>
+                  </div>
                 </div>
-                <div className="border-t border-slate-100 mt-2 pt-2 space-y-1">
+              )}
+            </div>
+
+            <DownloadMenu onDownloadPdf={handleDownloadPdf} onDownloadDocx={handleDownloadDocx} />
+
+            <div ref={moreMenuRef} className="relative">
+              <button
+                aria-expanded={moreMenuOpen}
+                onClick={() => {
+                  setMoreMenuOpen((o) => !o);
+                  setResumeMenuOpen(false);
+                }}
+                className="w-9 h-9 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 flex items-center justify-center text-slate-700 transition"
+                aria-label="More options"
+              >
+                <MoreVertical className="w-4 h-4" />
+              </button>
+              {moreMenuOpen && (
+                <div className="absolute right-0 mt-2 w-52 bg-white rounded-2xl shadow-xl border border-[#ECE7E4] p-1.5 z-50 text-sm">
                   <button
-                    onClick={() => {
-                      setRenamingId(activeResume.id);
-                      setRenameDraft(activeResume.name);
-                      setResumeMenuOpen(false);
-                    }}
-                    className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-50 flex items-center gap-2"
+                    onClick={() => duplicateResume(activeResume.id)}
+                    className="w-full text-left px-3 py-2 rounded-xl hover:bg-slate-50 flex items-center gap-2.5 text-slate-700"
                   >
-                    <Edit3 className="w-3.5 h-3.5" /> Rename Active Resume
+                    <Copy className="w-4 h-4 text-slate-400" /> Duplicate Resume
+                  </button>
+                  <button
+                    onClick={exportJSON}
+                    className="w-full text-left px-3 py-2 rounded-xl hover:bg-slate-50 flex items-center gap-2.5 text-slate-700"
+                  >
+                    <FileDown className="w-4 h-4 text-slate-400" /> Export JSON Backup
                   </button>
                   <button
                     onClick={() => {
-                      setResumeMenuOpen(false);
-                      createNewResume();
+                      setMoreMenuOpen(false);
+                      fileInputRef.current?.click();
                     }}
-                    className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-semibold text-[#5B45FF] hover:bg-[#F3F0FF] flex items-center gap-2"
+                    className="w-full text-left px-3 py-2 rounded-xl hover:bg-slate-50 flex items-center gap-2.5 text-slate-700"
                   >
-                    <Plus className="w-3.5 h-3.5" /> Create New Resume
+                    <Upload className="w-4 h-4 text-slate-400" /> Import JSON
+                  </button>
+                  <div className="my-1 border-t border-slate-100" />
+                  <button
+                    onClick={resetToSample}
+                    className="w-full text-left px-3 py-2 rounded-xl hover:bg-rose-50 flex items-center gap-2.5 text-rose-600 font-medium"
+                  >
+                    <RotateCcw className="w-4 h-4" /> Reset to Sample
                   </button>
                 </div>
-              </div>
-            )}
-          </div>
+              )}
+            </div>
 
-          <DownloadMenu
-            onDownloadPdf={handleDownloadPdf}
-            onDownloadDocx={handleDownloadDocx}
-          />
+            <SyncStatus status={account.status} onReview={() => setConflictOpen(true)} />
 
-          <div ref={moreMenuRef} className="relative">
-            <button
-              aria-expanded={moreMenuOpen}
-              onClick={() => {
-                setMoreMenuOpen((o) => !o);
-                setResumeMenuOpen(false);
+            <AccountButton
+              user={account.user}
+              status={account.status}
+              onLogin={() => {
+                setAccountMode("login");
+                setAccountOpen(true);
               }}
-              className="w-9 h-9 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 flex items-center justify-center text-slate-700 transition"
-              aria-label="More options"
-            >
-              <MoreVertical className="w-4 h-4" />
-            </button>
-            {moreMenuOpen && (
-              <div className="absolute right-0 mt-2 w-52 bg-white rounded-2xl shadow-xl border border-[#ECE7E4] p-1.5 z-50 text-sm">
-                <button
-                  onClick={() => duplicateResume(activeResume.id)}
-                  className="w-full text-left px-3 py-2 rounded-xl hover:bg-slate-50 flex items-center gap-2.5 text-slate-700"
-                >
-                  <Copy className="w-4 h-4 text-slate-400" /> Duplicate Resume
-                </button>
-                <button
-                  onClick={exportJSON}
-                  className="w-full text-left px-3 py-2 rounded-xl hover:bg-slate-50 flex items-center gap-2.5 text-slate-700"
-                >
-                  <FileDown className="w-4 h-4 text-slate-400" /> Export JSON Backup
-                </button>
-                <button
-                  onClick={() => {
-                    setMoreMenuOpen(false);
-                    fileInputRef.current?.click();
-                  }}
-                  className="w-full text-left px-3 py-2 rounded-xl hover:bg-slate-50 flex items-center gap-2.5 text-slate-700"
-                >
-                  <Upload className="w-4 h-4 text-slate-400" /> Import JSON
-                </button>
-                <div className="my-1 border-t border-slate-100" />
-                <button
-                  onClick={resetToSample}
-                  className="w-full text-left px-3 py-2 rounded-xl hover:bg-rose-50 flex items-center gap-2.5 text-rose-600 font-medium"
-                >
-                  <RotateCcw className="w-4 h-4" /> Reset to Sample
-                </button>
-              </div>
-            )}
+              onLogout={account.signOut}
+            />
           </div>
-
-          <SyncStatus status={account.status} onReview={() => setConflictOpen(true)} />
-
-          <AccountButton
-            user={account.user}
-            status={account.status}
-            onLogin={() => { setAccountMode('login'); setAccountOpen(true); }}
-            onLogout={account.signOut}
-          />
-        </div>
-      </header>
+        </header>
       )}
       <AccountDialog open={accountOpen} onOpenChange={setAccountOpen} initialMode={accountMode} />
       <ConflictDialog
@@ -3429,7 +4610,7 @@ function ResumeFlowStudio() {
       />
 
       {/* VIEW 1: OVERVIEW DASHBOARD (Default landing view with sidebar + live miniature resume previews) */}
-      {view === 'overview' && (
+      {view === "overview" && (
         <div
           className="no-print min-h-screen flex flex-col lg:flex-row bg-[#F4F1EC]"
           onClick={() => overviewMenuId && setOverviewMenuId(null)}
@@ -3438,12 +4619,12 @@ function ResumeFlowStudio() {
             active="resume"
             user={account.user}
             onLogin={() => {
-              setAccountMode('login');
+              setAccountMode("login");
               setAccountOpen(true);
             }}
             onLogout={account.signOut}
             onSelectResume={() => {
-              setView('overview');
+              setView("overview");
               setEditingSectionId(null);
             }}
           />
@@ -3452,18 +4633,27 @@ function ResumeFlowStudio() {
             <div className="max-w-6xl">
               <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 mb-9">
                 <div>
-                  <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-[#18152B]">My Resumes</h1>
+                  <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-[#18152B]">
+                    My Resumes
+                  </h1>
                   {account.user ? (
-                    <p className="text-sm sm:text-base text-slate-500 mt-1.5" data-testid="account-note">
-                      Signed in as {account.user.name || account.user.email}. {ACCOUNT_STATUS_TEXT[account.status]}
+                    <p
+                      className="text-sm sm:text-base text-slate-500 mt-1.5"
+                      data-testid="account-note"
+                    >
+                      Signed in as {account.user.name || account.user.email}.{" "}
+                      {ACCOUNT_STATUS_TEXT[account.status]}
                     </p>
                   ) : (
-                    <p className="text-sm sm:text-base text-slate-500 mt-1.5" data-testid="account-note">
-                      These resumes are stored only in this browser.{' '}
+                    <p
+                      className="text-sm sm:text-base text-slate-500 mt-1.5"
+                      data-testid="account-note"
+                    >
+                      These resumes are stored only in this browser.{" "}
                       <button
                         type="button"
                         onClick={() => {
-                          setAccountMode('login');
+                          setAccountMode("login");
                           setAccountOpen(true);
                         }}
                         className="font-semibold text-[#18152B] underline underline-offset-4 hover:text-[#F43F7A] transition"
@@ -3505,7 +4695,7 @@ function ResumeFlowStudio() {
                       onClick={() => {
                         setActiveId(r.id);
                         setHistory({ past: [], future: [] });
-                        setView('content');
+                        setView("content");
                       }}
                       aria-label={`Open ${r.name}`}
                       className="relative block w-full overflow-hidden rounded-xl border border-[#E5E0DA] bg-white shadow-xs transition group-hover:-translate-y-0.5 group-hover:border-[#5B45FF]/50 group-hover:shadow-lg focus:outline-hidden focus-visible:ring-2 focus-visible:ring-[#5B45FF] text-left"
@@ -3522,24 +4712,25 @@ function ResumeFlowStudio() {
                           onClick={() => {
                             setActiveId(r.id);
                             setHistory({ past: [], future: [] });
-                            setView('content');
+                            setView("content");
                           }}
                           className="block max-w-full truncate text-left text-base font-bold text-[#18152B] hover:text-[#5B45FF] transition"
                         >
                           {r.name}
                         </button>
                         <p className="text-xs text-slate-500 mt-0.5">
-                          edited {formatRelativeTime(r.updatedAt)} · {r.customize.document.pageFormat}
+                          edited {formatRelativeTime(r.updatedAt)} ·{" "}
+                          {r.customize.document.pageFormat}
                         </p>
-                        {account.user && account.status !== 'loading' && (
+                        {account.user && account.status !== "loading" && (
                           <p className="mt-1">
                             <ResumeSyncBadge
                               state={
                                 account.conflicts.some((c) => c.id === r.id)
-                                  ? 'conflict'
-                                  : account.waitingIds.has(r.id) || account.status === 'error'
-                                    ? 'waiting'
-                                    : 'saved'
+                                  ? "conflict"
+                                  : account.waitingIds.has(r.id) || account.status === "error"
+                                    ? "waiting"
+                                    : "saved"
                               }
                             />
                           </p>
@@ -3573,7 +4764,7 @@ function ResumeFlowStudio() {
                                 setOverviewMenuId(null);
                                 setActiveId(r.id);
                                 setHistory({ past: [], future: [] });
-                                setView('content');
+                                setView("content");
                               }}
                               className="w-full px-3.5 py-2 text-left text-xs font-semibold text-[#18152B] hover:bg-slate-50 flex items-center gap-2"
                             >
@@ -3627,10 +4818,10 @@ function ResumeFlowStudio() {
       )}
 
       {/* WORKSPACE VIEWS: CONTENT / CUSTOMIZE / AI + STICKY LIVE PREVIEW */}
-      {view !== 'overview' && (
+      {view !== "overview" && (
         <div className="shrink-0 flex flex-col lg:flex-row min-h-[calc(100dvh-var(--header-h-mobile))] lg:h-[calc(100dvh-4rem)] min-h-0 lg:overflow-hidden print:block print:h-auto print:overflow-visible">
           {/* CONTENT PANEL */}
-          {view === 'content' && (
+          {view === "content" && (
             <aside className="editor-panel no-print w-full lg:w-[460px] xl:w-[500px] shrink-0 flex-1 lg:flex-none lg:h-full overflow-y-auto overscroll-contain thin-scroll p-4 sm:p-5 pb-mobile-bar lg:pb-5 relative">
               {editingSectionId === null ? (
                 <div className="space-y-3 pb-10">
@@ -3640,11 +4831,13 @@ function ResumeFlowStudio() {
                       className="bg-[#F8F6FF] border border-[#5B45FF]/25 rounded-2xl px-4 py-3 flex items-center justify-between gap-3"
                     >
                       <div className="min-w-0">
-                        <div className="text-xs font-bold text-[#18152B]">Imported offline from {lastImportedSource.fileName}</div>
+                        <div className="text-xs font-bold text-[#18152B]">
+                          Imported offline from {lastImportedSource.fileName}
+                        </div>
                         <div className="text-[11px] text-slate-600">
                           {isByokConfigured(byokConfig)
-                            ? 'Want AI to refine complex sections using your BYOK key?'
-                            : 'Zero AI credits used. Connect your own API key if you want AI to refine formatting.'}
+                            ? "Want AI to refine complex sections using your BYOK key?"
+                            : "Zero AI credits used. Connect your own API key if you want AI to refine formatting."}
                         </div>
                       </div>
                       <div className="flex items-center gap-1.5 shrink-0">
@@ -3654,8 +4847,12 @@ function ResumeFlowStudio() {
                           disabled={reparsingWithAi}
                           className="px-3 py-1.5 rounded-xl bg-[#5B45FF] text-white text-xs font-semibold hover:brightness-105 disabled:opacity-60 flex items-center gap-1.5"
                         >
-                          {reparsingWithAi ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
-                          {reparsingWithAi ? 'Parsing…' : 'Re-parse with AI'}
+                          {reparsingWithAi ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : (
+                            <Sparkles className="w-3.5 h-3.5" />
+                          )}
+                          {reparsingWithAi ? "Parsing…" : "Re-parse with AI"}
                         </button>
                         <button
                           type="button"
@@ -3669,7 +4866,7 @@ function ResumeFlowStudio() {
                     </div>
                   )}
                   <div
-                    onClick={() => setEditingSectionId('personal')}
+                    onClick={() => setEditingSectionId("personal")}
                     className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 cursor-pointer hover:border-[#5B45FF]/40 transition group relative"
                   >
                     <span
@@ -3680,26 +4877,39 @@ function ResumeFlowStudio() {
                     </span>
                     <div className="flex items-center justify-between gap-4 pr-10">
                       <div className="min-w-0 flex-1">
-                        <h2 className={`text-lg font-extrabold tracking-tight ${activeResume.personal.fullName ? 'text-[#18152B]' : 'text-slate-400'}`}>
-                          {activeResume.personal.fullName || 'Your name'}
+                        <h2
+                          className={`text-lg font-extrabold tracking-tight ${activeResume.personal.fullName ? "text-[#18152B]" : "text-slate-400"}`}
+                        >
+                          {activeResume.personal.fullName || "Your name"}
                         </h2>
-                        <p className="text-sm text-slate-500 mt-0.5">{activeResume.personal.title || 'Add professional title'}</p>
+                        <p className="text-sm text-slate-500 mt-0.5">
+                          {activeResume.personal.title || "Add professional title"}
+                        </p>
                         <div className="mt-3.5 space-y-2 text-[13px] font-medium text-[#18152B]">
                           {[
-                            { key: 'email', icon: Mail, empty: 'Email' },
-                            { key: 'phone', icon: Phone, empty: 'Phone' },
-                            { key: 'location', icon: MapPin, empty: 'Address' },
+                            { key: "email" as const, icon: Mail, empty: "Email" },
+                            { key: "phone" as const, icon: Phone, empty: "Phone" },
+                            { key: "location" as const, icon: MapPin, empty: "Address" },
                           ].map(({ key, icon: Icon, empty }) => (
-                            <div key={key} className={`flex items-center gap-2.5 ${activeResume.personal[key] ? 'text-[#18152B]' : 'text-slate-400'}`}>
+                            <div
+                              key={key}
+                              className={`flex items-center gap-2.5 ${activeResume.personal[key] ? "text-[#18152B]" : "text-slate-400"}`}
+                            >
                               <Icon className="w-4 h-4 shrink-0 text-[#18152B]" />
-                              <span className="truncate">{activeResume.personal[key] || empty}</span>
+                              <span className="truncate">
+                                {activeResume.personal[key] || empty}
+                              </span>
                             </div>
                           ))}
                         </div>
                       </div>
                       <div className="w-16 h-16 rounded-full bg-[#F3F2F7] overflow-hidden flex items-center justify-center shrink-0">
                         {activeResume.personal.photo ? (
-                          <img src={activeResume.personal.photo} alt={activeResume.personal.fullName || 'Profile'} className="w-full h-full object-cover" />
+                          <img
+                            src={activeResume.personal.photo}
+                            alt={activeResume.personal.fullName || "Profile"}
+                            className="w-full h-full object-cover"
+                          />
                         ) : (
                           <Camera className="w-6 h-6 text-white fill-white/90" />
                         )}
@@ -3709,10 +4919,15 @@ function ResumeFlowStudio() {
 
                   {(() => {
                     const populatedSections = activeResume.sections.filter((sec) => {
-                      if (sec.type === 'summary') {
-                        return parseInlineMarks(sec.summaryText || '').map((run) => run.text).join('').trim() !== '';
+                      if (sec.type === "summary") {
+                        return (
+                          parseInlineMarks(sec.summaryText || "")
+                            .map((run) => run.text)
+                            .join("")
+                            .trim() !== ""
+                        );
                       }
-                      if (sec.type === 'skills') return (sec.skills || []).length > 0;
+                      if (sec.type === "skills") return (sec.skills || []).length > 0;
                       return (sec.items || []).length > 0;
                     });
                     return (
@@ -3724,10 +4939,12 @@ function ResumeFlowStudio() {
                             className="w-full bg-white rounded-2xl border border-[#ECE7E4] shadow-xs px-5 py-4 flex items-center gap-3.5 text-left group hover:border-[#5B45FF]/40 transition"
                           >
                             <span className="text-[#18152B] flex items-center justify-center shrink-0">
-                              {getSectionIcon(sec.kind || sec.type, 'w-5 h-5')}
+                              {getSectionIcon(sec.kind || sec.type, "w-5 h-5")}
                             </span>
                             <div className="min-w-0 flex-1">
-                              <div className="font-extrabold text-[15px] text-[#18152B] truncate">{sec.title}</div>
+                              <div className="font-extrabold text-[15px] text-[#18152B] truncate">
+                                {sec.title}
+                              </div>
                             </div>
                             <ChevronDown className="w-4 h-4 shrink-0 text-[#18152B]/65 group-hover:text-[#5B45FF] transition" />
                           </button>
@@ -3737,8 +4954,8 @@ function ResumeFlowStudio() {
                           onClick={() => setAddSectionOpen(true)}
                           className={
                             populatedSections.length === 0
-                              ? 'mx-auto mt-4 px-10 py-3.5 rounded-2xl bg-linear-to-r from-[#F0149A] to-[#FF6A5B] hover:brightness-105 text-white text-base font-bold flex items-center justify-center gap-2 shadow-md transition'
-                              : 'w-full py-3 rounded-2xl border-2 border-dashed border-slate-300 hover:border-[#5B45FF] hover:text-[#5B45FF] text-slate-600 text-sm font-semibold flex items-center justify-center gap-2 transition bg-white/60'
+                              ? "mx-auto mt-4 px-10 py-3.5 rounded-2xl bg-linear-to-r from-[#F0149A] to-[#FF6A5B] hover:brightness-105 text-white text-base font-bold flex items-center justify-center gap-2 shadow-md transition"
+                              : "w-full py-3 rounded-2xl border-2 border-dashed border-slate-300 hover:border-[#5B45FF] hover:text-[#5B45FF] text-slate-600 text-sm font-semibold flex items-center justify-center gap-2 transition bg-white/60"
                           }
                         >
                           <Plus className="w-4 h-4" /> Add Content
@@ -3747,26 +4964,40 @@ function ResumeFlowStudio() {
                     );
                   })()}
                 </div>
-              ) : editingSectionId === 'personal' ? (
+              ) : editingSectionId === "personal" ? (
                 <div className="bg-white rounded-2xl border border-[#ECE7E4] shadow-sm p-5 pb-20 space-y-5">
                   <h2 className="text-lg font-extrabold text-[#18152B]">Edit Personal Details</h2>
                   <div className="flex items-start gap-4">
                     <div className="flex-1 space-y-3">
                       <div>
-                        <label className="block text-xs font-bold text-[#18152B] mb-1">Full name</label>
+                        <label className="block text-xs font-bold text-[#18152B] mb-1">
+                          Full name
+                        </label>
                         <input
                           type="text"
                           value={activeResume.personal.fullName}
-                          onChange={(e) => updateActiveResume((r) => ({ ...r, personal: { ...r.personal, fullName: e.target.value } }))}
+                          onChange={(e) =>
+                            updateActiveResume((r) => ({
+                              ...r,
+                              personal: { ...r.personal, fullName: e.target.value },
+                            }))
+                          }
                           className="w-full px-3.5 py-2.5 rounded-xl bg-[#F3F2F7] text-sm focus:outline-none focus:ring-2 focus:ring-[#5B45FF]"
                         />
                       </div>
                       <div>
-                        <label className="block text-xs font-bold text-[#18152B] mb-1">Professional title</label>
+                        <label className="block text-xs font-bold text-[#18152B] mb-1">
+                          Professional title
+                        </label>
                         <input
                           type="text"
                           value={activeResume.personal.title}
-                          onChange={(e) => updateActiveResume((r) => ({ ...r, personal: { ...r.personal, title: e.target.value } }))}
+                          onChange={(e) =>
+                            updateActiveResume((r) => ({
+                              ...r,
+                              personal: { ...r.personal, title: e.target.value },
+                            }))
+                          }
                           className="w-full px-3.5 py-2.5 rounded-xl bg-[#F3F2F7] text-sm focus:outline-none focus:ring-2 focus:ring-[#5B45FF]"
                         />
                       </div>
@@ -3778,14 +5009,23 @@ function ResumeFlowStudio() {
                         className="w-24 h-24 rounded-full bg-[#F3F2F7] border-2 border-dashed border-slate-300 hover:border-[#5B45FF] flex items-center justify-center cursor-pointer overflow-hidden transition"
                       >
                         {activeResume.personal.photo ? (
-                          <img src={activeResume.personal.photo} alt="Profile" className="w-full h-full object-cover" />
+                          <img
+                            src={activeResume.personal.photo}
+                            alt="Profile"
+                            className="w-full h-full object-cover"
+                          />
                         ) : (
                           <Camera className="w-7 h-7 text-slate-400" />
                         )}
                       </div>
                       {activeResume.personal.photo && (
                         <button
-                          onClick={() => updateActiveResume((r) => ({ ...r, personal: { ...r.personal, photo: '' } }))}
+                          onClick={() =>
+                            updateActiveResume((r) => ({
+                              ...r,
+                              personal: { ...r.personal, photo: "" },
+                            }))
+                          }
                           className="text-[11px] font-semibold text-rose-600 hover:underline"
                         >
                           Remove
@@ -3795,17 +5035,38 @@ function ResumeFlowStudio() {
                   </div>
 
                   <div className="space-y-3 pt-2">
-                    {(activeResume.personal.contactOrder || ['email', 'phone', 'location', 'linkedin', 'website']).map((fieldKey, idx, arr) => {
-                      const labels = { email: 'Email', phone: 'Phone', location: 'Location', linkedin: 'LinkedIn', website: 'Website' };
+                    {(
+                      activeResume.personal.contactOrder || [
+                        "email",
+                        "phone",
+                        "location",
+                        "linkedin",
+                        "website",
+                      ]
+                    ).map((fieldKey, idx, arr) => {
+                      const labels = {
+                        email: "Email",
+                        phone: "Phone",
+                        location: "Location",
+                        linkedin: "LinkedIn",
+                        website: "Website",
+                      };
                       return (
                         <div key={fieldKey}>
-                          <label className="block text-xs font-bold text-[#18152B] mb-1">{labels[fieldKey]}</label>
+                          <label className="block text-xs font-bold text-[#18152B] mb-1">
+                            {labels[fieldKey]}
+                          </label>
                           <div className="flex items-center gap-2">
                             <input
                               type="text"
-                              value={activeResume.personal[fieldKey] || ''}
+                              value={activeResume.personal[fieldKey] || ""}
                               placeholder={`Enter ${labels[fieldKey].toLowerCase()}...`}
-                              onChange={(e) => updateActiveResume((r) => ({ ...r, personal: { ...r.personal, [fieldKey]: e.target.value } }))}
+                              onChange={(e) =>
+                                updateActiveResume((r) => ({
+                                  ...r,
+                                  personal: { ...r.personal, [fieldKey]: e.target.value },
+                                }))
+                              }
                               className="flex-1 px-3.5 py-2.5 rounded-xl bg-[#F3F2F7] text-sm focus:outline-none focus:ring-2 focus:ring-[#5B45FF]"
                             />
                             <div className="flex flex-col">
@@ -3814,7 +5075,12 @@ function ResumeFlowStudio() {
                                 onClick={() =>
                                   updateActiveResume((r) => {
                                     const ord = [...r.personal.contactOrder];
-                                    [ord[idx - 1], ord[idx]] = [ord[idx], ord[idx - 1]];
+                                    const prev = ord[idx - 1];
+                                    const curr = ord[idx];
+                                    if (prev && curr) {
+                                      ord[idx - 1] = curr;
+                                      ord[idx] = prev;
+                                    }
                                     return { ...r, personal: { ...r.personal, contactOrder: ord } };
                                   })
                                 }
@@ -3827,7 +5093,12 @@ function ResumeFlowStudio() {
                                 onClick={() =>
                                   updateActiveResume((r) => {
                                     const ord = [...r.personal.contactOrder];
-                                    [ord[idx + 1], ord[idx]] = [ord[idx], ord[idx + 1]];
+                                    const next = ord[idx + 1];
+                                    const curr = ord[idx];
+                                    if (next && curr) {
+                                      ord[idx + 1] = curr;
+                                      ord[idx] = next;
+                                    }
                                     return { ...r, personal: { ...r.personal, contactOrder: ord } };
                                   })
                                 }
@@ -3847,36 +5118,50 @@ function ResumeFlowStudio() {
                   const sec = activeResume.sections.find((s) => s.id === editingSectionId);
                   if (!sec) return null;
                   const fieldConfig = getSectionFieldConfig(sec);
-                  const subheadings = sec.type === 'summary'
-                    ? [{ id: SUMMARY_SUBHEADING_ID }]
-                    : sec.type === 'skills'
-                    ? (sec.skills || [])
-                    : (sec.items || []);
+                  const subheadings =
+                    sec.type === "summary"
+                      ? [{ id: SUMMARY_SUBHEADING_ID }]
+                      : sec.type === "skills"
+                        ? sec.skills || []
+                        : sec.items || [];
                   const item = sec.items?.find((entry) => entry.id === editingSubheadingId);
                   const g = sec.skills?.find((group) => group.id === editingSubheadingId);
 
-                  const rowContent = (child, index) => {
-                    if (sec.type === 'summary') {
+                  const rowContent = (
+                    child: ResumeSkillGroup | ResumeEntryItem | { id: string },
+                    index: number,
+                  ) => {
+                    if (sec.type === "summary") {
                       return {
-                        label: 'Professional Summary',
-                        description: parseInlineMarks(sec.summaryText || '').map((run) => run.text).join('') || 'Add your professional summary',
+                        label: "Professional Summary",
+                        description:
+                          parseInlineMarks(sec.summaryText || "")
+                            .map((run) => run.text)
+                            .join("") || "Add your professional summary",
                       };
                     }
-                    if (sec.type === 'skills') {
-                      const plainDesc = parseInlineMarks(child.items || '').map((run) => run.text).join('').trim();
+                    if (sec.type === "skills") {
+                      const sk = child as ResumeSkillGroup;
+                      const plainDesc = parseInlineMarks(sk.items || "")
+                        .map((run) => run.text)
+                        .join("")
+                        .trim();
                       return {
-                        label: child.group || `${fieldConfig.primaryLabel} #${index + 1}`,
+                        label: sk.group || `${fieldConfig.primaryLabel} #${index + 1}`,
                         description: plainDesc || fieldConfig.secondaryPlaceholder,
                       };
                     }
+                    const entry = child as ResumeEntryItem;
                     return {
-                      label: [child.role, child.org].filter(Boolean).join(', ') || `${fieldConfig.primaryLabel} #${index + 1}`,
-                      description: '',
+                      label:
+                        [entry.role, entry.org].filter(Boolean).join(", ") ||
+                        `${fieldConfig.primaryLabel} #${index + 1}`,
+                      description: "",
                     };
                   };
 
                   const addEntry = () => {
-                    const id = createUniqueId('item');
+                    const id = createUniqueId("item");
                     updateActiveResume((r) => ({
                       ...r,
                       sections: r.sections.map((s) =>
@@ -3884,22 +5169,42 @@ function ResumeFlowStudio() {
                           ? {
                               ...s,
                               visible: true,
-                              items: [...(s.items || []), { id, role: '', org: '', location: '', startDate: '', endDate: '', present: false, description: '', visible: true }],
+                              items: [
+                                ...(s.items || []),
+                                {
+                                  id,
+                                  role: "",
+                                  org: "",
+                                  location: "",
+                                  startDate: "",
+                                  endDate: "",
+                                  present: false,
+                                  description: "",
+                                  visible: true,
+                                },
+                              ],
                             }
-                          : s
+                          : s,
                       ),
                     }));
                     setEditingSubheadingId(id);
                   };
 
                   const addSkillGroup = () => {
-                    const id = createUniqueId('sk');
+                    const id = createUniqueId("sk");
                     updateActiveResume((r) => ({
                       ...r,
                       sections: r.sections.map((s) =>
                         s.id === sec.id
-                          ? { ...s, visible: true, skills: [...(s.skills || []), { id, group: '', items: '', visible: true }] }
-                          : s
+                          ? {
+                              ...s,
+                              visible: true,
+                              skills: [
+                                ...(s.skills || []),
+                                { id, group: "", items: "", visible: true },
+                              ],
+                            }
+                          : s,
                       ),
                     }));
                     setEditingSubheadingId(id);
@@ -3913,17 +5218,26 @@ function ResumeFlowStudio() {
                         className="flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-[#5B45FF]"
                       >
                         <ChevronLeft className="w-4 h-4" />
-                        {headingEditorOpen || editingSubheadingId ? `Back to ${sec.title}` : 'Back to Content'}
+                        {headingEditorOpen || editingSubheadingId
+                          ? `Back to ${sec.title}`
+                          : "Back to Content"}
                       </button>
 
                       {headingEditorOpen ? (
                         <div className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-5">
                           <div>
                             <h2 className="text-lg font-extrabold text-[#18152B]">Edit Heading</h2>
-                            <p className="text-xs text-slate-500 mt-1">Change the main heading shown on your resume.</p>
+                            <p className="text-xs text-slate-500 mt-1">
+                              Change the main heading shown on your resume.
+                            </p>
                           </div>
                           <div>
-                            <label htmlFor="section-heading-editor" className="block text-xs font-bold text-[#18152B] mb-1.5">Section heading</label>
+                            <label
+                              htmlFor="section-heading-editor"
+                              className="block text-xs font-bold text-[#18152B] mb-1.5"
+                            >
+                              Section heading
+                            </label>
                             <input
                               id="section-heading-editor"
                               type="text"
@@ -3931,7 +5245,9 @@ function ResumeFlowStudio() {
                               onChange={(e) =>
                                 updateActiveResume((r) => ({
                                   ...r,
-                                  sections: r.sections.map((s) => (s.id === sec.id ? { ...s, title: e.target.value } : s)),
+                                  sections: r.sections.map((s) =>
+                                    s.id === sec.id ? { ...s, title: e.target.value } : s,
+                                  ),
                                 }))
                               }
                               className="w-full px-3.5 py-2.5 rounded-xl bg-[#F3F2F7] text-sm font-semibold focus:outline-hidden focus:ring-2 focus:ring-[#5B45FF]"
@@ -3943,9 +5259,12 @@ function ResumeFlowStudio() {
                               setConfirmState({
                                 title: `Delete "${sec.title}"?`,
                                 message: `This will remove the "${sec.title}" section and all of its entries from this resume.`,
-                                confirmLabel: 'Delete',
+                                confirmLabel: "Delete",
                                 onConfirm: () => {
-                                  updateActiveResume((r) => ({ ...r, sections: r.sections.filter((s) => s.id !== sec.id) }));
+                                  updateActiveResume((r) => ({
+                                    ...r,
+                                    sections: r.sections.filter((s) => s.id !== sec.id),
+                                  }));
                                   setEditingSectionId(null);
                                   setConfirmState(null);
                                   showToast(`Removed ${sec.title}`);
@@ -3960,55 +5279,77 @@ function ResumeFlowStudio() {
                       ) : editingSubheadingId ? (
                         <div className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-4">
                           <div>
-                            <h2 className="text-lg font-extrabold text-[#18152B]">{fieldConfig.entryTitle}</h2>
-                            <p className="text-xs text-slate-500 mt-1">{fieldConfig.entrySubtitle}</p>
+                            <h2 className="text-lg font-extrabold text-[#18152B]">
+                              {fieldConfig.entryTitle}
+                            </h2>
+                            <p className="text-xs text-slate-500 mt-1">
+                              {fieldConfig.entrySubtitle}
+                            </p>
                           </div>
 
-                      {sec.type === 'summary' && (
-                        <RichTextField
-                          label={fieldConfig.primaryLabel}
-                          value={sec.summaryText || ''}
-                          minHeight={150}
-                          placeholder={fieldConfig.primaryPlaceholder}
-                          onChange={(next) =>
-                            updateActiveResume((r) => ({
-                              ...r,
-                              sections: r.sections.map((s) => (s.id === sec.id ? { ...s, summaryText: next } : s)),
-                            }))
-                          }
-                          toolbarEnd={
-                            <button
-                              type="button"
-                              disabled={inlineAiLoadingId === `${sec.id}-summary`}
-                              onClick={() => runInlinePolish(sec.id, 'summary', sec.summaryText, activeResume.personal.title || 'Summary')}
-                              className="px-2.5 py-1 rounded-lg bg-[#F3F0FF] hover:bg-[#E7E0FF] text-[#5B45FF] text-xs font-semibold flex items-center gap-1.5 disabled:opacity-50 transition"
-                            >
-                              {inlineAiLoadingId === `${sec.id}-summary` ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
-                              <span>Polish with AI</span>
-                            </button>
-                          }
-                        />
-                      )}
+                          {sec.type === "summary" && (
+                            <RichTextField
+                              label={fieldConfig.primaryLabel}
+                              value={sec.summaryText || ""}
+                              minHeight={150}
+                              placeholder={fieldConfig.primaryPlaceholder}
+                              onChange={(next) =>
+                                updateActiveResume((r) => ({
+                                  ...r,
+                                  sections: r.sections.map((s) =>
+                                    s.id === sec.id ? { ...s, summaryText: next } : s,
+                                  ),
+                                }))
+                              }
+                              toolbarEnd={
+                                <button
+                                  type="button"
+                                  disabled={inlineAiLoadingId === `${sec.id}-summary`}
+                                  onClick={() =>
+                                    runInlinePolish(
+                                      sec.id,
+                                      "summary",
+                                      sec.summaryText,
+                                      activeResume.personal.title || "Summary",
+                                    )
+                                  }
+                                  className="px-2.5 py-1 rounded-lg bg-[#F3F0FF] hover:bg-[#E7E0FF] text-[#5B45FF] text-xs font-semibold flex items-center gap-1.5 disabled:opacity-50 transition"
+                                >
+                                  {inlineAiLoadingId === `${sec.id}-summary` ? (
+                                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                  ) : (
+                                    <Sparkles className="w-3.5 h-3.5" />
+                                  )}
+                                  <span>Polish with AI</span>
+                                </button>
+                              }
+                            />
+                          )}
 
                           {g && (
                             <div className="space-y-4">
                               <div className="space-y-1.5">
                                 <div className="flex items-center justify-between gap-2">
-                                  <label className="text-xs font-bold text-[#18152B]">{fieldConfig.primaryLabel}</label>
+                                  <label className="text-xs font-bold text-[#18152B]">
+                                    {fieldConfig.primaryLabel}
+                                  </label>
                                   <button
                                     type="button"
                                     aria-label={`Delete ${fieldConfig.primaryLabel.toLowerCase()}`}
                                     title={`Delete ${fieldConfig.primaryLabel.toLowerCase()}`}
                                     onClick={() => {
-                                      const remaining = (sec.skills || []).filter((group) => group.id !== g.id);
-                                      const entryLabel = g.group?.trim() || fieldConfig.primaryLabel;
+                                      const remaining = (sec.skills || []).filter(
+                                        (group) => group.id !== g.id,
+                                      );
+                                      const entryLabel =
+                                        g.group?.trim() || fieldConfig.primaryLabel;
                                       setConfirmState({
                                         title: `Delete "${entryLabel}"?`,
                                         message:
                                           remaining.length === 0
                                             ? `This is the last entry in "${sec.title}". Deleting it will also remove the section from your resume.`
                                             : `Are you sure you want to delete "${entryLabel}" from ${sec.title}?`,
-                                        confirmLabel: 'Delete',
+                                        confirmLabel: "Delete",
                                         onConfirm: () => {
                                           if (remaining.length === 0) {
                                             updateActiveResume((r) => ({
@@ -4020,7 +5361,9 @@ function ResumeFlowStudio() {
                                           } else {
                                             updateActiveResume((r) => ({
                                               ...r,
-                                              sections: r.sections.map((s) => (s.id === sec.id ? { ...s, skills: remaining } : s)),
+                                              sections: r.sections.map((s) =>
+                                                s.id === sec.id ? { ...s, skills: remaining } : s,
+                                              ),
                                             }));
                                             setEditingSubheadingId(null);
                                           }
@@ -4044,8 +5387,15 @@ function ResumeFlowStudio() {
                                       ...r,
                                       sections: r.sections.map((s) =>
                                         s.id === sec.id
-                                          ? { ...s, skills: s.skills.map((sk) => (sk.id === g.id ? { ...sk, group: e.target.value } : sk)) }
-                                          : s
+                                          ? {
+                                              ...s,
+                                              skills: (s.skills || []).map((sk) =>
+                                                sk.id === g.id
+                                                  ? { ...sk, group: e.target.value }
+                                                  : sk,
+                                              ),
+                                            }
+                                          : s,
                                       ),
                                     }))
                                   }
@@ -4054,11 +5404,13 @@ function ResumeFlowStudio() {
                               </div>
 
                               <div className="space-y-1.5">
-                                <label className="block text-xs font-bold text-[#18152B]">{fieldConfig.secondaryLabel}</label>
+                                <label className="block text-xs font-bold text-[#18152B]">
+                                  {fieldConfig.secondaryLabel}
+                                </label>
                                 {fieldConfig.useRichText ? (
                                   <RichTextField
                                     label={fieldConfig.secondaryLabel}
-                                    value={g.items || ''}
+                                    value={g.items || ""}
                                     showBullet
                                     minHeight={110}
                                     placeholder={fieldConfig.secondaryPlaceholder}
@@ -4067,8 +5419,13 @@ function ResumeFlowStudio() {
                                         ...r,
                                         sections: r.sections.map((s) =>
                                           s.id === sec.id
-                                            ? { ...s, skills: s.skills.map((sk) => (sk.id === g.id ? { ...sk, items: next } : sk)) }
-                                            : s
+                                            ? {
+                                                ...s,
+                                                skills: (s.skills || []).map((sk) =>
+                                                  sk.id === g.id ? { ...sk, items: next } : sk,
+                                                ),
+                                              }
+                                            : s,
                                         ),
                                       }))
                                     }
@@ -4084,8 +5441,15 @@ function ResumeFlowStudio() {
                                         ...r,
                                         sections: r.sections.map((s) =>
                                           s.id === sec.id
-                                            ? { ...s, skills: s.skills.map((sk) => (sk.id === g.id ? { ...sk, items: e.target.value } : sk)) }
-                                            : s
+                                            ? {
+                                                ...s,
+                                                skills: (s.skills || []).map((sk) =>
+                                                  sk.id === g.id
+                                                    ? { ...sk, items: e.target.value }
+                                                    : sk,
+                                                ),
+                                              }
+                                            : s,
                                         ),
                                       }))
                                     }
@@ -4099,13 +5463,17 @@ function ResumeFlowStudio() {
                           {item && (
                             <div className="space-y-4">
                               <div className="flex items-center justify-between gap-2">
-                                <h3 className="text-sm font-bold text-[#18152B] truncate">{item.role || fieldConfig.entryTitle}</h3>
+                                <h3 className="text-sm font-bold text-[#18152B] truncate">
+                                  {item.role || fieldConfig.entryTitle}
+                                </h3>
                                 <button
                                   type="button"
                                   aria-label={`Delete ${fieldConfig.primaryLabel.toLowerCase()}`}
                                   title={`Delete ${fieldConfig.primaryLabel.toLowerCase()}`}
                                   onClick={() => {
-                                    const remaining = (sec.items || []).filter((entry) => entry.id !== item.id);
+                                    const remaining = (sec.items || []).filter(
+                                      (entry) => entry.id !== item.id,
+                                    );
                                     const entryLabel = item.role?.trim() || fieldConfig.entryTitle;
                                     setConfirmState({
                                       title: `Delete "${entryLabel}"?`,
@@ -4113,7 +5481,7 @@ function ResumeFlowStudio() {
                                         remaining.length === 0
                                           ? `This is the last entry in "${sec.title}". Deleting it will also remove the section from your resume.`
                                           : `Are you sure you want to delete "${entryLabel}" from ${sec.title}?`,
-                                      confirmLabel: 'Delete',
+                                      confirmLabel: "Delete",
                                       onConfirm: () => {
                                         if (remaining.length === 0) {
                                           updateActiveResume((r) => ({
@@ -4125,7 +5493,9 @@ function ResumeFlowStudio() {
                                         } else {
                                           updateActiveResume((r) => ({
                                             ...r,
-                                            sections: r.sections.map((s) => (s.id === sec.id ? { ...s, items: remaining } : s)),
+                                            sections: r.sections.map((s) =>
+                                              s.id === sec.id ? { ...s, items: remaining } : s,
+                                            ),
                                           }));
                                           setEditingSubheadingId(null);
                                         }
@@ -4142,7 +5512,9 @@ function ResumeFlowStudio() {
 
                               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                 <label className="space-y-1">
-                                  <span className="block text-[11px] font-bold text-[#18152B]">{fieldConfig.primaryLabel}</span>
+                                  <span className="block text-[11px] font-bold text-[#18152B]">
+                                    {fieldConfig.primaryLabel}
+                                  </span>
                                   <input
                                     type="text"
                                     placeholder={fieldConfig.primaryPlaceholder}
@@ -4152,8 +5524,15 @@ function ResumeFlowStudio() {
                                         ...r,
                                         sections: r.sections.map((s) =>
                                           s.id === sec.id
-                                            ? { ...s, items: s.items.map((it) => (it.id === item.id ? { ...it, role: e.target.value } : it)) }
-                                            : s
+                                            ? {
+                                                ...s,
+                                                items: (s.items || []).map((it) =>
+                                                  it.id === item.id
+                                                    ? { ...it, role: e.target.value }
+                                                    : it,
+                                                ),
+                                              }
+                                            : s,
                                         ),
                                       }))
                                     }
@@ -4161,7 +5540,9 @@ function ResumeFlowStudio() {
                                   />
                                 </label>
                                 <label className="space-y-1">
-                                  <span className="block text-[11px] font-bold text-[#18152B]">{fieldConfig.secondaryLabel}</span>
+                                  <span className="block text-[11px] font-bold text-[#18152B]">
+                                    {fieldConfig.secondaryLabel}
+                                  </span>
                                   <input
                                     type="text"
                                     placeholder={fieldConfig.secondaryPlaceholder}
@@ -4171,8 +5552,15 @@ function ResumeFlowStudio() {
                                         ...r,
                                         sections: r.sections.map((s) =>
                                           s.id === sec.id
-                                            ? { ...s, items: s.items.map((it) => (it.id === item.id ? { ...it, org: e.target.value } : it)) }
-                                            : s
+                                            ? {
+                                                ...s,
+                                                items: (s.items || []).map((it) =>
+                                                  it.id === item.id
+                                                    ? { ...it, org: e.target.value }
+                                                    : it,
+                                                ),
+                                              }
+                                            : s,
                                         ),
                                       }))
                                     }
@@ -4180,38 +5568,56 @@ function ResumeFlowStudio() {
                                   />
                                 </label>
                                 <div className="space-y-1">
-                                  <span className="block text-[11px] font-bold text-[#18152B]">Start Date</span>
+                                  <span className="block text-[11px] font-bold text-[#18152B]">
+                                    Start Date
+                                  </span>
                                   <MonthPicker
                                     ariaLabel="Start Date"
                                     placeholder="Start month"
-                                    value={item.startDate || ''}
+                                    value={item.startDate || ""}
                                     onChange={(next) =>
                                       updateActiveResume((r) => ({
                                         ...r,
                                         sections: r.sections.map((s) =>
                                           s.id === sec.id
-                                            ? { ...s, items: s.items.map((it) => (it.id === item.id ? { ...it, startDate: next } : it)) }
-                                            : s
+                                            ? {
+                                                ...s,
+                                                items: (s.items || []).map((it) =>
+                                                  it.id === item.id
+                                                    ? { ...it, startDate: next }
+                                                    : it,
+                                                ),
+                                              }
+                                            : s,
                                         ),
                                       }))
                                     }
                                   />
                                 </div>
                                 <div className="space-y-1">
-                                  <span className="block text-[11px] font-bold text-[#18152B]">End Date</span>
+                                  <span className="block text-[11px] font-bold text-[#18152B]">
+                                    End Date
+                                  </span>
                                   <div className="flex items-center gap-2">
                                     <MonthPicker
                                       ariaLabel="End Date"
-                                      placeholder={item.present ? 'Present' : 'End month'}
+                                      placeholder={item.present ? "Present" : "End month"}
                                       disabled={item.present}
-                                      value={item.present ? '' : (item.endDate || '')}
+                                      value={item.present ? "" : item.endDate || ""}
                                       onChange={(next) =>
                                         updateActiveResume((r) => ({
                                           ...r,
                                           sections: r.sections.map((s) =>
                                             s.id === sec.id
-                                              ? { ...s, items: s.items.map((it) => (it.id === item.id ? { ...it, endDate: next } : it)) }
-                                              : s
+                                              ? {
+                                                  ...s,
+                                                  items: (s.items || []).map((it) =>
+                                                    it.id === item.id
+                                                      ? { ...it, endDate: next }
+                                                      : it,
+                                                  ),
+                                                }
+                                              : s,
                                           ),
                                         }))
                                       }
@@ -4226,8 +5632,15 @@ function ResumeFlowStudio() {
                                             ...r,
                                             sections: r.sections.map((s) =>
                                               s.id === sec.id
-                                                ? { ...s, items: s.items.map((it) => (it.id === item.id ? { ...it, present: e.target.checked } : it)) }
-                                                : s
+                                                ? {
+                                                    ...s,
+                                                    items: (s.items || []).map((it) =>
+                                                      it.id === item.id
+                                                        ? { ...it, present: e.target.checked }
+                                                        : it,
+                                                    ),
+                                                  }
+                                                : s,
                                             ),
                                           }))
                                         }
@@ -4240,7 +5653,9 @@ function ResumeFlowStudio() {
                               </div>
 
                               <label className="block space-y-1">
-                                <span className="block text-[11px] font-bold text-[#18152B]">{fieldConfig.locationLabel}</span>
+                                <span className="block text-[11px] font-bold text-[#18152B]">
+                                  {fieldConfig.locationLabel}
+                                </span>
                                 <input
                                   type="text"
                                   placeholder={fieldConfig.locationPlaceholder}
@@ -4250,8 +5665,15 @@ function ResumeFlowStudio() {
                                       ...r,
                                       sections: r.sections.map((s) =>
                                         s.id === sec.id
-                                          ? { ...s, items: s.items.map((it) => (it.id === item.id ? { ...it, location: e.target.value } : it)) }
-                                          : s
+                                          ? {
+                                              ...s,
+                                              items: (s.items || []).map((it) =>
+                                                it.id === item.id
+                                                  ? { ...it, location: e.target.value }
+                                                  : it,
+                                              ),
+                                            }
+                                          : s,
                                       ),
                                     }))
                                   }
@@ -4260,10 +5682,12 @@ function ResumeFlowStudio() {
                               </label>
 
                               <div className="space-y-1.5">
-                                <label className="block text-xs font-bold text-[#18152B]">{fieldConfig.descriptionLabel}</label>
+                                <label className="block text-xs font-bold text-[#18152B]">
+                                  {fieldConfig.descriptionLabel}
+                                </label>
                                 <RichTextField
                                   label={fieldConfig.descriptionLabel}
-                                  value={item.description || ''}
+                                  value={item.description || ""}
                                   showBullet
                                   placeholder={fieldConfig.descriptionPlaceholder}
                                   onChange={(next) =>
@@ -4271,25 +5695,43 @@ function ResumeFlowStudio() {
                                       ...r,
                                       sections: r.sections.map((s) =>
                                         s.id === sec.id
-                                          ? { ...s, items: s.items.map((it) => (it.id === item.id ? { ...it, description: next } : it)) }
-                                          : s
+                                          ? {
+                                              ...s,
+                                              items: (s.items || []).map((it) =>
+                                                it.id === item.id
+                                                  ? { ...it, description: next }
+                                                  : it,
+                                              ),
+                                            }
+                                          : s,
                                       ),
                                     }))
                                   }
-                                toolbarEnd={
-                                  (sec.type === 'experience' || sec.type === 'internship') ? (
-                                    <button
-                                      type="button"
-                                      disabled={inlineAiLoadingId === `${sec.id}-${item.id}`}
-                                      onClick={() => runInlinePolish(sec.id, item.id, item.description, `${item.role || 'Role'} at ${item.org || 'Company'}`)}
-                                      className="px-2.5 py-1 rounded-lg bg-[#F3F0FF] hover:bg-[#E7E0FF] text-[#5B45FF] text-[11px] font-semibold flex items-center gap-1 disabled:opacity-50 transition"
-                                    >
-                                      {inlineAiLoadingId === `${sec.id}-${item.id}` ? <Loader2 className="w-3 h-3 animate-spin" /> : <Sparkles className="w-3 h-3" />}
-                                      <span>Polish with AI</span>
-                                    </button>
-                                  ) : null
-                                }
-                              />
+                                  toolbarEnd={
+                                    sec.type === "experience" || sec.type === "internship" ? (
+                                      <button
+                                        type="button"
+                                        disabled={inlineAiLoadingId === `${sec.id}-${item.id}`}
+                                        onClick={() =>
+                                          runInlinePolish(
+                                            sec.id,
+                                            item.id,
+                                            item.description,
+                                            `${item.role || "Role"} at ${item.org || "Company"}`,
+                                          )
+                                        }
+                                        className="px-2.5 py-1 rounded-lg bg-[#F3F0FF] hover:bg-[#E7E0FF] text-[#5B45FF] text-[11px] font-semibold flex items-center gap-1 disabled:opacity-50 transition"
+                                      >
+                                        {inlineAiLoadingId === `${sec.id}-${item.id}` ? (
+                                          <Loader2 className="w-3 h-3 animate-spin" />
+                                        ) : (
+                                          <Sparkles className="w-3 h-3" />
+                                        )}
+                                        <span>Polish with AI</span>
+                                      </button>
+                                    ) : null
+                                  }
+                                />
                               </div>
                             </div>
                           )}
@@ -4298,9 +5740,11 @@ function ResumeFlowStudio() {
                         <div className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-4 sm:p-5 space-y-4">
                           <div className="flex flex-wrap items-center gap-3">
                             <div className="w-10 h-10 rounded-xl bg-[#F3F2F7] text-[#18152B] flex items-center justify-center shrink-0">
-                              {getSectionIcon(sec.kind || sec.type, 'w-5 h-5')}
+                              {getSectionIcon(sec.kind || sec.type, "w-5 h-5")}
                             </div>
-                            <h2 className="min-w-0 flex-1 text-lg font-extrabold text-[#18152B] wrap-break-word">{sec.title}</h2>
+                            <h2 className="min-w-0 flex-1 text-lg font-extrabold text-[#18152B] wrap-break-word">
+                              {sec.title}
+                            </h2>
                             <button
                               type="button"
                               onClick={() => setHeadingEditorOpen(true)}
@@ -4318,16 +5762,30 @@ function ResumeFlowStudio() {
                               updateActiveResume((r) => ({
                                 ...r,
                                 sections: r.sections.map((s) =>
-                                  s.id === sec.id ? reorderSectionSubheadings(s, String(active.id), String(over.id)) : s
+                                  s.id === sec.id
+                                    ? reorderSectionSubheadings(
+                                        s,
+                                        String(active.id),
+                                        String(over.id),
+                                      )
+                                    : s,
                                 ),
                               }));
                             }}
                           >
-                            <SortableContext items={subheadings.map((child) => child.id)} strategy={verticalListSortingStrategy}>
+                            <SortableContext
+                              items={subheadings.map((child) => child.id)}
+                              strategy={verticalListSortingStrategy}
+                            >
                               <div className="space-y-2.5">
                                 {subheadings.map((child, index) => {
                                   const content = rowContent(child, index);
-                                  const childVisible = sec.type === 'summary' ? sec.summaryVisible !== false : child.visible !== false;
+                                  const childVisible =
+                                    sec.type === "summary"
+                                      ? sec.summaryVisible !== false
+                                      : "visible" in child
+                                        ? child.visible !== false
+                                        : true;
                                   return (
                                     <SortableSubheadingRow
                                       key={child.id}
@@ -4335,7 +5793,7 @@ function ResumeFlowStudio() {
                                       label={content.label}
                                       description={content.description}
                                       visible={childVisible}
-                                      sortable={sec.type !== 'summary' && subheadings.length > 1}
+                                      sortable={sec.type !== "summary" && subheadings.length > 1}
                                       onOpen={() => setEditingSubheadingId(child.id)}
                                       onMove={(direction) => {
                                         const target = subheadings[index + direction];
@@ -4343,7 +5801,9 @@ function ResumeFlowStudio() {
                                         updateActiveResume((r) => ({
                                           ...r,
                                           sections: r.sections.map((s) =>
-                                            s.id === sec.id ? reorderSectionSubheadings(s, child.id, target.id) : s
+                                            s.id === sec.id
+                                              ? reorderSectionSubheadings(s, child.id, target.id)
+                                              : s,
                                           ),
                                         }));
                                       }}
@@ -4351,7 +5811,13 @@ function ResumeFlowStudio() {
                                         updateActiveResume((r) => ({
                                           ...r,
                                           sections: r.sections.map((s) =>
-                                            s.id === sec.id ? updateSubheadingVisibility(s, child.id, !childVisible) : s
+                                            s.id === sec.id
+                                              ? updateSubheadingVisibility(
+                                                  s,
+                                                  child.id,
+                                                  !childVisible,
+                                                )
+                                              : s,
                                           ),
                                         }))
                                       }
@@ -4362,10 +5828,10 @@ function ResumeFlowStudio() {
                             </SortableContext>
                           </DndContext>
 
-                          {sec.type !== 'summary' && (
+                          {sec.type !== "summary" && (
                             <button
                               type="button"
-                              onClick={sec.type === 'skills' ? addSkillGroup : addEntry}
+                              onClick={sec.type === "skills" ? addSkillGroup : addEntry}
                               className="w-full py-2.5 rounded-xl border border-dashed border-[#5B45FF]/50 text-[#5B45FF] text-xs font-semibold hover:bg-[#F3F0FF] transition"
                             >
                               {fieldConfig.addButtonLabel}
@@ -4392,7 +5858,7 @@ function ResumeFlowStudio() {
           )}
 
           {/* CUSTOMIZE PANEL (HORIZONTAL STRIP ON MOBILE, 14-ITEM RAIL ON DESKTOP) */}
-          {view === 'customize' && (
+          {view === "customize" && (
             <div className="editor-panel no-print flex flex-col lg:flex-row w-full lg:w-[540px] xl:w-[580px] shrink-0 flex-1 lg:flex-none lg:h-full lg:overflow-hidden">
               <nav
                 aria-label="Customize sections"
@@ -4408,8 +5874,8 @@ function ResumeFlowStudio() {
                           onClick={() => scrollToCustomize(item.id)}
                           className={`whitespace-nowrap min-h-[40px] lg:min-h-0 lg:w-full text-left px-3.5 lg:px-3 py-2 rounded-full lg:rounded-lg text-xs font-semibold transition border lg:border-0 lg:border-l-2 ${
                             isActive
-                              ? 'border-[#5B45FF] text-[#5B45FF] bg-[#F3F0FF] lg:bg-[#F3F0FF]/70'
-                              : 'border-[#ECE7E4] lg:border-transparent bg-white lg:bg-transparent text-slate-600 hover:text-[#18152B] hover:bg-white/60'
+                              ? "border-[#5B45FF] text-[#5B45FF] bg-[#F3F0FF] lg:bg-[#F3F0FF]/70"
+                              : "border-[#ECE7E4] lg:border-transparent bg-white lg:bg-transparent text-slate-600 hover:text-[#18152B] hover:bg-white/60"
                           }`}
                         >
                           {item.label}
@@ -4422,14 +5888,19 @@ function ResumeFlowStudio() {
 
               <div className="flex-1 lg:overflow-y-auto overscroll-contain thin-scroll p-4 space-y-4 relative pb-mobile-bar lg:pb-20">
                 {/* 1. DOCUMENT */}
-                <div id="cust-document" className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-4">
+                <div
+                  id="cust-document"
+                  className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-4"
+                >
                   <h2 className="text-lg font-extrabold text-[#18152B]">Document Settings</h2>
                   <div className="space-y-3">
                     <div>
-                      <label className="block text-xs font-bold text-[#18152B] mb-1">Language</label>
+                      <label className="block text-xs font-bold text-[#18152B] mb-1">
+                        Language
+                      </label>
                       <select
                         value={c.document.language}
-                        onChange={(e) => patchCustomize('document', { language: e.target.value })}
+                        onChange={(e) => patchCustomize("document", { language: e.target.value })}
                         className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:border-[#5B45FF]"
                       >
                         <option>English (UK)</option>
@@ -4440,10 +5911,12 @@ function ResumeFlowStudio() {
                       </select>
                     </div>
                     <div>
-                      <label className="block text-xs font-bold text-[#18152B] mb-1">Date Format</label>
+                      <label className="block text-xs font-bold text-[#18152B] mb-1">
+                        Date Format
+                      </label>
                       <select
                         value={c.document.dateFormat}
-                        onChange={(e) => patchCustomize('document', { dateFormat: e.target.value })}
+                        onChange={(e) => patchCustomize("document", { dateFormat: e.target.value })}
                         className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:border-[#5B45FF]"
                       >
                         {DATE_FORMAT_OPTIONS.map((option) => (
@@ -4454,10 +5927,12 @@ function ResumeFlowStudio() {
                       </select>
                     </div>
                     <div>
-                      <label className="block text-xs font-bold text-[#18152B] mb-1">Page Format</label>
+                      <label className="block text-xs font-bold text-[#18152B] mb-1">
+                        Page Format
+                      </label>
                       <select
                         value={c.document.pageFormat}
-                        onChange={(e) => patchCustomize('document', { pageFormat: e.target.value })}
+                        onChange={(e) => patchCustomize("document", { pageFormat: e.target.value })}
                         className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:border-[#5B45FF]"
                       >
                         <option value="A4">A4 (210 × 297 mm)</option>
@@ -4468,15 +5943,23 @@ function ResumeFlowStudio() {
                 </div>
 
                 {/* 2. TEMPLATES */}
-                <div id="cust-templates" className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-3">
+                <div
+                  id="cust-templates"
+                  className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-3"
+                >
                   <div>
                     <h2 className="text-lg font-extrabold text-[#18152B]">Design Templates</h2>
-                    <p className="text-xs text-slate-500">Update your entire resume design with one click (12 templates).</p>
+                    <p className="text-xs text-slate-500">
+                      Update your entire resume design with one click (12 templates).
+                    </p>
                   </div>
                   <div className="relative rounded-xl overflow-hidden border border-slate-200 bg-[#F3F2F7] p-2.5">
                     <div className="grid grid-cols-4 gap-2 opacity-95 pointer-events-none">
                       {DESIGN_TEMPLATES.slice(0, 4).map((tpl) => (
-                        <div key={tpl.id} className="rounded shadow-xs overflow-hidden border border-slate-200/80 bg-white">
+                        <div
+                          key={tpl.id}
+                          className="rounded shadow-xs overflow-hidden border border-slate-200/80 bg-white"
+                        >
                           <TemplateMiniPreview template={tpl} />
                         </div>
                       ))}
@@ -4493,88 +5976,209 @@ function ResumeFlowStudio() {
                 </div>
 
                 {/* 3. LAYOUT */}
-                <div id="cust-layout" className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-4">
+                <div
+                  id="cust-layout"
+                  className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-4"
+                >
                   <h2 className="text-lg font-extrabold text-[#18152B]">Layout</h2>
                   <LayoutEditor
                     layout={normalizeLayoutConfig(c.layout)}
                     sections={activeResume.sections}
-                    renderIcon={(sec) => getSectionIcon(sec.kind || sec.type, 'w-4 h-4')}
+                    renderIcon={(sec) => getSectionIcon(sec.kind || sec.type, "w-4 h-4")}
                     isShown={isSectionVisible}
                     onChangeColumns={(cols) => {
                       updateActiveResume((r) => {
                         const currentLayout = normalizeLayoutConfig(r.customize.layout);
                         const nextLayout = { ...currentLayout, columns: cols };
                         const dropSidebarVariant =
-                          cols === 'one' &&
-                          (r.customize.templateVariant === 'sidebar-dark' || r.customize.templateVariant === 'sidebar-light');
+                          cols === "one" &&
+                          (r.customize.templateVariant === "sidebar-dark" ||
+                            r.customize.templateVariant === "sidebar-light");
                         return {
                           ...r,
                           customize: {
                             ...r.customize,
-                            ...(dropSidebarVariant ? { templateVariant: 'standard' } : {}),
+                            ...(dropSidebarVariant ? { templateVariant: "standard" } : {}),
                             layout: nextLayout,
                           },
                         };
                       });
                     }}
-                    onChangeHeaderPosition={(headerPosition) => patchCustomize('layout', { headerPosition })}
-                    onChangeLeftWidth={(leftWidth) => patchCustomize('layout', { leftWidth: clampLeftWidth(leftWidth) })}
-                    onChangeSections={(nextSections) => updateActiveResume((r) => ({ ...r, sections: nextSections }))}
+                    onChangeHeaderPosition={(headerPosition) =>
+                      patchCustomize("layout", { headerPosition })
+                    }
+                    onChangeLeftWidth={(leftWidth) =>
+                      patchCustomize("layout", { leftWidth: clampLeftWidth(leftWidth) })
+                    }
+                    onChangeSections={(nextSections) =>
+                      updateActiveResume((r) => ({ ...r, sections: nextSections }))
+                    }
                     onAddBreak={() => {
                       if (activeResume.sections.length === 0) {
-                        showToast('Add a section first');
+                        showToast("Add a section first");
                         return;
                       }
                       updateActiveResume((r) => ({ ...r, sections: addPageBreak(r.sections) }));
-                      showToast('Page break added at the bottom. Drag it under a section.');
+                      showToast("Page break added at the bottom. Drag it under a section.");
                     }}
-                    onRemoveBreak={(id) => updateActiveResume((r) => ({ ...r, sections: removePageBreak(r.sections, id) }))}
+                    onRemoveBreak={(id) =>
+                      updateActiveResume((r) => ({
+                        ...r,
+                        sections: removePageBreak(r.sections, id),
+                      }))
+                    }
                   />
                 </div>
 
                 {/* 4. FONT SIZE */}
-                <div id="cust-font-size" className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-4">
+                <div
+                  id="cust-font-size"
+                  className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-4"
+                >
                   <h2 className="text-lg font-extrabold text-[#18152B]">Font Size</h2>
-                  <PillSlider label="Base Font Size" value={c.fontSize.base} defaultValue={sliderDefaults.fontSize.base} unit="pt" min={8} max={13} step={0.5} onChange={(v) => patchCustomize('fontSize', { base: v })} />
-                  <PillSlider label="Full Name" value={c.fontSize.fullNameOffset} defaultValue={sliderDefaults.fontSize.fullNameOffset} unit="pt" showPlusPrefix min={6} max={20} step={1} onChange={(v) => patchCustomize('fontSize', { fullNameOffset: v })} />
-                  <PillSlider label="Professional Title" value={c.fontSize.titleOffset} defaultValue={sliderDefaults.fontSize.titleOffset} unit="pt" showPlusPrefix min={0} max={10} step={0.5} onChange={(v) => patchCustomize('fontSize', { titleOffset: v })} />
-                  <PillSlider label="Section Headings" value={c.fontSize.headingOffset} defaultValue={sliderDefaults.fontSize.headingOffset} unit="pt" showPlusPrefix min={0} max={6} step={0.5} onChange={(v) => patchCustomize('fontSize', { headingOffset: v })} />
-                  <PillSlider label="Entry Header" value={c.fontSize.entryHeaderOffset} defaultValue={sliderDefaults.fontSize.entryHeaderOffset} unit="pt" showPlusPrefix min={0} max={4} step={0.5} onChange={(v) => patchCustomize('fontSize', { entryHeaderOffset: v })} />
+                  <PillSlider
+                    label="Base Font Size"
+                    value={c.fontSize.base}
+                    defaultValue={sliderDefaults.fontSize.base}
+                    unit="pt"
+                    min={8}
+                    max={13}
+                    step={0.5}
+                    onChange={(v) => patchCustomize("fontSize", { base: v })}
+                  />
+                  <PillSlider
+                    label="Full Name"
+                    value={c.fontSize.fullNameOffset}
+                    defaultValue={sliderDefaults.fontSize.fullNameOffset}
+                    unit="pt"
+                    showPlusPrefix
+                    min={6}
+                    max={20}
+                    step={1}
+                    onChange={(v) => patchCustomize("fontSize", { fullNameOffset: v })}
+                  />
+                  <PillSlider
+                    label="Professional Title"
+                    value={c.fontSize.titleOffset}
+                    defaultValue={sliderDefaults.fontSize.titleOffset}
+                    unit="pt"
+                    showPlusPrefix
+                    min={0}
+                    max={10}
+                    step={0.5}
+                    onChange={(v) => patchCustomize("fontSize", { titleOffset: v })}
+                  />
+                  <PillSlider
+                    label="Section Headings"
+                    value={c.fontSize.headingOffset}
+                    defaultValue={sliderDefaults.fontSize.headingOffset}
+                    unit="pt"
+                    showPlusPrefix
+                    min={0}
+                    max={6}
+                    step={0.5}
+                    onChange={(v) => patchCustomize("fontSize", { headingOffset: v })}
+                  />
+                  <PillSlider
+                    label="Entry Header"
+                    value={c.fontSize.entryHeaderOffset}
+                    defaultValue={sliderDefaults.fontSize.entryHeaderOffset}
+                    unit="pt"
+                    showPlusPrefix
+                    min={0}
+                    max={4}
+                    step={0.5}
+                    onChange={(v) => patchCustomize("fontSize", { entryHeaderOffset: v })}
+                  />
                 </div>
 
                 {/* 5. SPACING */}
-                <div id="cust-spacing" className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-4">
+                <div
+                  id="cust-spacing"
+                  className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-4"
+                >
                   <h2 className="text-lg font-extrabold text-[#18152B]">Spacing</h2>
-                  <PillSlider label="Line Height" value={c.spacing.lineHeight} defaultValue={sliderDefaults.spacing.lineHeight} precision={2} min={1.05} max={1.7} step={0.05} onChange={(v) => patchCustomize('spacing', { lineHeight: v })} />
-                  <PillSlider label="Space Between Elements" value={c.spacing.elementGap} defaultValue={sliderDefaults.spacing.elementGap} unit="px" min={4} max={20} step={2} onChange={(v) => patchCustomize('spacing', { elementGap: v })} />
-                  <PillSlider label="Left & Right Margin" value={c.spacing.marginX} defaultValue={sliderDefaults.spacing.marginX} unit="mm" min={8} max={26} step={2} onChange={(v) => patchCustomize('spacing', { marginX: v })} />
-                  <PillSlider label="Top & Bottom Margin" value={c.spacing.marginY} defaultValue={sliderDefaults.spacing.marginY} unit="mm" min={8} max={26} step={2} onChange={(v) => patchCustomize('spacing', { marginY: v })} />
+                  <PillSlider
+                    label="Line Height"
+                    value={c.spacing.lineHeight}
+                    defaultValue={sliderDefaults.spacing.lineHeight}
+                    precision={2}
+                    min={1.05}
+                    max={1.7}
+                    step={0.05}
+                    onChange={(v) => patchCustomize("spacing", { lineHeight: v })}
+                  />
+                  <PillSlider
+                    label="Space Between Elements"
+                    value={c.spacing.elementGap}
+                    defaultValue={sliderDefaults.spacing.elementGap}
+                    unit="px"
+                    min={4}
+                    max={20}
+                    step={2}
+                    onChange={(v) => patchCustomize("spacing", { elementGap: v })}
+                  />
+                  <PillSlider
+                    label="Left & Right Margin"
+                    value={c.spacing.marginX}
+                    defaultValue={sliderDefaults.spacing.marginX}
+                    unit="mm"
+                    min={8}
+                    max={26}
+                    step={2}
+                    onChange={(v) => patchCustomize("spacing", { marginX: v })}
+                  />
+                  <PillSlider
+                    label="Top & Bottom Margin"
+                    value={c.spacing.marginY}
+                    defaultValue={sliderDefaults.spacing.marginY}
+                    unit="mm"
+                    min={8}
+                    max={26}
+                    step={2}
+                    onChange={(v) => patchCustomize("spacing", { marginY: v })}
+                  />
                 </div>
 
                 {/* 6. ENTRIES */}
-                <div id="cust-entries" className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-4">
+                <div
+                  id="cust-entries"
+                  className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-4"
+                >
                   <h2 className="text-lg font-extrabold text-[#18152B]">Entry Layout</h2>
                   <EntryLayoutEditor
                     entries={normalizeEntryLayoutConfig(c.entries)}
                     hasNarrowColumn={hasNarrowResumeColumn(normalizeLayoutConfig(c.layout))}
-                    onPatchEntries={(patch) => patchCustomize('entries', patch)}
-                    onSyncBulletStyle={(glyph) => patchCustomize('sections', { bulletStyle: glyph })}
-                    onJumpToColumnWidth={() => scrollToCustomize('layout')}
+                    onPatchEntries={(patch) => patchCustomize("entries", patch)}
+                    onSyncBulletStyle={(glyph) =>
+                      patchCustomize("sections", { bulletStyle: glyph })
+                    }
+                    onJumpToColumnWidth={() => scrollToCustomize("layout")}
                   />
                 </div>
 
                 {/* 7. HEADINGS */}
-                <div id="cust-headings" className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-4">
+                <div
+                  id="cust-headings"
+                  className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-4"
+                >
                   <h2 className="text-lg font-extrabold text-[#18152B]">Section Headings</h2>
                   <SectionHeadingStylePicker
                     value={c.headings.style}
-                    onChange={(style) => patchCustomize('headings', { style })}
+                    onChange={(style) => patchCustomize("headings", { style })}
                   />
                   <div>
-                    <span className="block text-xs font-bold text-[#18152B] mb-2">Capitalization</span>
+                    <span className="block text-xs font-bold text-[#18152B] mb-2">
+                      Capitalization
+                    </span>
                     <div className="grid grid-cols-2 gap-2">
-                      {['capitalize', 'uppercase'].map((cap) => (
-                        <button key={cap} type="button" onClick={() => patchCustomize('headings', { capitalization: cap })} className={`py-2 rounded-xl border text-xs font-semibold capitalize transition cursor-pointer ${c.headings.capitalization === cap ? 'border-[#5B45FF] bg-[#F3F0FF] text-[#5B45FF]' : 'border-slate-200 text-slate-600 hover:bg-slate-50'}`}>
+                      {["capitalize", "uppercase"].map((cap) => (
+                        <button
+                          key={cap}
+                          type="button"
+                          onClick={() => patchCustomize("headings", { capitalization: cap })}
+                          className={`py-2 rounded-xl border text-xs font-semibold capitalize transition cursor-pointer ${c.headings.capitalization === cap ? "border-[#5B45FF] bg-[#F3F0FF] text-[#5B45FF]" : "border-slate-200 text-slate-600 hover:bg-slate-50"}`}
+                        >
                           {cap}
                         </button>
                       ))}
@@ -4583,8 +6187,13 @@ function ResumeFlowStudio() {
                   <div>
                     <span className="block text-xs font-bold text-[#18152B] mb-2">Icons</span>
                     <div className="grid grid-cols-3 gap-2">
-                      {['none', 'outline', 'filled'].map((ic) => (
-                        <button key={ic} type="button" onClick={() => patchCustomize('headings', { icons: ic })} className={`py-2 rounded-xl border text-xs font-semibold capitalize transition cursor-pointer ${c.headings.icons === ic ? 'border-[#5B45FF] bg-[#F3F0FF] text-[#5B45FF]' : 'border-slate-200 text-slate-600 hover:bg-slate-50'}`}>
+                      {["none", "outline", "filled"].map((ic) => (
+                        <button
+                          key={ic}
+                          type="button"
+                          onClick={() => patchCustomize("headings", { icons: ic })}
+                          className={`py-2 rounded-xl border text-xs font-semibold capitalize transition cursor-pointer ${c.headings.icons === ic ? "border-[#5B45FF] bg-[#F3F0FF] text-[#5B45FF]" : "border-slate-200 text-slate-600 hover:bg-slate-50"}`}
+                        >
                           {ic}
                         </button>
                       ))}
@@ -4593,30 +6202,48 @@ function ResumeFlowStudio() {
                 </div>
 
                 {/* 8. FONT */}
-                <div id="cust-font" className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-3">
+                <div
+                  id="cust-font"
+                  className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-3"
+                >
                   <h2 className="text-lg font-extrabold text-[#18152B]">Font</h2>
                   <FontPicker
                     label="Body Font"
                     value={c.font.body}
-                    onSelect={(font) => patchCustomize('font', { body: font })}
+                    onSelect={(font) => patchCustomize("font", { body: font })}
                     onPreview={(font) => setFontPreview(font ? { body: font } : null)}
                   />
                   <FontPicker
                     label="Name Font"
                     value={c.font.name}
                     fonts={NAME_FONTS}
-                    sameOption={{ value: 'same', label: 'Same as body font', previewFont: c.font.body }}
-                    onSelect={(font) => patchCustomize('font', { name: font })}
+                    sameOption={{
+                      value: "same",
+                      label: "Same as body font",
+                      previewFont: c.font.body,
+                    }}
+                    onSelect={(font) => patchCustomize("font", { name: font })}
                     onPreview={(font) => setFontPreview(font ? { name: font } : null)}
                   />
                 </div>
 
                 {/* 9. COLORS */}
-                <div id="cust-colors" className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-4">
+                <div
+                  id="cust-colors"
+                  className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-4"
+                >
                   <h2 className="text-lg font-extrabold text-[#18152B]">Colors</h2>
                   <div className="grid grid-cols-3 gap-2">
-                    {[{ id: 'full', label: 'Full Page' }, { id: 'header', label: 'Header' }, { id: 'border', label: 'Border' }].map((opt) => (
-                      <button key={opt.id} onClick={() => patchCustomize('colors', { applyTo: opt.id })} className={`py-2.5 rounded-xl border-2 text-xs font-semibold transition ${c.colors.applyTo === opt.id ? 'border-[#5B45FF] bg-[#F3F0FF] text-[#5B45FF]' : 'border-slate-200 text-slate-600'}`}>
+                    {[
+                      { id: "full", label: "Full Page" },
+                      { id: "header", label: "Header" },
+                      { id: "border", label: "Border" },
+                    ].map((opt) => (
+                      <button
+                        key={opt.id}
+                        onClick={() => patchCustomize("colors", { applyTo: opt.id })}
+                        className={`py-2.5 rounded-xl border-2 text-xs font-semibold transition ${c.colors.applyTo === opt.id ? "border-[#5B45FF] bg-[#F3F0FF] text-[#5B45FF]" : "border-slate-200 text-slate-600"}`}
+                      >
                         {opt.label}
                       </button>
                     ))}
@@ -4625,13 +6252,19 @@ function ResumeFlowStudio() {
                     {PRESET_COLORS.map((sw) => (
                       <button
                         key={sw.hex}
-                        onClick={() => patchCustomize('colors', { primary: sw.hex })}
+                        onClick={() => patchCustomize("colors", { primary: sw.hex })}
                         title={sw.name}
-                        className={`w-8 h-8 rounded-full transition ${c.colors.primary.toLowerCase() === sw.hex.toLowerCase() ? 'ring-2 ring-offset-2 ring-[#5B45FF]' : ''}`}
+                        className={`w-8 h-8 rounded-full transition ${c.colors.primary.toLowerCase() === sw.hex.toLowerCase() ? "ring-2 ring-offset-2 ring-[#5B45FF]" : ""}`}
                         style={{ backgroundColor: sw.hex }}
                       />
                     ))}
-                    <input type="color" value={c.colors.primary} onChange={(e) => patchCustomize('colors', { primary: e.target.value })} title="Custom color" className="w-8 h-8 rounded-full border border-slate-200 cursor-pointer p-0 overflow-hidden" />
+                    <input
+                      type="color"
+                      value={c.colors.primary}
+                      onChange={(e) => patchCustomize("colors", { primary: e.target.value })}
+                      title="Custom color"
+                      className="w-8 h-8 rounded-full border border-slate-200 cursor-pointer p-0 overflow-hidden"
+                    />
                   </div>
                 </div>
 
@@ -4641,66 +6274,122 @@ function ResumeFlowStudio() {
                   linksShowIcons={c.links.showIcons}
                   advancedOpen={advancedHeaderOpen}
                   onToggleAdvanced={() => setAdvancedHeaderOpen((o) => !o)}
-                  onPatchHeader={(patch) => patchCustomize('header', patch)}
+                  onPatchHeader={(patch) => patchCustomize("header", patch)}
                 />
 
                 {/* 11. PHOTO */}
-                <div id="cust-photo" className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-3">
+                <div
+                  id="cust-photo"
+                  className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-3"
+                >
                   <h2 className="text-lg font-extrabold text-[#18152B]">Photo</h2>
                   {!activeResume.personal.photo ? (
                     <p className="text-xs text-slate-500 leading-relaxed">
-                      Photo design options appear once you add a photo in{' '}
-                      <button onClick={() => { setView('content'); setEditingSectionId('personal'); }} className="font-bold text-[#5B45FF] underline">
+                      Photo design options appear once you add a photo in{" "}
+                      <button
+                        onClick={() => {
+                          setView("content");
+                          setEditingSectionId("personal");
+                        }}
+                        className="font-bold text-[#5B45FF] underline"
+                      >
                         Content → Personal Details
-                      </button>.
+                      </button>
+                      .
                     </p>
                   ) : (
                     <div className="space-y-4">
-                      <PillSlider label="Photo Size" value={c.photo.size} defaultValue={sliderDefaults.photo.size} unit="px" min={48} max={112} step={8} onChange={(v) => patchCustomize('photo', { size: v })} />
+                      <PillSlider
+                        label="Photo Size"
+                        value={c.photo.size}
+                        defaultValue={sliderDefaults.photo.size}
+                        unit="px"
+                        min={48}
+                        max={112}
+                        step={8}
+                        onChange={(v) => patchCustomize("photo", { size: v })}
+                      />
                       <div className="grid grid-cols-3 gap-2">
-                        {['circle', 'rounded', 'square'].map((sh) => (
-                          <button key={sh} onClick={() => patchCustomize('photo', { shape: sh })} className={`py-2 rounded-xl border text-xs font-semibold capitalize ${c.photo.shape === sh ? 'border-[#5B45FF] bg-[#F3F0FF] text-[#5B45FF]' : 'border-slate-200 text-slate-600'}`}>
+                        {["circle", "rounded", "square"].map((sh) => (
+                          <button
+                            key={sh}
+                            onClick={() => patchCustomize("photo", { shape: sh })}
+                            className={`py-2 rounded-xl border text-xs font-semibold capitalize ${c.photo.shape === sh ? "border-[#5B45FF] bg-[#F3F0FF] text-[#5B45FF]" : "border-slate-200 text-slate-600"}`}
+                          >
                             {sh}
                           </button>
                         ))}
                       </div>
                       <label className="flex items-center justify-between text-xs cursor-pointer">
                         <span className="font-semibold text-slate-700">Grayscale</span>
-                        <input type="checkbox" checked={c.photo.grayscale} onChange={(e) => patchCustomize('photo', { grayscale: e.target.checked })} className="accent-[#5B45FF]" />
+                        <input
+                          type="checkbox"
+                          checked={c.photo.grayscale}
+                          onChange={(e) => patchCustomize("photo", { grayscale: e.target.checked })}
+                          className="accent-[#5B45FF]"
+                        />
                       </label>
                     </div>
                   )}
                 </div>
 
                 {/* 12. LINKS */}
-                <div id="cust-links" className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-3">
+                <div
+                  id="cust-links"
+                  className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-3"
+                >
                   <h2 className="text-lg font-extrabold text-[#18152B]">Links</h2>
                   <label className="flex items-center justify-between text-xs cursor-pointer">
                     <span className="font-medium text-slate-700">Clickable PDF hyperlinks</span>
-                    <input type="checkbox" checked={c.links.clickable} onChange={(e) => patchCustomize('links', { clickable: e.target.checked })} className="accent-[#5B45FF]" />
+                    <input
+                      type="checkbox"
+                      checked={c.links.clickable}
+                      onChange={(e) => patchCustomize("links", { clickable: e.target.checked })}
+                      className="accent-[#5B45FF]"
+                    />
                   </label>
                   <label className="flex items-center justify-between text-xs cursor-pointer">
                     <span className="font-medium text-slate-700">Hide https:// prefix</span>
-                    <input type="checkbox" checked={c.links.hideHttps} onChange={(e) => patchCustomize('links', { hideHttps: e.target.checked })} className="accent-[#5B45FF]" />
+                    <input
+                      type="checkbox"
+                      checked={c.links.hideHttps}
+                      onChange={(e) => patchCustomize("links", { hideHttps: e.target.checked })}
+                      className="accent-[#5B45FF]"
+                    />
                   </label>
                   <label className="flex items-center justify-between text-xs cursor-pointer">
                     <span className="font-medium text-slate-700">Always show contact icons</span>
-                    <input type="checkbox" checked={c.links.showIcons} onChange={(e) => patchCustomize('links', { showIcons: e.target.checked })} className="accent-[#5B45FF]" />
+                    <input
+                      type="checkbox"
+                      checked={c.links.showIcons}
+                      onChange={(e) => patchCustomize("links", { showIcons: e.target.checked })}
+                      className="accent-[#5B45FF]"
+                    />
                   </label>
                 </div>
 
                 {/* 13. FOOTER */}
-                <div id="cust-footer" className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-3">
+                <div
+                  id="cust-footer"
+                  className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-3"
+                >
                   <h2 className="text-lg font-extrabold text-[#18152B]">Footer</h2>
                   <label className="flex items-center justify-between text-xs cursor-pointer">
                     <span className="font-medium text-slate-700">Show Page Numbers</span>
-                    <input type="checkbox" checked={c.footer.showPageNumbers} onChange={(e) => patchCustomize('footer', { showPageNumbers: e.target.checked })} className="accent-[#5B45FF]" />
+                    <input
+                      type="checkbox"
+                      checked={c.footer.showPageNumbers}
+                      onChange={(e) =>
+                        patchCustomize("footer", { showPageNumbers: e.target.checked })
+                      }
+                      className="accent-[#5B45FF]"
+                    />
                   </label>
                   <input
                     type="text"
                     placeholder="Optional footer text..."
                     value={c.footer.customText}
-                    onChange={(e) => patchCustomize('footer', { customText: e.target.value })}
+                    onChange={(e) => patchCustomize("footer", { customText: e.target.value })}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-[#5B45FF]"
                   />
                 </div>
@@ -4713,97 +6402,162 @@ function ResumeFlowStudio() {
                     aria-expanded={sectionCustomOpen}
                     className="w-full bg-white rounded-2xl border border-[#ECE7E4] shadow-xs px-5 py-4 flex items-center justify-between gap-3 text-left"
                   >
-                    <h2 className="text-lg font-extrabold text-[#18152B]">Section Customisations</h2>
-                    <ChevronDown className={`w-4 h-4 shrink-0 text-slate-600 transition ${sectionCustomOpen ? 'rotate-180' : ''}`} />
+                    <h2 className="text-lg font-extrabold text-[#18152B]">
+                      Section Customisations
+                    </h2>
+                    <ChevronDown
+                      className={`w-4 h-4 shrink-0 text-slate-600 transition ${sectionCustomOpen ? "rotate-180" : ""}`}
+                    />
                   </button>
 
                   {sectionCustomOpen && (
                     <>
-                      {activeResume.sections.filter((sec) => hasSectionControls(sec.type)).map((sec) => {
-                        const controls = sectionControls(sec.type);
-                        const opts = resolveSectionOptions(sec, c.sections.skillsFormat);
-                        const choice = (on) => `rounded-xl border text-xs font-semibold transition ${on ? 'border-[#5B45FF] bg-[#F3F0FF] text-[#5B45FF]' : 'border-slate-200 text-slate-600 hover:bg-slate-50'}`;
-                        const check = (label, checked, key) => (
-                          <label className="flex items-center gap-2.5 text-xs cursor-pointer">
-                            <input
-                              type="checkbox"
-                              checked={checked}
-                              onChange={(e) => patchSectionOptions(sec.id, { [key]: e.target.checked })}
-                              className="w-4 h-4 rounded accent-[#5B45FF]"
-                            />
-                            <span className="font-medium text-slate-700">{label}</span>
-                          </label>
-                        );
-                        return (
-                          <div key={sec.id} role="group" aria-label={`${sec.title} customisations`} className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-3">
-                            <h3 className="text-lg font-extrabold text-[#18152B] wrap-break-word">{sec.title}</h3>
+                      {activeResume.sections
+                        .filter((sec) => hasSectionControls(sec.type))
+                        .map((sec) => {
+                          const controls = sectionControls(sec.type);
+                          const opts = resolveSectionOptions(sec, c.sections.skillsFormat);
+                          const choice = (on: boolean) =>
+                            `rounded-xl border text-xs font-semibold transition ${on ? "border-[#5B45FF] bg-[#F3F0FF] text-[#5B45FF]" : "border-slate-200 text-slate-600 hover:bg-slate-50"}`;
+                          const check = (
+                            label: string,
+                            checked: boolean,
+                            key: "inHeader" | "showHeading" | "groupPromotions",
+                          ) => (
+                            <label className="flex items-center gap-2.5 text-xs cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={(e) =>
+                                  patchSectionOptions(sec.id, { [key]: e.target.checked })
+                                }
+                                className="w-4 h-4 rounded accent-[#5B45FF]"
+                              />
+                              <span className="font-medium text-slate-700">{label}</span>
+                            </label>
+                          );
+                          return (
+                            <div
+                              key={sec.id}
+                              role="group"
+                              aria-label={`${sec.title} customisations`}
+                              className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-3"
+                            >
+                              <h3 className="text-lg font-extrabold text-[#18152B] wrap-break-word">
+                                {sec.title}
+                              </h3>
 
-                            {controls.summary && (
-                              <div className="space-y-2.5">
-                                {check('Display summary as part of header', opts.inHeader, 'inHeader')}
-                                {check('Show summary heading', opts.showHeading, 'showHeading')}
-                              </div>
-                            )}
+                              {controls.summary && (
+                                <div className="space-y-2.5">
+                                  {check(
+                                    "Display summary as part of header",
+                                    opts.inHeader,
+                                    "inHeader",
+                                  )}
+                                  {check("Show summary heading", opts.showHeading, "showHeading")}
+                                </div>
+                              )}
 
-                            {controls.order && (
-                              <div>
-                                <span className="block text-xs font-bold text-[#18152B] mb-2">{controls.order.label}</span>
-                                <div className="grid grid-cols-2 gap-2">
-                                  {[{ id: 'title-first', label: controls.order.titleFirst }, { id: 'org-first', label: controls.order.orgFirst }].map((opt) => (
-                                    <button key={opt.id} type="button" aria-pressed={opts.order === opt.id} onClick={() => patchSectionOptions(sec.id, { order: opt.id })} className={`py-2 px-1 ${choice(opts.order === opt.id)}`}>
-                                      {opt.label}
+                              {controls.order && (
+                                <div>
+                                  <span className="block text-xs font-bold text-[#18152B] mb-2">
+                                    {controls.order.label}
+                                  </span>
+                                  <div className="grid grid-cols-2 gap-2">
+                                    {[
+                                      {
+                                        id: "title-first" as const,
+                                        label: controls.order.titleFirst,
+                                      },
+                                      { id: "org-first" as const, label: controls.order.orgFirst },
+                                    ].map((opt) => (
+                                      <button
+                                        key={opt.id}
+                                        type="button"
+                                        aria-pressed={opts.order === opt.id}
+                                        onClick={() =>
+                                          patchSectionOptions(sec.id, { order: opt.id })
+                                        }
+                                        className={`py-2 px-1 ${choice(opts.order === opt.id)}`}
+                                      >
+                                        {opt.label}
+                                      </button>
+                                    ))}
+                                  </div>
+                                </div>
+                              )}
+
+                              {controls.promotions && (
+                                <div>
+                                  <span className="block text-xs font-bold text-[#18152B] mb-2">
+                                    Employment History
+                                  </span>
+                                  {check(
+                                    "Group promotions",
+                                    opts.groupPromotions,
+                                    "groupPromotions",
+                                  )}
+                                  <p className="mt-1.5 text-[11px] text-slate-500 leading-snug">
+                                    Roles that follow each other at the same employer are shown
+                                    under one employer name.
+                                  </p>
+                                </div>
+                              )}
+
+                              {controls.formats.length > 0 && (
+                                <div className="flex flex-wrap gap-2">
+                                  {controls.formats.map((format) => (
+                                    <button
+                                      key={format}
+                                      type="button"
+                                      aria-pressed={opts.format === format}
+                                      onClick={() => patchSectionOptions(sec.id, { format })}
+                                      className={`py-2 px-3 ${choice(opts.format === format)}`}
+                                    >
+                                      {FORMAT_LABELS[format]}
                                     </button>
                                   ))}
                                 </div>
-                              </div>
-                            )}
+                              )}
 
-                            {controls.promotions && (
-                              <div>
-                                <span className="block text-xs font-bold text-[#18152B] mb-2">Employment History</span>
-                                {check('Group promotions', opts.groupPromotions, 'groupPromotions')}
-                                <p className="mt-1.5 text-[11px] text-slate-500 leading-snug">Roles that follow each other at the same employer are shown under one employer name.</p>
-                              </div>
-                            )}
-
-                            {controls.formats.length > 0 && (
-                              <div className="flex flex-wrap gap-2">
-                                {controls.formats.map((format) => (
-                                  <button key={format} type="button" aria-pressed={opts.format === format} onClick={() => patchSectionOptions(sec.id, { format })} className={`py-2 px-3 ${choice(opts.format === format)}`}>
-                                    {FORMAT_LABELS[format]}
-                                  </button>
-                                ))}
-                              </div>
-                            )}
-
-                            {(opts.format === 'grid' || opts.format === 'level') && (
-                              <div className="grid grid-cols-4 gap-2">
-                                {[1, 2, 3, 4].map((n) => (
-                                  <button
-                                    key={n}
-                                    type="button"
-                                    aria-pressed={opts.columns === n}
-                                    aria-label={`${n} ${n === 1 ? 'column' : 'columns'}`}
-                                    title={`${n} ${n === 1 ? 'column' : 'columns'}`}
-                                    onClick={() => patchSectionOptions(sec.id, { columns: n })}
-                                    className={`py-2.5 flex items-center justify-center gap-[2px] ${choice(opts.columns === n)}`}
-                                  >
-                                    {Array.from({ length: n }, (_, i) => (
-                                      <span key={i} className="h-3 rounded-[1px] bg-current" style={{ width: `${Math.max(4, 18 / n - 1)}px` }} />
-                                    ))}
-                                  </button>
-                                ))}
-                              </div>
-                            )}
-                          </div>
-                        );
-                      })}
+                              {(opts.format === "grid" || opts.format === "level") && (
+                                <div className="grid grid-cols-4 gap-2">
+                                  {[1, 2, 3, 4].map((n) => (
+                                    <button
+                                      key={n}
+                                      type="button"
+                                      aria-pressed={opts.columns === n}
+                                      aria-label={`${n} ${n === 1 ? "column" : "columns"}`}
+                                      title={`${n} ${n === 1 ? "column" : "columns"}`}
+                                      onClick={() => patchSectionOptions(sec.id, { columns: n })}
+                                      className={`py-2.5 flex items-center justify-center gap-[2px] ${choice(opts.columns === n)}`}
+                                    >
+                                      {Array.from({ length: n }, (_, i) => (
+                                        <span
+                                          key={i}
+                                          className="h-3 rounded-[1px] bg-current"
+                                          style={{ width: `${Math.max(4, 18 / n - 1)}px` }}
+                                        />
+                                      ))}
+                                    </button>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
 
                       <div className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5">
-                        <span className="block text-xs font-bold text-[#18152B] mb-2">Bullet Style</span>
+                        <span className="block text-xs font-bold text-[#18152B] mb-2">
+                          Bullet Style
+                        </span>
                         <div className="grid grid-cols-4 gap-2">
-                          {['•', '▪', '–', '▸'].map((b) => (
-                            <button key={b} onClick={() => patchCustomize('sections', { bulletStyle: b })} className={`py-2 rounded-xl border text-sm font-bold transition ${c.sections.bulletStyle === b ? 'border-[#5B45FF] bg-[#F3F0FF] text-[#5B45FF]' : 'border-slate-200 text-slate-600'}`}>
+                          {["•", "▪", "–", "▸"].map((b) => (
+                            <button
+                              key={b}
+                              onClick={() => patchCustomize("sections", { bulletStyle: b })}
+                              className={`py-2 rounded-xl border text-sm font-bold transition ${c.sections.bulletStyle === b ? "border-[#5B45FF] bg-[#F3F0FF] text-[#5B45FF]" : "border-slate-200 text-slate-600"}`}
+                            >
                               {b}
                             </button>
                           ))}
@@ -4816,11 +6570,21 @@ function ResumeFlowStudio() {
                 {/* Floating Undo / Redo Pill (Desktop; on mobile Undo/Redo lives in the editor header across all views) */}
                 <div className="hidden lg:flex sticky bottom-3 left-0 right-0 justify-center pointer-events-none pt-2">
                   <div className="pointer-events-auto bg-white border border-slate-200 shadow-lg rounded-full px-2 py-1.5 flex items-center gap-1">
-                    <button onClick={handleUndo} disabled={history.past.length === 0} className="p-2 rounded-full hover:bg-slate-100 text-slate-700 disabled:opacity-30 transition" title="Undo (Cmd/Ctrl+Z)">
+                    <button
+                      onClick={handleUndo}
+                      disabled={history.past.length === 0}
+                      className="p-2 rounded-full hover:bg-slate-100 text-slate-700 disabled:opacity-30 transition"
+                      title="Undo (Cmd/Ctrl+Z)"
+                    >
                       <Undo2 className="w-4 h-4" />
                     </button>
                     <div className="w-[1px] h-5 bg-slate-200" />
-                    <button onClick={handleRedo} disabled={history.future.length === 0} className="p-2 rounded-full hover:bg-slate-100 text-slate-700 disabled:opacity-30 transition" title="Redo (Cmd/Ctrl+Shift+Z)">
+                    <button
+                      onClick={handleRedo}
+                      disabled={history.future.length === 0}
+                      className="p-2 rounded-full hover:bg-slate-100 text-slate-700 disabled:opacity-30 transition"
+                      title="Redo (Cmd/Ctrl+Shift+Z)"
+                    >
                       <Redo2 className="w-4 h-4" />
                     </button>
                   </div>
@@ -4830,368 +6594,652 @@ function ResumeFlowStudio() {
           )}
 
           {/* AI TOOLS PANEL */}
-          {view === 'ai' && (() => {
-            const byokReady = isByokConfigured(byokConfig);
-            const selectedExpEntry = experienceEntries.find((e) => e.key === selectedEntryKey) ?? null;
-            const isBulletApplied = Boolean(bulletUndoSnapshot && bulletUndoSnapshot.key === selectedEntryKey);
-            const bulletBeforeText = isBulletApplied
-              ? bulletUndoSnapshot.prevDescription
-              : (selectedExpEntry?.description ?? '');
-            const aiHubBadges: Partial<Record<AiToolId, AiToolBadgeInfo>> = {
-              ...(auditResult?.grade ? { audit: { label: `Grade ${auditResult.grade}`, tone: 'emerald' as const } } : {}),
-              ...(jdResult?.score != null ? { 'jd-match': { label: `${jdResult.score}% match`, tone: 'emerald' as const } } : {}),
-              ...(bulletUndoSnapshot
-                ? { bullets: { label: 'Applied', tone: 'emerald' as const } }
-                : bulletResult
-                  ? { bullets: { label: 'Draft ready', tone: 'indigo' as const } }
+          {view === "ai" &&
+            (() => {
+              const byokReady = isByokConfigured(byokConfig);
+              const selectedExpEntry =
+                experienceEntries.find((e) => e.key === selectedEntryKey) ?? null;
+              const isBulletApplied = Boolean(
+                bulletUndoSnapshot && bulletUndoSnapshot.key === selectedEntryKey,
+              );
+              const bulletBeforeText =
+                isBulletApplied && bulletUndoSnapshot
+                  ? bulletUndoSnapshot.prevDescription
+                  : (selectedExpEntry?.description ?? "");
+              const aiHubBadges: Partial<Record<AiToolId, AiToolBadgeInfo>> = {
+                ...(auditResult?.grade
+                  ? { audit: { label: `Grade ${auditResult.grade}`, tone: "emerald" as const } }
                   : {}),
-              ...(summaryResults.length > 0 ? { summary: { label: `${summaryResults.length} drafts`, tone: 'indigo' as const } } : {}),
-              ...(coverResult ? { 'cover-letter': { label: 'Draft ready', tone: 'indigo' as const } } : {}),
-            };
-            return (
-            <aside className="editor-panel no-print w-full lg:w-[500px] xl:w-[540px] shrink-0 flex-1 lg:flex-none lg:h-full overflow-y-auto overscroll-contain thin-scroll p-4 sm:p-5 pb-mobile-bar lg:pb-5 space-y-4">
-              <ByokSettingsCard
-                mode={byokReady ? 'pill' : 'gate'}
-                config={byokConfig}
-                open={byokOpen}
-                onToggleOpen={() => setByokOpen((o) => !o)}
-                onChange={(next) => {
-                  setByokConfig(next);
-                  setByokTestStatus(null);
-                }}
-                onSave={saveByokSettings}
-                saving={byokSaving}
-                testStatus={byokTestStatus}
-                onClear={() => {
-                  setByokConfig(defaultByokConfig(byokConfig.provider));
-                  setByokTestStatus(null);
-                  setAiHubScreen('home');
-                  showToast('Cleared custom API key');
-                }}
-              />
+                ...(jdResult?.score != null
+                  ? { "jd-match": { label: `${jdResult.score}% match`, tone: "emerald" as const } }
+                  : {}),
+                ...(bulletUndoSnapshot
+                  ? { bullets: { label: "Applied", tone: "emerald" as const } }
+                  : bulletResult
+                    ? { bullets: { label: "Draft ready", tone: "indigo" as const } }
+                    : {}),
+                ...(summaryResults.length > 0
+                  ? {
+                      summary: {
+                        label: `${summaryResults.length} drafts`,
+                        tone: "indigo" as const,
+                      },
+                    }
+                  : {}),
+                ...(coverResult
+                  ? { "cover-letter": { label: "Draft ready", tone: "indigo" as const } }
+                  : {}),
+              };
+              return (
+                <aside className="editor-panel no-print w-full lg:w-[500px] xl:w-[540px] shrink-0 flex-1 lg:flex-none lg:h-full overflow-y-auto overscroll-contain thin-scroll p-4 sm:p-5 pb-mobile-bar lg:pb-5 space-y-4">
+                  <ByokSettingsCard
+                    mode={byokReady ? "pill" : "gate"}
+                    config={byokConfig}
+                    open={byokOpen}
+                    onToggleOpen={() => setByokOpen((o) => !o)}
+                    onChange={(next) => {
+                      setByokConfig(next);
+                      setByokTestStatus(null);
+                    }}
+                    onSave={saveByokSettings}
+                    saving={byokSaving}
+                    testStatus={byokTestStatus}
+                    onClear={() => {
+                      setByokConfig(defaultByokConfig(byokConfig.provider));
+                      setByokTestStatus(null);
+                      setAiHubScreen("home");
+                      showToast("Cleared custom API key");
+                    }}
+                  />
 
-              {!byokReady && (
-                <AiToolsHub
-                  locked
-                  badges={{}}
-                  onSelectTool={() => {}}
-                />
-              )}
+                  {!byokReady && <AiToolsHub locked badges={{}} onSelectTool={() => {}} />}
 
-              {byokReady && aiHubScreen === 'home' && (
-                <AiToolsHub
-                  badges={aiHubBadges}
-                  onSelectTool={(id) => {
-                    setAiSubTab(id);
-                    setAiHubScreen('tool');
-                  }}
-                />
-              )}
+                  {byokReady && aiHubScreen === "home" && (
+                    <AiToolsHub
+                      badges={aiHubBadges}
+                      onSelectTool={(id) => {
+                        setAiSubTab(id);
+                        setAiHubScreen("tool");
+                      }}
+                    />
+                  )}
 
-              {byokReady && aiHubScreen === 'tool' && (
-                <>
-                  <AiToolHeaderBar toolId={aiSubTab} onBack={() => setAiHubScreen('home')} />
+                  {byokReady && aiHubScreen === "tool" && (
+                    <>
+                      <AiToolHeaderBar toolId={aiSubTab} onBack={() => setAiHubScreen("home")} />
 
-              {aiSubTab === 'jd-match' && (
-                <div className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-4">
-                  <div>
-                    <h2 className="text-lg font-extrabold text-[#18152B]">JD Matcher & ATS Score</h2>
-                    <p className="text-xs text-slate-500 mt-0.5">Paste a target job description to score your resume and uncover missing keywords.</p>
-                  </div>
-                  <textarea rows={5} value={jdText} onChange={(e) => setJdText(e.target.value)} placeholder="Paste the Job Description here..." className="w-full px-3.5 py-2.5 rounded-xl bg-[#F3F2F7] text-xs leading-relaxed focus:outline-none focus:ring-2 focus:ring-[#5B45FF]" />
-                  {jdError && <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2"><AlertCircle className="w-4 h-4 shrink-0" /> {jdError}</div>}
-                  <button onClick={runJdMatch} disabled={jdLoading} className="w-full py-2.5 rounded-xl bg-linear-to-r from-[#5B45FF] to-[#7C5CFF] hover:brightness-105 text-white text-xs font-bold flex items-center justify-center gap-2 disabled:opacity-60 transition shadow-sm">
-                    {jdLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Target className="w-4 h-4" />}
-                    <span>{jdLoading ? 'Analyzing Match...' : 'Analyze Match'}</span>
-                  </button>
-                  {jdResult && (
-                    <div className="pt-3 border-t border-slate-100 space-y-4">
-                      <div className="flex items-center gap-4 p-4 rounded-2xl bg-[#FAF9FC] border border-slate-100">
-                        <div className="relative w-20 h-20 shrink-0">
-                          <svg className="w-20 h-20 -rotate-90" viewBox="0 0 80 80">
-                            <circle cx="40" cy="40" r="34" fill="none" stroke="#e2e8f0" strokeWidth="7" />
-                            <circle
-                              cx="40" cy="40" r="34" fill="none"
-                              stroke={jdResult.score >= 75 ? '#10b981' : jdResult.score >= 50 ? '#f59e0b' : '#f43f5e'}
-                              strokeWidth="7" strokeLinecap="round"
-                              strokeDasharray={`${2 * Math.PI * 34}`}
-                              strokeDashoffset={`${2 * Math.PI * 34 * (1 - Math.min(100, Math.max(0, jdResult.score)) / 100)}`}
-                              className="transition-all duration-700"
-                            />
-                          </svg>
-                          <div className="absolute inset-0 flex flex-col items-center justify-center">
-                            <span className="text-lg font-extrabold text-[#18152B]">{jdResult.score}%</span>
-                            <span className="text-[9px] font-bold uppercase text-slate-400">ATS Fit</span>
+                      {aiSubTab === "jd-match" && (
+                        <div className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-4">
+                          <div>
+                            <h2 className="text-lg font-extrabold text-[#18152B]">
+                              JD Matcher & ATS Score
+                            </h2>
+                            <p className="text-xs text-slate-500 mt-0.5">
+                              Paste a target job description to score your resume and uncover
+                              missing keywords.
+                            </p>
                           </div>
-                        </div>
-                        <div className="text-xs text-slate-500 leading-relaxed">
-                          <div className="font-bold text-[#18152B] text-sm mb-0.5">{jdResult.score >= 75 ? 'Strong Match' : jdResult.score >= 50 ? 'Moderate Match' : 'Needs Tailoring'}</div>
-                          Click any missing keyword below to add it directly to your Skills section.
-                        </div>
-                      </div>
-                      {jdResult.matchedKeywords?.length > 0 && (
-                        <div>
-                          <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-700 mb-2">Matched Keywords ({jdResult.matchedKeywords.length})</div>
-                          <div className="flex flex-wrap gap-1.5">
-                            {jdResult.matchedKeywords.map((kw, i) => (
-                              <span key={i} className="px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200/70 text-emerald-800 text-[11px] font-semibold">✓ {kw}</span>
-                            ))}
-                          </div>
+                          <textarea
+                            rows={5}
+                            value={jdText}
+                            onChange={(e) => setJdText(e.target.value)}
+                            placeholder="Paste the Job Description here..."
+                            className="w-full px-3.5 py-2.5 rounded-xl bg-[#F3F2F7] text-xs leading-relaxed focus:outline-none focus:ring-2 focus:ring-[#5B45FF]"
+                          />
+                          {jdError && (
+                            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2">
+                              <AlertCircle className="w-4 h-4 shrink-0" /> {jdError}
+                            </div>
+                          )}
+                          <button
+                            onClick={runJdMatch}
+                            disabled={jdLoading}
+                            className="w-full py-2.5 rounded-xl bg-linear-to-r from-[#5B45FF] to-[#7C5CFF] hover:brightness-105 text-white text-xs font-bold flex items-center justify-center gap-2 disabled:opacity-60 transition shadow-sm"
+                          >
+                            {jdLoading ? (
+                              <Loader2 className="w-4 h-4 animate-spin" />
+                            ) : (
+                              <Target className="w-4 h-4" />
+                            )}
+                            <span>{jdLoading ? "Analyzing Match..." : "Analyze Match"}</span>
+                          </button>
+                          {jdResult && (
+                            <div className="pt-3 border-t border-slate-100 space-y-4">
+                              <div className="flex items-center gap-4 p-4 rounded-2xl bg-[#FAF9FC] border border-slate-100">
+                                <div className="relative w-20 h-20 shrink-0">
+                                  <svg className="w-20 h-20 -rotate-90" viewBox="0 0 80 80">
+                                    <circle
+                                      cx="40"
+                                      cy="40"
+                                      r="34"
+                                      fill="none"
+                                      stroke="#e2e8f0"
+                                      strokeWidth="7"
+                                    />
+                                    <circle
+                                      cx="40"
+                                      cy="40"
+                                      r="34"
+                                      fill="none"
+                                      stroke={
+                                        jdResult.score >= 75
+                                          ? "#10b981"
+                                          : jdResult.score >= 50
+                                            ? "#f59e0b"
+                                            : "#f43f5e"
+                                      }
+                                      strokeWidth="7"
+                                      strokeLinecap="round"
+                                      strokeDasharray={`${2 * Math.PI * 34}`}
+                                      strokeDashoffset={`${2 * Math.PI * 34 * (1 - Math.min(100, Math.max(0, jdResult.score)) / 100)}`}
+                                      className="transition-all duration-700"
+                                    />
+                                  </svg>
+                                  <div className="absolute inset-0 flex flex-col items-center justify-center">
+                                    <span className="text-lg font-extrabold text-[#18152B]">
+                                      {jdResult.score}%
+                                    </span>
+                                    <span className="text-[9px] font-bold uppercase text-slate-400">
+                                      ATS Fit
+                                    </span>
+                                  </div>
+                                </div>
+                                <div className="text-xs text-slate-500 leading-relaxed">
+                                  <div className="font-bold text-[#18152B] text-sm mb-0.5">
+                                    {jdResult.score >= 75
+                                      ? "Strong Match"
+                                      : jdResult.score >= 50
+                                        ? "Moderate Match"
+                                        : "Needs Tailoring"}
+                                  </div>
+                                  Click any missing keyword below to add it directly to your Skills
+                                  section.
+                                </div>
+                              </div>
+                              {jdResult.matchedKeywords?.length > 0 && (
+                                <div>
+                                  <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-700 mb-2">
+                                    Matched Keywords ({jdResult.matchedKeywords.length})
+                                  </div>
+                                  <div className="flex flex-wrap gap-1.5">
+                                    {jdResult.matchedKeywords.map((kw, i) => (
+                                      <span
+                                        key={i}
+                                        className="px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200/70 text-emerald-800 text-[11px] font-semibold"
+                                      >
+                                        ✓ {kw}
+                                      </span>
+                                    ))}
+                                  </div>
+                                </div>
+                              )}
+                              {jdResult.missingKeywords?.length > 0 && (
+                                <div>
+                                  <div className="text-[11px] font-bold uppercase tracking-wider text-rose-700 mb-2">
+                                    Missing High-Impact Keywords
+                                  </div>
+                                  <div className="flex flex-wrap gap-1.5">
+                                    {jdResult.missingKeywords.map((kw, i) => (
+                                      <button
+                                        key={i}
+                                        onClick={() => addKeywordToSkills(kw)}
+                                        className="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-800 text-[11px] font-semibold flex items-center gap-1 transition"
+                                      >
+                                        <Plus className="w-3 h-3" /> {kw}
+                                      </button>
+                                    ))}
+                                  </div>
+                                </div>
+                              )}
+                              {jdResult.recommendations?.length > 0 && (
+                                <div>
+                                  <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2">
+                                    Tailoring Recommendations
+                                  </div>
+                                  <ul className="space-y-2">
+                                    {jdResult.recommendations.map((rec, i) => (
+                                      <li
+                                        key={i}
+                                        className="text-xs text-slate-700 bg-[#F8F7FA] p-2.5 rounded-xl border border-slate-100 flex items-start gap-2"
+                                      >
+                                        <span className="font-bold text-[#5B45FF]">{i + 1}.</span>
+                                        <span>{rec}</span>
+                                      </li>
+                                    ))}
+                                  </ul>
+                                </div>
+                              )}
+                            </div>
+                          )}
                         </div>
                       )}
-                      {jdResult.missingKeywords?.length > 0 && (
-                        <div>
-                          <div className="text-[11px] font-bold uppercase tracking-wider text-rose-700 mb-2">Missing High-Impact Keywords</div>
-                          <div className="flex flex-wrap gap-1.5">
-                            {jdResult.missingKeywords.map((kw, i) => (
-                              <button key={i} onClick={() => addKeywordToSkills(kw)} className="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-800 text-[11px] font-semibold flex items-center gap-1 transition">
-                                <Plus className="w-3 h-3" /> {kw}
+
+                      {aiSubTab === "bullets" && (
+                        <div className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-4">
+                          <div>
+                            <h2 className="text-lg font-extrabold text-[#18152B]">
+                              Bullet Polisher
+                            </h2>
+                            <p className="text-xs text-slate-500 mt-0.5">
+                              Rewrite experience bullets with stronger verbs, quantified impact, and
+                              bolded metrics.
+                            </p>
+                          </div>
+                          <div className="space-y-3">
+                            <div>
+                              <label className="block text-xs font-bold text-[#18152B] mb-1">
+                                Select Experience Entry
+                              </label>
+                              <select
+                                value={selectedEntryKey}
+                                onChange={(e) => {
+                                  setSelectedEntryKey(e.target.value);
+                                  setBulletResult("");
+                                  setBulletUndoSnapshot(null);
+                                }}
+                                className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-xs font-medium focus:outline-none focus:border-[#5B45FF]"
+                              >
+                                {experienceEntries.length === 0 && (
+                                  <option value="">No experience entries found</option>
+                                )}
+                                {experienceEntries.map((e) => (
+                                  <option key={e.key} value={e.key}>
+                                    {e.label}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                              <div>
+                                <label className="block text-xs font-bold text-[#18152B] mb-1">
+                                  Tone
+                                </label>
+                                <select
+                                  value={bulletTone}
+                                  onChange={(e) => setBulletTone(e.target.value)}
+                                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs focus:outline-none focus:border-[#5B45FF]"
+                                >
+                                  <option>Impact & Metrics</option>
+                                  <option>Concise Executive</option>
+                                  <option>ATS Keyword Rich</option>
+                                  <option>Action-Oriented</option>
+                                </select>
+                              </div>
+                              <div>
+                                <label className="block text-xs font-bold text-[#18152B] mb-1">
+                                  Target Role (Optional)
+                                </label>
+                                <input
+                                  type="text"
+                                  value={bulletTargetRole}
+                                  onChange={(e) => setBulletTargetRole(e.target.value)}
+                                  placeholder="e.g. Lead Product Manager"
+                                  className="w-full px-3 py-2 rounded-xl bg-[#F3F2F7] text-xs focus:outline-none focus:ring-2 focus:ring-[#5B45FF]"
+                                />
+                              </div>
+                            </div>
+                          </div>
+                          {bulletError && (
+                            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2">
+                              <AlertCircle className="w-4 h-4 shrink-0" /> {bulletError}
+                            </div>
+                          )}
+                          <button
+                            onClick={runBulletPolisher}
+                            disabled={bulletLoading || experienceEntries.length === 0}
+                            className="w-full py-2.5 rounded-xl bg-linear-to-r from-[#5B45FF] to-[#7C5CFF] hover:brightness-105 text-white text-xs font-bold flex items-center justify-center gap-2 disabled:opacity-60 transition shadow-sm"
+                          >
+                            {bulletLoading ? (
+                              <Loader2 className="w-4 h-4 animate-spin" />
+                            ) : (
+                              <Sparkles className="w-4 h-4" />
+                            )}
+                            <span>
+                              {bulletLoading ? "Rewriting Bullets..." : "Rewrite Bullets"}
+                            </span>
+                          </button>
+                          {bulletResult && (
+                            <div
+                              className="pt-3 border-t border-slate-100 space-y-3"
+                              data-testid="bullet-diff-container"
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-[11px] font-bold text-[#18152B]">
+                                  Review Changes
+                                </span>
+                                <div className="inline-flex rounded-lg bg-[#F3F2F7] p-0.5 border border-slate-200/70">
+                                  <button
+                                    type="button"
+                                    data-testid="bullet-diff-toggle-compare"
+                                    onClick={() => setBulletDiffMode("compare")}
+                                    className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition cursor-pointer ${bulletDiffMode === "compare" ? "bg-white text-[#18152B] shadow-2xs" : "text-slate-500 hover:text-[#18152B]"}`}
+                                  >
+                                    Compare
+                                  </button>
+                                  <button
+                                    type="button"
+                                    data-testid="bullet-diff-toggle-after"
+                                    onClick={() => setBulletDiffMode("after")}
+                                    className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition cursor-pointer ${bulletDiffMode === "after" ? "bg-white text-[#18152B] shadow-2xs" : "text-slate-500 hover:text-[#18152B]"}`}
+                                  >
+                                    After Only
+                                  </button>
+                                </div>
+                              </div>
+
+                              {bulletDiffMode === "compare" && bulletBeforeText.trim() && (
+                                <>
+                                  <div
+                                    className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600 space-y-1.5 leading-relaxed"
+                                    data-testid="bullet-before-card"
+                                  >
+                                    <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                                      Current (Before)
+                                    </div>
+                                    {bulletBeforeText
+                                      .split("\n")
+                                      .filter(Boolean)
+                                      .map((line, i) => (
+                                        <div key={i}>{renderInlineRichText(line)}</div>
+                                      ))}
+                                  </div>
+                                  <div className="flex justify-center">
+                                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#F3F0FF] border border-[#DDD6FE] text-[10px] font-bold text-[#5B45FF]">
+                                      <ArrowDown className="w-3 h-3" /> AI Rewrite
+                                    </span>
+                                  </div>
+                                </>
+                              )}
+
+                              <div
+                                className="p-3.5 rounded-xl bg-[#F3F0FF]/60 border border-[#5B45FF]/25 text-xs text-slate-800 space-y-1.5 leading-relaxed"
+                                data-testid="bullet-after-card"
+                              >
+                                <div className="text-[10px] font-bold uppercase tracking-wider text-[#5B45FF]">
+                                  AI Improved (After)
+                                </div>
+                                {bulletResult
+                                  .split("\n")
+                                  .filter(Boolean)
+                                  .map((line, i) => (
+                                    <div key={i}>{renderInlineRichText(line)}</div>
+                                  ))}
+                              </div>
+
+                              <div className="flex items-center gap-2">
+                                <button
+                                  type="button"
+                                  onClick={applyPolishedBullets}
+                                  className="flex-1 py-2.5 rounded-xl bg-[#F43F7A] hover:bg-[#e12e68] text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition cursor-pointer"
+                                >
+                                  <Check className="w-4 h-4" />{" "}
+                                  {isBulletApplied ? "Applied to Resume" : "Apply to Resume"}
+                                </button>
+                                {isBulletApplied && (
+                                  <button
+                                    type="button"
+                                    data-testid="bullet-undo-btn"
+                                    onClick={undoPolishedBullets}
+                                    className="px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 hover:border-slate-300 text-[#18152B] text-xs font-bold inline-flex items-center gap-1.5 shadow-2xs transition cursor-pointer"
+                                  >
+                                    <Undo2 className="w-3.5 h-3.5" /> Undo
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      {aiSubTab === "summary" && (
+                        <div className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-4">
+                          <div>
+                            <h2 className="text-lg font-extrabold text-[#18152B]">
+                              Summary Generator
+                            </h2>
+                            <p className="text-xs text-slate-500 mt-0.5">
+                              Generate 3 tailored professional summary variations from your actual
+                              resume experience.
+                            </p>
+                          </div>
+                          <input
+                            type="text"
+                            value={summaryFocus}
+                            onChange={(e) => setSummaryFocus(e.target.value)}
+                            placeholder="Optional target role or focus..."
+                            className="w-full px-3.5 py-2.5 rounded-xl bg-[#F3F2F7] text-xs focus:outline-none focus:ring-2 focus:ring-[#5B45FF]"
+                          />
+                          {summaryError && (
+                            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2">
+                              <AlertCircle className="w-4 h-4 shrink-0" /> {summaryError}
+                            </div>
+                          )}
+                          <button
+                            onClick={runSummaryGenerator}
+                            disabled={summaryLoading}
+                            className="w-full py-2.5 rounded-xl bg-linear-to-r from-[#5B45FF] to-[#7C5CFF] hover:brightness-105 text-white text-xs font-bold flex items-center justify-center gap-2 disabled:opacity-60 transition shadow-sm"
+                          >
+                            {summaryLoading ? (
+                              <Loader2 className="w-4 h-4 animate-spin" />
+                            ) : (
+                              <Wand2 className="w-4 h-4" />
+                            )}
+                            <span>
+                              {summaryLoading
+                                ? "Generating Variations..."
+                                : "Generate 3 Variations"}
+                            </span>
+                          </button>
+                          {summaryResults.length > 0 && (
+                            <div className="space-y-3 pt-2">
+                              {summaryResults.map((item, idx) => (
+                                <div
+                                  key={idx}
+                                  className="p-3.5 rounded-xl bg-[#F8F7FA] border border-slate-200/80 space-y-2.5"
+                                >
+                                  <div className="flex items-center justify-between">
+                                    <span className="px-2 py-0.5 rounded-md bg-[#F3F0FF] text-[#5B45FF] text-[10px] font-bold uppercase">
+                                      {item.style}
+                                    </span>
+                                    <button
+                                      onClick={() => applySummaryText(item.text)}
+                                      className="px-3 py-1 rounded-lg bg-[#18152B] hover:bg-[#2c274f] text-white text-[11px] font-semibold transition"
+                                    >
+                                      Apply Summary
+                                    </button>
+                                  </div>
+                                  <p className="text-xs text-slate-700 leading-relaxed">
+                                    {renderInlineRichText(item.text)}
+                                  </p>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      {aiSubTab === "audit" && (
+                        <div className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-4">
+                          <div>
+                            <h2 className="text-lg font-extrabold text-[#18152B]">
+                              Full Resume Audit
+                            </h2>
+                            <p className="text-xs text-slate-500 mt-0.5">
+                              Get an instant hiring-manager grade, strengths, and actionable fixes.
+                            </p>
+                          </div>
+                          {auditError && (
+                            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2">
+                              <AlertCircle className="w-4 h-4 shrink-0" /> {auditError}
+                            </div>
+                          )}
+                          <button
+                            onClick={runResumeAudit}
+                            disabled={auditLoading}
+                            className="w-full py-2.5 rounded-xl bg-linear-to-r from-[#5B45FF] to-[#7C5CFF] hover:brightness-105 text-white text-xs font-bold flex items-center justify-center gap-2 disabled:opacity-60 transition shadow-sm"
+                          >
+                            {auditLoading ? (
+                              <Loader2 className="w-4 h-4 animate-spin" />
+                            ) : (
+                              <ClipboardCheck className="w-4 h-4" />
+                            )}
+                            <span>
+                              {auditLoading ? "Auditing Resume..." : "Run Full Resume Audit"}
+                            </span>
+                          </button>
+                          {auditResult && (
+                            <div className="pt-3 border-t border-slate-100 space-y-4">
+                              <div className="flex items-center gap-4 p-4 rounded-2xl bg-[#FAF9FC] border border-slate-100">
+                                <div className="w-14 h-14 rounded-2xl bg-[#18152B] text-white font-extrabold text-2xl flex items-center justify-center shrink-0">
+                                  {auditResult.grade}
+                                </div>
+                                <p className="text-xs text-slate-700 leading-relaxed">
+                                  {auditResult.verdict}
+                                </p>
+                              </div>
+                              <div>
+                                <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-700 mb-2">
+                                  Strengths
+                                </div>
+                                <ul className="space-y-1.5">
+                                  {(auditResult.strengths || []).map((st, i) => (
+                                    <li
+                                      key={i}
+                                      className="text-xs text-slate-700 flex items-start gap-2"
+                                    >
+                                      <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                                      <span>{st}</span>
+                                    </li>
+                                  ))}
+                                </ul>
+                              </div>
+                              <div>
+                                <div className="text-[11px] font-bold uppercase tracking-wider text-amber-700 mb-2">
+                                  Actionable Fixes
+                                </div>
+                                <ul className="space-y-1.5">
+                                  {(auditResult.fixes || []).map((fx, i) => (
+                                    <li
+                                      key={i}
+                                      className="text-xs text-slate-700 bg-amber-50/70 border border-amber-200/60 p-2.5 rounded-xl"
+                                    >
+                                      {fx}
+                                    </li>
+                                  ))}
+                                </ul>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      {aiSubTab === "cover-letter" && (
+                        <div className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-4">
+                          <div>
+                            <h2 className="text-lg font-extrabold text-[#18152B]">
+                              Cover Letter & Outreach
+                            </h2>
+                            <p className="text-xs text-slate-500 mt-0.5">
+                              Generate a tailored cover letter or a short LinkedIn/email note
+                              matched to your resume.
+                            </p>
+                          </div>
+                          <div className="grid grid-cols-2 gap-2">
+                            {[
+                              { id: "full", label: "Full Cover Letter" },
+                              { id: "short", label: "LinkedIn / Email Note" },
+                            ].map((m) => (
+                              <button
+                                key={m.id}
+                                onClick={() => setCoverMode(m.id)}
+                                className={`py-2 rounded-xl border-2 text-xs font-semibold transition ${coverMode === m.id ? "border-[#5B45FF] bg-[#F3F0FF] text-[#5B45FF]" : "border-slate-200 text-slate-600"}`}
+                              >
+                                {m.label}
                               </button>
                             ))}
                           </div>
-                        </div>
-                      )}
-                      {jdResult.recommendations?.length > 0 && (
-                        <div>
-                          <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2">Tailoring Recommendations</div>
-                          <ul className="space-y-2">
-                            {jdResult.recommendations.map((rec, i) => (
-                              <li key={i} className="text-xs text-slate-700 bg-[#F8F7FA] p-2.5 rounded-xl border border-slate-100 flex items-start gap-2">
-                                <span className="font-bold text-[#5B45FF]">{i + 1}.</span>
-                                <span>{rec}</span>
-                              </li>
-                            ))}
-                          </ul>
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {aiSubTab === 'bullets' && (
-                <div className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-4">
-                  <div>
-                    <h2 className="text-lg font-extrabold text-[#18152B]">Bullet Polisher</h2>
-                    <p className="text-xs text-slate-500 mt-0.5">Rewrite experience bullets with stronger verbs, quantified impact, and bolded metrics.</p>
-                  </div>
-                  <div className="space-y-3">
-                    <div>
-                      <label className="block text-xs font-bold text-[#18152B] mb-1">Select Experience Entry</label>
-                      <select value={selectedEntryKey} onChange={(e) => { setSelectedEntryKey(e.target.value); setBulletResult(''); setBulletUndoSnapshot(null); }} className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-xs font-medium focus:outline-none focus:border-[#5B45FF]">
-                        {experienceEntries.length === 0 && <option value="">No experience entries found</option>}
-                        {experienceEntries.map((e) => <option key={e.key} value={e.key}>{e.label}</option>)}
-                      </select>
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                      <div>
-                        <label className="block text-xs font-bold text-[#18152B] mb-1">Tone</label>
-                        <select value={bulletTone} onChange={(e) => setBulletTone(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs focus:outline-none focus:border-[#5B45FF]">
-                          <option>Impact & Metrics</option>
-                          <option>Concise Executive</option>
-                          <option>ATS Keyword Rich</option>
-                          <option>Action-Oriented</option>
-                        </select>
-                      </div>
-                      <div>
-                        <label className="block text-xs font-bold text-[#18152B] mb-1">Target Role (Optional)</label>
-                        <input type="text" value={bulletTargetRole} onChange={(e) => setBulletTargetRole(e.target.value)} placeholder="e.g. Lead Product Manager" className="w-full px-3 py-2 rounded-xl bg-[#F3F2F7] text-xs focus:outline-none focus:ring-2 focus:ring-[#5B45FF]" />
-                      </div>
-                    </div>
-                  </div>
-                  {bulletError && <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2"><AlertCircle className="w-4 h-4 shrink-0" /> {bulletError}</div>}
-                  <button onClick={runBulletPolisher} disabled={bulletLoading || experienceEntries.length === 0} className="w-full py-2.5 rounded-xl bg-linear-to-r from-[#5B45FF] to-[#7C5CFF] hover:brightness-105 text-white text-xs font-bold flex items-center justify-center gap-2 disabled:opacity-60 transition shadow-sm">
-                    {bulletLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
-                    <span>{bulletLoading ? 'Rewriting Bullets...' : 'Rewrite Bullets'}</span>
-                  </button>
-                  {bulletResult && (
-                    <div className="pt-3 border-t border-slate-100 space-y-3" data-testid="bullet-diff-container">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-[11px] font-bold text-[#18152B]">Review Changes</span>
-                        <div className="inline-flex rounded-lg bg-[#F3F2F7] p-0.5 border border-slate-200/70">
+                          <input
+                            type="text"
+                            value={coverCompany}
+                            onChange={(e) => setCoverCompany(e.target.value)}
+                            placeholder="Target Company Name (e.g. Stripe)"
+                            className="w-full px-3.5 py-2.5 rounded-xl bg-[#F3F2F7] text-xs focus:outline-none focus:ring-2 focus:ring-[#5B45FF]"
+                          />
+                          <textarea
+                            rows={4}
+                            value={coverJd}
+                            onChange={(e) => setCoverJd(e.target.value)}
+                            placeholder="Paste Job Description or role details..."
+                            className="w-full px-3.5 py-2.5 rounded-xl bg-[#F3F2F7] text-xs leading-relaxed focus:outline-none focus:ring-2 focus:ring-[#5B45FF]"
+                          />
+                          {coverError && (
+                            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2">
+                              <AlertCircle className="w-4 h-4 shrink-0" /> {coverError}
+                            </div>
+                          )}
                           <button
-                            type="button"
-                            data-testid="bullet-diff-toggle-compare"
-                            onClick={() => setBulletDiffMode('compare')}
-                            className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition cursor-pointer ${bulletDiffMode === 'compare' ? 'bg-white text-[#18152B] shadow-2xs' : 'text-slate-500 hover:text-[#18152B]'}`}
+                            onClick={runCoverLetter}
+                            disabled={coverLoading}
+                            className="w-full py-2.5 rounded-xl bg-linear-to-r from-[#5B45FF] to-[#7C5CFF] hover:brightness-105 text-white text-xs font-bold flex items-center justify-center gap-2 disabled:opacity-60 transition shadow-sm"
                           >
-                            Compare
-                          </button>
-                          <button
-                            type="button"
-                            data-testid="bullet-diff-toggle-after"
-                            onClick={() => setBulletDiffMode('after')}
-                            className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition cursor-pointer ${bulletDiffMode === 'after' ? 'bg-white text-[#18152B] shadow-2xs' : 'text-slate-500 hover:text-[#18152B]'}`}
-                          >
-                            After Only
-                          </button>
-                        </div>
-                      </div>
-
-                      {bulletDiffMode === 'compare' && bulletBeforeText.trim() && (
-                        <>
-                          <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600 space-y-1.5 leading-relaxed" data-testid="bullet-before-card">
-                            <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Current (Before)</div>
-                            {bulletBeforeText.split('\n').filter(Boolean).map((line, i) => <div key={i}>{renderInlineRichText(line)}</div>)}
-                          </div>
-                          <div className="flex justify-center">
-                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#F3F0FF] border border-[#DDD6FE] text-[10px] font-bold text-[#5B45FF]">
-                              <ArrowDown className="w-3 h-3" /> AI Rewrite
+                            {coverLoading ? (
+                              <Loader2 className="w-4 h-4 animate-spin" />
+                            ) : (
+                              <MailPlus className="w-4 h-4" />
+                            )}
+                            <span>
+                              {coverLoading
+                                ? "Writing..."
+                                : coverMode === "full"
+                                  ? "Generate Cover Letter"
+                                  : "Generate Outreach Note"}
                             </span>
-                          </div>
-                        </>
-                      )}
-
-                      <div className="p-3.5 rounded-xl bg-[#F3F0FF]/60 border border-[#5B45FF]/25 text-xs text-slate-800 space-y-1.5 leading-relaxed" data-testid="bullet-after-card">
-                        <div className="text-[10px] font-bold uppercase tracking-wider text-[#5B45FF]">AI Improved (After)</div>
-                        {bulletResult.split('\n').filter(Boolean).map((line, i) => <div key={i}>{renderInlineRichText(line)}</div>)}
-                      </div>
-
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={applyPolishedBullets}
-                          className="flex-1 py-2.5 rounded-xl bg-[#F43F7A] hover:bg-[#e12e68] text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition cursor-pointer"
-                        >
-                          <Check className="w-4 h-4" /> {isBulletApplied ? 'Applied to Resume' : 'Apply to Resume'}
-                        </button>
-                        {isBulletApplied && (
-                          <button
-                            type="button"
-                            data-testid="bullet-undo-btn"
-                            onClick={undoPolishedBullets}
-                            className="px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 hover:border-slate-300 text-[#18152B] text-xs font-bold inline-flex items-center gap-1.5 shadow-2xs transition cursor-pointer"
-                          >
-                            <Undo2 className="w-3.5 h-3.5" /> Undo
                           </button>
-                        )}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {aiSubTab === 'summary' && (
-                <div className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-4">
-                  <div>
-                    <h2 className="text-lg font-extrabold text-[#18152B]">Summary Generator</h2>
-                    <p className="text-xs text-slate-500 mt-0.5">Generate 3 tailored professional summary variations from your actual resume experience.</p>
-                  </div>
-                  <input type="text" value={summaryFocus} onChange={(e) => setSummaryFocus(e.target.value)} placeholder="Optional target role or focus..." className="w-full px-3.5 py-2.5 rounded-xl bg-[#F3F2F7] text-xs focus:outline-none focus:ring-2 focus:ring-[#5B45FF]" />
-                  {summaryError && <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2"><AlertCircle className="w-4 h-4 shrink-0" /> {summaryError}</div>}
-                  <button onClick={runSummaryGenerator} disabled={summaryLoading} className="w-full py-2.5 rounded-xl bg-linear-to-r from-[#5B45FF] to-[#7C5CFF] hover:brightness-105 text-white text-xs font-bold flex items-center justify-center gap-2 disabled:opacity-60 transition shadow-sm">
-                    {summaryLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Wand2 className="w-4 h-4" />}
-                    <span>{summaryLoading ? 'Generating Variations...' : 'Generate 3 Variations'}</span>
-                  </button>
-                  {summaryResults.length > 0 && (
-                    <div className="space-y-3 pt-2">
-                      {summaryResults.map((item, idx) => (
-                        <div key={idx} className="p-3.5 rounded-xl bg-[#F8F7FA] border border-slate-200/80 space-y-2.5">
-                          <div className="flex items-center justify-between">
-                            <span className="px-2 py-0.5 rounded-md bg-[#F3F0FF] text-[#5B45FF] text-[10px] font-bold uppercase">{item.style}</span>
-                            <button onClick={() => applySummaryText(item.text)} className="px-3 py-1 rounded-lg bg-[#18152B] hover:bg-[#2c274f] text-white text-[11px] font-semibold transition">
-                              Apply Summary
-                            </button>
-                          </div>
-                          <p className="text-xs text-slate-700 leading-relaxed">{renderInlineRichText(item.text)}</p>
+                          {coverResult && (
+                            <div className="pt-3 border-t border-slate-100 space-y-2.5">
+                              <div className="flex items-center justify-between">
+                                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                                  Generated Copy
+                                </span>
+                                <button
+                                  onClick={() => {
+                                    navigator.clipboard?.writeText(coverResult);
+                                    setCopiedCover(true);
+                                    showToast("Copied to clipboard!");
+                                    setTimeout(() => setCopiedCover(false), 2000);
+                                  }}
+                                  className="px-3 py-1 rounded-lg bg-[#18152B] text-white text-[11px] font-semibold flex items-center gap-1.5"
+                                >
+                                  {copiedCover ? (
+                                    <Check className="w-3.5 h-3.5" />
+                                  ) : (
+                                    <Copy className="w-3.5 h-3.5" />
+                                  )}
+                                  <span>{copiedCover ? "Copied" : "Copy"}</span>
+                                </button>
+                              </div>
+                              <textarea
+                                rows={8}
+                                value={coverResult}
+                                onChange={(e) => setCoverResult(e.target.value)}
+                                className="w-full p-3.5 rounded-xl bg-[#F8F7FA] border border-slate-200 text-xs leading-relaxed text-slate-800 focus:outline-none focus:border-[#5B45FF]"
+                              />
+                            </div>
+                          )}
                         </div>
-                      ))}
-                    </div>
+                      )}
+                    </>
                   )}
-                </div>
-              )}
-
-              {aiSubTab === 'audit' && (
-                <div className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-4">
-                  <div>
-                    <h2 className="text-lg font-extrabold text-[#18152B]">Full Resume Audit</h2>
-                    <p className="text-xs text-slate-500 mt-0.5">Get an instant hiring-manager grade, strengths, and actionable fixes.</p>
-                  </div>
-                  {auditError && <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2"><AlertCircle className="w-4 h-4 shrink-0" /> {auditError}</div>}
-                  <button onClick={runResumeAudit} disabled={auditLoading} className="w-full py-2.5 rounded-xl bg-linear-to-r from-[#5B45FF] to-[#7C5CFF] hover:brightness-105 text-white text-xs font-bold flex items-center justify-center gap-2 disabled:opacity-60 transition shadow-sm">
-                    {auditLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <ClipboardCheck className="w-4 h-4" />}
-                    <span>{auditLoading ? 'Auditing Resume...' : 'Run Full Resume Audit'}</span>
-                  </button>
-                  {auditResult && (
-                    <div className="pt-3 border-t border-slate-100 space-y-4">
-                      <div className="flex items-center gap-4 p-4 rounded-2xl bg-[#FAF9FC] border border-slate-100">
-                        <div className="w-14 h-14 rounded-2xl bg-[#18152B] text-white font-extrabold text-2xl flex items-center justify-center shrink-0">{auditResult.grade}</div>
-                        <p className="text-xs text-slate-700 leading-relaxed">{auditResult.verdict}</p>
-                      </div>
-                      <div>
-                        <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-700 mb-2">Strengths</div>
-                        <ul className="space-y-1.5">
-                          {(auditResult.strengths || []).map((st, i) => (
-                            <li key={i} className="text-xs text-slate-700 flex items-start gap-2">
-                              <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                              <span>{st}</span>
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                      <div>
-                        <div className="text-[11px] font-bold uppercase tracking-wider text-amber-700 mb-2">Actionable Fixes</div>
-                        <ul className="space-y-1.5">
-                          {(auditResult.fixes || []).map((fx, i) => (
-                            <li key={i} className="text-xs text-slate-700 bg-amber-50/70 border border-amber-200/60 p-2.5 rounded-xl">{fx}</li>
-                          ))}
-                        </ul>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {aiSubTab === 'cover-letter' && (
-                <div className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-4">
-                  <div>
-                    <h2 className="text-lg font-extrabold text-[#18152B]">Cover Letter & Outreach</h2>
-                    <p className="text-xs text-slate-500 mt-0.5">Generate a tailored cover letter or a short LinkedIn/email note matched to your resume.</p>
-                  </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    {[{ id: 'full', label: 'Full Cover Letter' }, { id: 'short', label: 'LinkedIn / Email Note' }].map((m) => (
-                      <button key={m.id} onClick={() => setCoverMode(m.id)} className={`py-2 rounded-xl border-2 text-xs font-semibold transition ${coverMode === m.id ? 'border-[#5B45FF] bg-[#F3F0FF] text-[#5B45FF]' : 'border-slate-200 text-slate-600'}`}>
-                        {m.label}
-                      </button>
-                    ))}
-                  </div>
-                  <input type="text" value={coverCompany} onChange={(e) => setCoverCompany(e.target.value)} placeholder="Target Company Name (e.g. Stripe)" className="w-full px-3.5 py-2.5 rounded-xl bg-[#F3F2F7] text-xs focus:outline-none focus:ring-2 focus:ring-[#5B45FF]" />
-                  <textarea rows={4} value={coverJd} onChange={(e) => setCoverJd(e.target.value)} placeholder="Paste Job Description or role details..." className="w-full px-3.5 py-2.5 rounded-xl bg-[#F3F2F7] text-xs leading-relaxed focus:outline-none focus:ring-2 focus:ring-[#5B45FF]" />
-                  {coverError && <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2"><AlertCircle className="w-4 h-4 shrink-0" /> {coverError}</div>}
-                  <button onClick={runCoverLetter} disabled={coverLoading} className="w-full py-2.5 rounded-xl bg-linear-to-r from-[#5B45FF] to-[#7C5CFF] hover:brightness-105 text-white text-xs font-bold flex items-center justify-center gap-2 disabled:opacity-60 transition shadow-sm">
-                    {coverLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <MailPlus className="w-4 h-4" />}
-                    <span>{coverLoading ? 'Writing...' : coverMode === 'full' ? 'Generate Cover Letter' : 'Generate Outreach Note'}</span>
-                  </button>
-                  {coverResult && (
-                    <div className="pt-3 border-t border-slate-100 space-y-2.5">
-                      <div className="flex items-center justify-between">
-                        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Generated Copy</span>
-                        <button
-                          onClick={() => {
-                            navigator.clipboard?.writeText(coverResult);
-                            setCopiedCover(true);
-                            showToast('Copied to clipboard!');
-                            setTimeout(() => setCopiedCover(false), 2000);
-                          }}
-                          className="px-3 py-1 rounded-lg bg-[#18152B] text-white text-[11px] font-semibold flex items-center gap-1.5"
-                        >
-                          {copiedCover ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                          <span>{copiedCover ? 'Copied' : 'Copy'}</span>
-                        </button>
-                      </div>
-                      <textarea rows={8} value={coverResult} onChange={(e) => setCoverResult(e.target.value)} className="w-full p-3.5 rounded-xl bg-[#F8F7FA] border border-slate-200 text-xs leading-relaxed text-slate-800 focus:outline-none focus:border-[#5B45FF]" />
-                    </div>
-                  )}
-                </div>
-              )}
-                </>
-              )}
-            </aside>
-            );
-          })()}
+                </aside>
+              );
+            })()}
 
           {/* STICKY LIVE RESUME PREVIEW (Desktop lg+ only; mobile uses MobilePreviewModal on demand) */}
-          <main ref={previewPaneRef} id="print-container" className="hidden lg:flex flex-1 min-h-0 min-w-0 bg-[#F3EFEA] overflow-auto overscroll-contain thin-scroll p-4 sm:p-6 flex-col items-center relative print:block print:bg-white">
+          <main
+            ref={previewPaneRef}
+            id="print-container"
+            className="hidden lg:flex flex-1 min-h-0 min-w-0 bg-[#F3EFEA] overflow-auto overscroll-contain thin-scroll p-4 sm:p-6 flex-col items-center relative print:block print:bg-white"
+          >
             <div className="no-print sticky top-0 z-20 mb-4 bg-white/95 backdrop-blur border border-slate-200 shadow-xs rounded-full px-3 py-1.5 flex items-center gap-2 text-xs font-semibold text-slate-700">
               <button
                 type="button"
@@ -5224,7 +7272,7 @@ function ResumeFlowStudio() {
                   const next = computeFitZoom();
                   if (next !== null) setZoom(next);
                 }}
-                className={`px-2 py-0.5 rounded transition ${isAutoFit ? 'bg-[#F3F0FF] text-[#5B45FF]' : 'hover:bg-slate-100 text-slate-600'}`}
+                className={`px-2 py-0.5 rounded transition ${isAutoFit ? "bg-[#F3F0FF] text-[#5B45FF]" : "hover:bg-slate-100 text-slate-600"}`}
               >
                 Fit
               </button>
@@ -5243,7 +7291,7 @@ function ResumeFlowStudio() {
               className="pb-20 flex justify-center w-full print:block print:pb-0 cursor-zoom-in"
               title="Click to expand full-screen preview"
               onClick={(e) => {
-                if (e.target instanceof Element && e.target.closest('a, button')) return;
+                if (e.target instanceof Element && e.target.closest("a, button")) return;
                 setDesktopLightboxOpen(true);
               }}
             >
@@ -5279,7 +7327,7 @@ function ResumeFlowStudio() {
       )}
 
       {/* MOBILE FULL-SCREEN RESUME PREVIEW MODAL (mounts ResumePreview only while open) */}
-      {view !== 'overview' && mobilePreviewOpen && (
+      {view !== "overview" && mobilePreviewOpen && (
         <MobilePreviewModal
           open={mobilePreviewOpen}
           onOpenChange={setMobilePreviewOpen}
@@ -5322,11 +7370,11 @@ function ResumeFlowStudio() {
         <div className="px-4 sm:px-6 lg:px-8 py-3 border-b border-slate-200/70 dark:border-border bg-[#F6F5F8] dark:bg-background shrink-0 overflow-x-auto no-scrollbar">
           <div className="flex items-center gap-2 min-w-max sm:flex-wrap sm:min-w-0">
             {[
-              { id: 'All Templates', icon: null },
-              { id: 'Popular', icon: Star },
-              { id: 'Simple', icon: Briefcase },
-              { id: 'Modern', icon: Layers },
-              { id: 'Creative', icon: Palette },
+              { id: "All Templates", icon: null },
+              { id: "Popular", icon: Star },
+              { id: "Simple", icon: Briefcase },
+              { id: "Modern", icon: Layers },
+              { id: "Creative", icon: Palette },
             ].map((cat) => {
               const Icon = cat.icon;
               const active = templateFilter === cat.id;
@@ -5336,7 +7384,9 @@ function ResumeFlowStudio() {
                   type="button"
                   onClick={() => setTemplateFilter(cat.id)}
                   className={`min-h-[40px] px-4 py-2 rounded-full text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition border cursor-pointer ${
-                    active ? 'bg-white border-[#5B45FF] text-[#18152B] shadow-xs ring-2 ring-[#5B45FF]/15' : 'bg-white/70 border-slate-200/90 text-slate-600 hover:bg-white hover:text-[#18152B]'
+                    active
+                      ? "bg-white border-[#5B45FF] text-[#18152B] shadow-xs ring-2 ring-[#5B45FF]/15"
+                      : "bg-white/70 border-slate-200/90 text-slate-600 hover:bg-white hover:text-[#18152B]"
                   }`}
                 >
                   {Icon && <Icon className="w-3.5 h-3.5 text-slate-500" />}
@@ -5349,7 +7399,9 @@ function ResumeFlowStudio() {
 
         <div className="flex-1 overflow-y-auto overscroll-contain thin-scroll p-4 sm:p-6 lg:p-8 pb-safe">
           <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
-            {DESIGN_TEMPLATES.filter((t) => templateFilter === 'All Templates' || t.categories.includes(templateFilter)).map((tpl) => {
+            {DESIGN_TEMPLATES.filter(
+              (t) => templateFilter === "All Templates" || t.categories.includes(templateFilter),
+            ).map((tpl) => {
               const isSelected = c.template === tpl.id;
               return (
                 <button
@@ -5358,19 +7410,7 @@ function ResumeFlowStudio() {
                   onClick={() => {
                     updateActiveResume((r) => ({
                       ...r,
-                      customize: {
-                        ...r.customize,
-                        ...tpl.patch,
-                        layout: { ...r.customize.layout, ...tpl.patch.layout },
-                        font: { ...r.customize.font, ...tpl.patch.font },
-                        fontSize: { ...r.customize.fontSize, ...tpl.patch.fontSize },
-                        spacing: { ...r.customize.spacing, ...tpl.patch.spacing },
-                        colors: { ...r.customize.colors, ...tpl.patch.colors },
-                        headings: { ...r.customize.headings, ...tpl.patch.headings },
-                        entries: normalizeEntryLayoutConfig({ ...r.customize.entries, ...tpl.patch.entries }),
-                        header: { ...r.customize.header, ...tpl.patch.header },
-                        photo: { ...r.customize.photo, ...tpl.patch.photo },
-                      },
+                      customize: applyTemplatePatch(r.customize, tpl.patch),
                     }));
                     setTemplateModalOpen(false);
                     showToast(`Applied ${tpl.name} template (Cmd/Ctrl+Z to undo)`);
@@ -5379,7 +7419,9 @@ function ResumeFlowStudio() {
                 >
                   <div
                     className={`relative w-full rounded-xl overflow-hidden bg-white shadow-sm group-hover:shadow-xl group-hover:-translate-y-0.5 transition duration-200 border-2 ${
-                      isSelected ? 'border-[#5B45FF] ring-4 ring-[#5B45FF]/15' : 'border-slate-200/80 group-hover:border-[#5B45FF]/50'
+                      isSelected
+                        ? "border-[#5B45FF] ring-4 ring-[#5B45FF]/15"
+                        : "border-slate-200/80 group-hover:border-[#5B45FF]/50"
                     }`}
                   >
                     <TemplateMiniPreview template={tpl} />
@@ -5389,7 +7431,9 @@ function ResumeFlowStudio() {
                       </span>
                     )}
                   </div>
-                  <span className={`text-xs font-extrabold tracking-wide uppercase px-0.5 ${isSelected ? 'text-[#5B45FF]' : 'text-[#18152B] dark:text-foreground'}`}>
+                  <span
+                    className={`text-xs font-extrabold tracking-wide uppercase px-0.5 ${isSelected ? "text-[#5B45FF]" : "text-[#18152B] dark:text-foreground"}`}
+                  >
                     {tpl.name}
                   </span>
                 </button>
@@ -5423,23 +7467,41 @@ function ResumeFlowStudio() {
           value={renameDraft}
           onChange={(e) => setRenameDraft(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' && renameDraft.trim()) {
-              setResumes((prev) => prev.map((r) => (r.id === renamingId ? { ...r, name: renameDraft.trim(), updatedAt: new Date().toISOString() } : r)));
+            if (e.key === "Enter" && renameDraft.trim()) {
+              setResumes((prev) =>
+                prev.map((r) =>
+                  r.id === renamingId
+                    ? { ...r, name: renameDraft.trim(), updatedAt: new Date().toISOString() }
+                    : r,
+                ),
+              );
               setRenamingId(null);
-              showToast('Resume renamed');
+              showToast("Resume renamed");
             }
           }}
           className="w-full px-3.5 py-3 rounded-xl bg-[#F3F2F7] dark:bg-muted text-base sm:text-sm focus:outline-hidden focus:ring-2 focus:ring-[#5B45FF]"
         />
         <div className="flex justify-end gap-2">
-          <button type="button" onClick={() => setRenamingId(null)} className="touch-target px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer">Cancel</button>
+          <button
+            type="button"
+            onClick={() => setRenamingId(null)}
+            className="touch-target px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer"
+          >
+            Cancel
+          </button>
           <button
             type="button"
             onClick={() => {
               if (!renameDraft.trim()) return;
-              setResumes((prev) => prev.map((r) => (r.id === renamingId ? { ...r, name: renameDraft.trim(), updatedAt: new Date().toISOString() } : r)));
+              setResumes((prev) =>
+                prev.map((r) =>
+                  r.id === renamingId
+                    ? { ...r, name: renameDraft.trim(), updatedAt: new Date().toISOString() }
+                    : r,
+                ),
+              );
               setRenamingId(null);
-              showToast('Resume renamed');
+              showToast("Resume renamed");
             }}
             className="touch-target px-5 py-2.5 rounded-xl text-sm font-semibold bg-[#5B45FF] text-white hover:brightness-105 cursor-pointer"
           >
@@ -5452,20 +7514,35 @@ function ResumeFlowStudio() {
       <ResponsiveModal
         open={Boolean(confirmState)}
         onOpenChange={(next) => !next && setConfirmState(null)}
-        title={confirmState?.title || 'Confirm action'}
+        title={confirmState?.title || "Confirm action"}
         variant="dialog"
         contentClassName="p-5 space-y-5"
       >
         <p className="text-sm text-muted-foreground">{confirmState?.message}</p>
         <div className="flex justify-end gap-2">
-          <button type="button" onClick={() => setConfirmState(null)} className="touch-target px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer">Cancel</button>
-          <button type="button" onClick={() => confirmState?.onConfirm?.()} className="touch-target px-4 py-2.5 rounded-xl text-sm font-semibold bg-rose-600 text-white hover:bg-rose-700 cursor-pointer">{confirmState?.confirmLabel || 'Confirm'}</button>
+          <button
+            type="button"
+            onClick={() => setConfirmState(null)}
+            className="touch-target px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            onClick={() => confirmState?.onConfirm?.()}
+            className="touch-target px-4 py-2.5 rounded-xl text-sm font-semibold bg-rose-600 text-white hover:bg-rose-700 cursor-pointer"
+          >
+            {confirmState?.confirmLabel || "Confirm"}
+          </button>
         </div>
       </ResponsiveModal>
 
       {/* TOAST */}
       {toast && (
-        <div role="status" className="no-print fixed bottom-5 right-5 z-[60] max-w-sm bg-[#18152B] text-white text-xs font-semibold px-4 py-2.5 rounded-xl shadow-lg">
+        <div
+          role="status"
+          className="no-print fixed bottom-5 right-5 z-[60] max-w-sm bg-[#18152B] text-white text-xs font-semibold px-4 py-2.5 rounded-xl shadow-lg"
+        >
           {toast}
         </div>
       )}

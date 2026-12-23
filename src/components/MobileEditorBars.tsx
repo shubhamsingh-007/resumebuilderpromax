@@ -380,7 +380,9 @@ export function MobileEditorBars({
         >
           <Download className="w-4 h-4 text-[#5B45FF] shrink-0 mt-0.5" />
           <div>
-            <div className="text-sm font-bold text-[#18152B] dark:text-foreground">Download as PDF</div>
+            <div className="text-sm font-bold text-[#18152B] dark:text-foreground">
+              Download as PDF
+            </div>
             <div className="text-xs text-slate-500">Save as PDF via print dialog</div>
           </div>
         </button>
@@ -395,7 +397,9 @@ export function MobileEditorBars({
         >
           <FileText className="w-4 h-4 text-[#2563EB] shrink-0 mt-0.5" />
           <div>
-            <div className="text-sm font-bold text-[#18152B] dark:text-foreground">Download as Word (.docx)</div>
+            <div className="text-sm font-bold text-[#18152B] dark:text-foreground">
+              Download as Word (.docx)
+            </div>
             <div className="text-xs text-slate-500">Editable, ATS-safe Word document</div>
           </div>
         </button>

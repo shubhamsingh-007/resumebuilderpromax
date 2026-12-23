@@ -6,12 +6,7 @@
  */
 
 export type ByokProvider =
-  | "gemini"
-  | "openai"
-  | "anthropic"
-  | "openrouter"
-  | "cloudflare"
-  | "custom";
+  "gemini" | "openai" | "anthropic" | "openrouter" | "cloudflare" | "custom";
 
 export interface ByokConfig {
   provider: ByokProvider;
@@ -117,7 +112,10 @@ export const BYOK_PROVIDERS: ProviderPreset[] = [
     shortLabel: "Cloudflare AI",
     defaultModel: "@cf/meta/llama-4-scout-17b-16e-instruct",
     models: [
-      { value: "@cf/meta/llama-4-scout-17b-16e-instruct", label: "Llama 4 Scout 17B 16E (Recommended)" },
+      {
+        value: "@cf/meta/llama-4-scout-17b-16e-instruct",
+        label: "Llama 4 Scout 17B 16E (Recommended)",
+      },
       { value: "@cf/qwen/qwen3.8-27b", label: "Qwen 3.8 27B" },
       { value: "@cf/meta/llama-3.3-70b-instruct-fp8-fast", label: "Llama 3.3 70B Instruct (Fast)" },
       { value: "@cf/mistralai/mistral-small-3.1-24b-instruct", label: "Mistral Small 3.1 24B" },
@@ -129,7 +127,8 @@ export const BYOK_PROVIDERS: ProviderPreset[] = [
     needsAccountId: true,
     optionalBaseUrl: true,
     baseUrlPlaceholder: "https://your-worker.workers.dev/v1 (optional wrapper/gateway URL)",
-    helpText: "Enter Account ID + API Token for Cloudflare Workers AI, or paste your own Cloudflare Worker / AI Gateway OpenAI-compatible wrapper URL.",
+    helpText:
+      "Enter Account ID + API Token for Cloudflare Workers AI, or paste your own Cloudflare Worker / AI Gateway OpenAI-compatible wrapper URL.",
   },
   {
     id: "custom",
@@ -221,7 +220,10 @@ export function loadByokConfig(): ByokConfig {
         ? (parsed.provider as ByokProvider)
         : "gemini";
       const preset = getProviderPreset(provider);
-      const savedModel = typeof parsed.model === "string" && parsed.model.trim() ? parsed.model.trim() : preset.defaultModel;
+      const savedModel =
+        typeof parsed.model === "string" && parsed.model.trim()
+          ? parsed.model.trim()
+          : preset.defaultModel;
       return {
         provider,
         apiKey: typeof parsed.apiKey === "string" ? parsed.apiKey : "",
@@ -320,7 +322,11 @@ function buildChatCompletionsUrl(baseUrl: string): string {
  * Extracts a clean, human-readable error message from JSON or plain-text API error payloads
  * across Gemini, OpenAI, Anthropic, OpenRouter, Cloudflare Workers AI, and custom endpoints.
  */
-export function formatProviderApiError(providerLabel: string, status: number, rawBody: string): string {
+export function formatProviderApiError(
+  providerLabel: string,
+  status: number,
+  rawBody: string,
+): string {
   const trimmed = rawBody.trim();
   let detail = "";
 
@@ -329,7 +335,11 @@ export function formatProviderApiError(providerLabel: string, status: number, ra
       const parsed = JSON.parse(trimmed) as Record<string, unknown>;
       const errObj = parsed["error"];
       const errsArr = parsed["errors"];
-      if (errObj && typeof errObj === "object" && typeof (errObj as Record<string, unknown>)["message"] === "string") {
+      if (
+        errObj &&
+        typeof errObj === "object" &&
+        typeof (errObj as Record<string, unknown>)["message"] === "string"
+      ) {
         detail = String((errObj as Record<string, unknown>)["message"]).trim();
       } else if (typeof errObj === "string" && errObj.trim()) {
         detail = errObj.trim();
@@ -601,7 +611,7 @@ export async function testByokConnection(
 
 export const IMPORT_RESUME_AI_SYSTEM_PROMPT =
   'You convert the plain text of a resume file into structured JSON data. Copy facts exactly as written; never invent or embellish. Leave unknown fields as "". ' +
-  'Return a JSON object with keys: fullName, title, email, phone, location, linkedin, website, summary, sections. ' +
-  'Each item in sections has: kind (one of experience, education, skills, languages, interests, certifications, projects, courses, awards, organisations, publications, references, declaration, custom), title, entries (array of {heading, subheading, location, startDate, endDate, current, description}), and groups (array of {name, items}). ' +
-  'For skills, languages, and interests populate groups and leave entries as []. For all other kinds populate entries and leave groups as []. ' +
+  "Return a JSON object with keys: fullName, title, email, phone, location, linkedin, website, summary, sections. " +
+  "Each item in sections has: kind (one of experience, education, skills, languages, interests, certifications, projects, courses, awards, organisations, publications, references, declaration, custom), title, entries (array of {heading, subheading, location, startDate, endDate, current, description}), and groups (array of {name, items}). " +
+  "For skills, languages, and interests populate groups and leave entries as []. For all other kinds populate entries and leave groups as []. " +
   'Format dates as YYYY-MM or YYYY, set current: true and endDate: "" when ongoing, and format description bullets one per line starting with "• ".';

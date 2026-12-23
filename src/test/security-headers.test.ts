@@ -21,8 +21,12 @@ describe("SSR HTTP Security Headers (F-04)", () => {
     expect(secured.headers.get("x-content-type-options")).toBe("nosniff");
     expect(secured.headers.get("x-frame-options")).toBe("DENY");
     expect(secured.headers.get("referrer-policy")).toBe("strict-origin-when-cross-origin");
-    expect(secured.headers.get("permissions-policy")).toBe("camera=(), microphone=(), geolocation=()");
-    expect(secured.headers.get("strict-transport-security")).toBe("max-age=31536000; includeSubDomains");
+    expect(secured.headers.get("permissions-policy")).toBe(
+      "camera=(), microphone=(), geolocation=()",
+    );
+    expect(secured.headers.get("strict-transport-security")).toBe(
+      "max-age=31536000; includeSubDomains",
+    );
   });
 
   it("does not overwrite a security header already set by a route", () => {

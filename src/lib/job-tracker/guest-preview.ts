@@ -53,7 +53,8 @@ export const GUEST_PREVIEW_JOBS: JobCard[] = [
     date_posted: "2026-01-08",
     date_applied: "2026-01-12",
     priority: "high",
-    description: "Partner with engineering and product leadership on Jira Cloud enterprise analytics.",
+    description:
+      "Partner with engineering and product leadership on Jira Cloud enterprise analytics.",
     notes: "Sample card with a frozen resume snapshot attached.",
     archived_at: null,
     next_follow_up_at: null,

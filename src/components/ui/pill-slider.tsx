@@ -304,10 +304,7 @@ export function PillSlider({
             className="pointer-events-none absolute inset-y-0 left-[14px] right-[14px] flex items-center justify-between"
           >
             {Array.from({ length: TICK_COUNT }).map((_, i) => (
-              <span
-                key={i}
-                className="w-[1.5px] h-2.5 rounded-full bg-[#18152B]/15"
-              />
+              <span key={i} className="w-[1.5px] h-2.5 rounded-full bg-[#18152B]/15" />
             ))}
           </div>
 

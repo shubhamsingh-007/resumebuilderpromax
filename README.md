@@ -30,18 +30,18 @@ Pick a template, add only the sections you need, and watch the pages update as y
 
 ## Features
 
-| | |
-| --- | --- |
-| **12 templates** | Simple, modern and creative designs, each previewed with sample content. Switch templates at any time without losing your text. |
+|                                    |                                                                                                                                                                                                                                                                        |
+| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **12 templates**                   | Simple, modern and creative designs, each previewed with sample content. Switch templates at any time without losing your text.                                                                                                                                        |
 | **Start blank, add what you need** | A new resume starts with just the title block. Add content from 15 section types: Summary, Education, Professional Experience, Skills, Languages, Certificates, Interests, Projects, Courses, Awards, Organisations, Publications, References, Declaration and Custom. |
-| **Import an existing resume** | Upload a PDF or Word (.docx) file and its content is filled in for you. |
-| **Live paged preview** | The preview shows real, separate pages exactly as they will print, with zoom and fit controls. |
-| **Word-style editing** | Bold, italic, lists, paragraph alignment and editable links inside every text field. Reorder sections and drag entries into place, and hide any of them without deleting. |
-| **Deep design controls** | Layout and columns, font and font size, spacing, headings, colors, header, photo, links, footer and page format (A4 or US Letter). |
-| **AI tools** | Job description matcher with a score, bullet polisher, summary writer, resume audit and cover letter writer. Works out of the box, or with your own Gemini key. |
-| **Accounts and sync** | Works without an account. Log in with email and password to keep your resumes in your account and open them on any device. |
-| **Safe on several devices** | A status in the top bar shows whether each change is saved. If a resume was changed on two devices, you review both versions and choose which to keep. |
-| **Clean PDF download** | Only the resume is printed — no page chrome, buttons or badges. |
+| **Import an existing resume**      | Upload a PDF or Word (.docx) file and its content is filled in for you.                                                                                                                                                                                                |
+| **Live paged preview**             | The preview shows real, separate pages exactly as they will print, with zoom and fit controls.                                                                                                                                                                         |
+| **Word-style editing**             | Bold, italic, lists, paragraph alignment and editable links inside every text field. Reorder sections and drag entries into place, and hide any of them without deleting.                                                                                              |
+| **Deep design controls**           | Layout and columns, font and font size, spacing, headings, colors, header, photo, links, footer and page format (A4 or US Letter).                                                                                                                                     |
+| **AI tools**                       | Job description matcher with a score, bullet polisher, summary writer, resume audit and cover letter writer. Works out of the box, or with your own Gemini key.                                                                                                        |
+| **Accounts and sync**              | Works without an account. Log in with email and password to keep your resumes in your account and open them on any device.                                                                                                                                             |
+| **Safe on several devices**        | A status in the top bar shows whether each change is saved. If a resume was changed on two devices, you review both versions and choose which to keep.                                                                                                                 |
+| **Clean PDF download**             | Only the resume is printed — no page chrome, buttons or badges.                                                                                                                                                                                                        |
 
 ## A quick tour
 
@@ -77,15 +77,15 @@ Overview lists every resume. Open, rename, duplicate or delete them, and log in 
 
 ## Tech stack
 
-| Area | What is used |
-| --- | --- |
-| App framework | [TanStack Start](https://tanstack.com/start) (React 19, TanStack Router, server functions), built with Vite |
-| Language | TypeScript (strict) |
-| Styling | Tailwind CSS 4, Radix UI primitives, lucide icons |
-| Accounts and data | Lovable Cloud: email/password sign-in and a `resumes` table protected by row-level security |
-| AI | Lovable AI Gateway through one task-based server function; optional personal Gemini key in the browser |
-| Drag and drop | dnd-kit |
-| Tests | Vitest and Testing Library |
+| Area              | What is used                                                                                                |
+| ----------------- | ----------------------------------------------------------------------------------------------------------- |
+| App framework     | [TanStack Start](https://tanstack.com/start) (React 19, TanStack Router, server functions), built with Vite |
+| Language          | TypeScript (strict)                                                                                         |
+| Styling           | Tailwind CSS 4, Radix UI primitives, lucide icons                                                           |
+| Accounts and data | Lovable Cloud: email/password sign-in and a `resumes` table protected by row-level security                 |
+| AI                | Lovable AI Gateway through one task-based server function; optional personal Gemini key in the browser      |
+| Drag and drop     | dnd-kit                                                                                                     |
+| Tests             | Vitest and Testing Library                                                                                  |
 
 ## Getting started
 
@@ -104,25 +104,25 @@ The app opens at `http://localhost:8080`.
 
 The app reads its backend connection from `.env`:
 
-| Variable | Used for |
-| --- | --- |
-| `VITE_SUPABASE_URL` | Backend address (browser) |
-| `VITE_SUPABASE_PUBLISHABLE_KEY` | Public key (browser) |
-| `VITE_SUPABASE_PROJECT_ID` | Backend project id (browser) |
+| Variable                                                          | Used for                        |
+| ----------------------------------------------------------------- | ------------------------------- |
+| `VITE_SUPABASE_URL`                                               | Backend address (browser)       |
+| `VITE_SUPABASE_PUBLISHABLE_KEY`                                   | Public key (browser)            |
+| `VITE_SUPABASE_PROJECT_ID`                                        | Backend project id (browser)    |
 | `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_PROJECT_ID` | The same values for server code |
 
 Without an account everything still works: resumes are kept in the browser.
 
 ### Scripts
 
-| Command | What it does |
-| --- | --- |
-| `bun run dev` | Start the development server |
-| `bun run build` | Build for production |
-| `bun run test` | Run the unit tests once |
-| `bun run test:watch` | Run the tests in watch mode |
-| `bun run lint` | Check the code with ESLint |
-| `bun run format` | Format the code with Prettier |
+| Command              | What it does                  |
+| -------------------- | ----------------------------- |
+| `bun run dev`        | Start the development server  |
+| `bun run build`      | Build for production          |
+| `bun run test`       | Run the unit tests once       |
+| `bun run test:watch` | Run the tests in watch mode   |
+| `bun run lint`       | Check the code with ESLint    |
+| `bun run format`     | Format the code with Prettier |
 
 ## Project structure
 

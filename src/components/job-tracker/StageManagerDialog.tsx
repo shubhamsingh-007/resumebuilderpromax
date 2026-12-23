@@ -2,7 +2,13 @@ import { useState } from "react";
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { STAGE_COLORS, type JobCard, type JobStage } from "@/lib/job-tracker/types";
@@ -21,8 +27,17 @@ export function StageManagerDialog({
   onOpenChange: (open: boolean) => void;
   stages: JobStage[];
   jobs: JobCard[];
-  onCreateStage: (input: { name: string; color: string; is_applied_stage: boolean }) => Promise<void>;
-  onUpdateStage: (input: { id: string; name?: string; color?: string; is_applied_stage?: boolean }) => Promise<void>;
+  onCreateStage: (input: {
+    name: string;
+    color: string;
+    is_applied_stage: boolean;
+  }) => Promise<void>;
+  onUpdateStage: (input: {
+    id: string;
+    name?: string;
+    color?: string;
+    is_applied_stage?: boolean;
+  }) => Promise<void>;
   onReorderStages: (orderedIds: string[]) => Promise<void>;
   onDeleteStage: (stageId: string, targetStageId?: string) => Promise<void>;
 }) {
@@ -43,7 +58,11 @@ export function StageManagerDialog({
     setBusy(true);
     setError(null);
     try {
-      await onCreateStage({ name: newName.trim(), color: newColor, is_applied_stage: newIsApplied });
+      await onCreateStage({
+        name: newName.trim(),
+        color: newColor,
+        is_applied_stage: newIsApplied,
+      });
       setNewName("");
       setNewIsApplied(false);
     } catch (err) {
@@ -53,7 +72,12 @@ export function StageManagerDialog({
     }
   };
 
-  const handleUpdateStage = async (input: { id: string; name?: string; color?: string; is_applied_stage?: boolean }) => {
+  const handleUpdateStage = async (input: {
+    id: string;
+    name?: string;
+    color?: string;
+    is_applied_stage?: boolean;
+  }) => {
     setError(null);
     try {
       await onUpdateStage(input);
@@ -110,14 +134,19 @@ export function StageManagerDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg max-h-[88vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle className="text-lg font-extrabold text-[#18152B]">Customize Stages</DialogTitle>
+          <DialogTitle className="text-lg font-extrabold text-[#18152B]">
+            Customize Stages
+          </DialogTitle>
           <DialogDescription>
             Add, rename, recolor, reorder, or delete columns on your Kanban board.
           </DialogDescription>
         </DialogHeader>
 
         {error && (
-          <div role="alert" className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700">
+          <div
+            role="alert"
+            className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700"
+          >
             {error}
           </div>
         )}
@@ -129,7 +158,8 @@ export function StageManagerDialog({
               <div className="space-y-2">
                 <p className="text-xs text-[#18152B]">
                   This stage currently holds <strong>{countForStage(deletingStage.id)}</strong> job
-                  {countForStage(deletingStage.id) === 1 ? "" : "s"} (including any archived). Choose where to move them before deleting:
+                  {countForStage(deletingStage.id) === 1 ? "" : "s"} (including any archived).
+                  Choose where to move them before deleting:
                 </p>
                 <select
                   aria-label="Move existing jobs to stage"
@@ -147,13 +177,27 @@ export function StageManagerDialog({
                 </select>
               </div>
             ) : (
-              <p className="text-xs text-slate-600">This stage is empty and can be removed right away.</p>
+              <p className="text-xs text-slate-600">
+                This stage is empty and can be removed right away.
+              </p>
             )}
             <div className="flex justify-end gap-2">
-              <Button type="button" variant="outline" size="sm" onClick={() => setDeletingStage(null)} disabled={busy}>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setDeletingStage(null)}
+                disabled={busy}
+              >
                 Cancel
               </Button>
-              <Button type="button" variant="destructive" size="sm" onClick={confirmDelete} disabled={busy}>
+              <Button
+                type="button"
+                variant="destructive"
+                size="sm"
+                onClick={confirmDelete}
+                disabled={busy}
+              >
                 {busy ? "Deleting…" : "Confirm Delete"}
               </Button>
             </div>
@@ -170,7 +214,9 @@ export function StageManagerDialog({
                     type="color"
                     aria-label={`Color for ${stage.name}`}
                     value={stage.color}
-                    onChange={(e) => void handleUpdateStage({ id: stage.id, color: e.target.value })}
+                    onChange={(e) =>
+                      void handleUpdateStage({ id: stage.id, color: e.target.value })
+                    }
                     className="w-7 h-7 rounded-lg border border-[#ECE7E4] cursor-pointer shrink-0 p-0"
                   />
                   <Input

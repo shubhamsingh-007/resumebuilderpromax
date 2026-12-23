@@ -107,7 +107,12 @@ function clamp(val: number, min: number, max: number): number {
 }
 
 function normalizeSplitWidths(raw?: Partial<SplitColumnWidths>): SplitColumnWidths {
-  if (!raw || typeof raw.left !== "number" || typeof raw.middle !== "number" || typeof raw.right !== "number") {
+  if (
+    !raw ||
+    typeof raw.left !== "number" ||
+    typeof raw.middle !== "number" ||
+    typeof raw.right !== "number"
+  ) {
     return { ...DEFAULT_COLUMNS_SPLIT_WIDTHS };
   }
   const left = clamp(raw.left, MIN_SPLIT_SIDE, MAX_SPLIT_SIDE);
@@ -119,7 +124,9 @@ function normalizeSplitWidths(raw?: Partial<SplitColumnWidths>): SplitColumnWidt
   return { left, middle, right };
 }
 
-export function normalizeEntryLayoutConfig(raw?: Partial<EntryLayoutConfig> | null): EntryLayoutConfig {
+export function normalizeEntryLayoutConfig(
+  raw?: Partial<EntryLayoutConfig> | null,
+): EntryLayoutConfig {
   const r = raw || {};
   const subtitleStyle: EntryTextStyle =
     r.subtitleStyle && VALID_TEXT_STYLES.has(r.subtitleStyle)
@@ -129,10 +136,14 @@ export function normalizeEntryLayoutConfig(raw?: Partial<EntryLayoutConfig> | nu
         : DEFAULT_ENTRY_LAYOUT.subtitleStyle;
 
   const dateStyle: EntryTextStyle =
-    r.dateStyle && VALID_TEXT_STYLES.has(r.dateStyle) ? r.dateStyle : DEFAULT_ENTRY_LAYOUT.dateStyle;
+    r.dateStyle && VALID_TEXT_STYLES.has(r.dateStyle)
+      ? r.dateStyle
+      : DEFAULT_ENTRY_LAYOUT.dateStyle;
 
   const locationStyle: EntryTextStyle =
-    r.locationStyle && VALID_TEXT_STYLES.has(r.locationStyle) ? r.locationStyle : DEFAULT_ENTRY_LAYOUT.locationStyle;
+    r.locationStyle && VALID_TEXT_STYLES.has(r.locationStyle)
+      ? r.locationStyle
+      : DEFAULT_ENTRY_LAYOUT.locationStyle;
 
   return {
     structure: r.structure === "columns" ? "columns" : "full",
@@ -167,7 +178,12 @@ export function normalizeEntryLayoutConfig(raw?: Partial<EntryLayoutConfig> | nu
   };
 }
 
-export function adjustTwoWaySplit(currentLeft: number, delta: number, min: number, max: number): number {
+export function adjustTwoWaySplit(
+  currentLeft: number,
+  delta: number,
+  min: number,
+  max: number,
+): number {
   return clamp(currentLeft + delta, min, max);
 }
 
@@ -226,7 +242,10 @@ export function entryTextStyleClasses(style: EntryTextStyle): string {
   }
 }
 
-export function entryTextStyleInline(style: EntryTextStyle): { fontWeight: number; fontStyle: "normal" | "italic" } {
+export function entryTextStyleInline(style: EntryTextStyle): {
+  fontWeight: number;
+  fontStyle: "normal" | "italic";
+} {
   switch (style) {
     case "bold":
       return { fontWeight: 700, fontStyle: "normal" };

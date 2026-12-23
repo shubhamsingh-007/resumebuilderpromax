@@ -42,7 +42,9 @@ export interface NormalizedHeaderConfig {
   photoPos: string;
 }
 
-export function normalizeHeaderConfig(raw: Record<string, unknown> | null | undefined): NormalizedHeaderConfig {
+export function normalizeHeaderConfig(
+  raw: Record<string, unknown> | null | undefined,
+): NormalizedHeaderConfig {
   const src = raw && typeof raw === "object" ? raw : {};
 
   const rawAlignment = src["alignment"];

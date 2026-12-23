@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vitest";
 
 import { docxXmlToText, importedToContent } from "@/lib/resume-import";
-import { ADD_CONTENT_OPTIONS, blankPersonal, buildSection, deleteResumeFromList, isEmptyResume, isUntouchedBlank, johnDoeContent } from "@/lib/resume-starters";
+import {
+  ADD_CONTENT_OPTIONS,
+  blankPersonal,
+  buildSection,
+  deleteResumeFromList,
+  isEmptyResume,
+  isUntouchedBlank,
+  johnDoeContent,
+} from "@/lib/resume-starters";
 
 const option = (id: string) => {
   const found = ADD_CONTENT_OPTIONS.find((o) => o.id === id);
@@ -12,15 +20,35 @@ const option = (id: string) => {
 describe("add content options", () => {
   it("offers the fifteen sections in the owner's order", () => {
     expect(ADD_CONTENT_OPTIONS.map((o) => o.title)).toEqual([
-      "Summary", "Education", "Professional Experience", "Skills", "Languages", "Certificates", "Interests", "Projects",
-      "Courses", "Awards", "Organisations", "Publications", "References", "Declaration", "Custom",
+      "Summary",
+      "Education",
+      "Professional Experience",
+      "Skills",
+      "Languages",
+      "Certificates",
+      "Interests",
+      "Projects",
+      "Courses",
+      "Awards",
+      "Organisations",
+      "Publications",
+      "References",
+      "Declaration",
+      "Custom",
     ]);
   });
 
   it("builds a text section, a list section and an entry section", () => {
-    expect(buildSection(option("summary"), "1")).toMatchObject({ type: "summary", summaryText: "", title: "Summary" });
+    expect(buildSection(option("summary"), "1")).toMatchObject({
+      type: "summary",
+      summaryText: "",
+      title: "Summary",
+    });
     expect(buildSection(option("languages"), "1")).toMatchObject({
-      type: "skills", kind: "languages", title: "Languages", skills: [{ group: "Languages", items: "" }],
+      type: "skills",
+      kind: "languages",
+      title: "Languages",
+      skills: [{ group: "Languages", items: "" }],
     });
     const awards = buildSection(option("awards"), "1");
     expect(awards.type).toBe("awards");
@@ -44,13 +72,27 @@ describe("blank resume", () => {
     const placeholder = { personal: blankPersonal(), sections: [] };
     expect(isUntouchedBlank(placeholder)).toBe(true);
     expect(isUntouchedBlank({ ...placeholder, started: true })).toBe(false);
-    expect(isUntouchedBlank({ personal: { ...blankPersonal(), fullName: "A" }, sections: [] })).toBe(false);
+    expect(
+      isUntouchedBlank({ personal: { ...blankPersonal(), fullName: "A" }, sections: [] }),
+    ).toBe(false);
     expect(isUntouchedBlank({ personal: blankPersonal(), sections: [{}] })).toBe(false);
   });
 
   it("import only fills a resume that holds nothing the person wrote", () => {
-    expect(isEmptyResume({ started: true, personal: { ...blankPersonal(), photo: "data:x" }, sections: [] })).toBe(true);
-    expect(isEmptyResume({ started: true, personal: { ...blankPersonal(), email: "a@b.c" }, sections: [] })).toBe(false);
+    expect(
+      isEmptyResume({
+        started: true,
+        personal: { ...blankPersonal(), photo: "data:x" },
+        sections: [],
+      }),
+    ).toBe(true);
+    expect(
+      isEmptyResume({
+        started: true,
+        personal: { ...blankPersonal(), email: "a@b.c" },
+        sections: [],
+      }),
+    ).toBe(false);
     expect(isEmptyResume({ started: true, personal: blankPersonal(), sections: [{}] })).toBe(false);
   });
 
@@ -70,18 +112,58 @@ describe("resume import", () => {
   });
 
   it("turns the reading of a file into personal details and sections", () => {
-    const entry = { heading: "", subheading: "", location: "", startDate: "", endDate: "", current: false, description: "" };
+    const entry = {
+      heading: "",
+      subheading: "",
+      location: "",
+      startDate: "",
+      endDate: "",
+      current: false,
+      description: "",
+    };
     const { personal, sections } = importedToContent(
       {
-        fullName: " Jane Roe ", title: "Engineer", email: "jane@example.com", phone: "", location: "", linkedin: "", website: "",
+        fullName: " Jane Roe ",
+        title: "Engineer",
+        email: "jane@example.com",
+        phone: "",
+        location: "",
+        linkedin: "",
+        website: "",
         summary: "Builds things.",
         sections: [
-          { kind: "experience", title: "Work", groups: [], entries: [
-            { ...entry, heading: "Engineer", subheading: "Acme", startDate: "2020-3", endDate: "2022-13", current: true, description: "• Did X" },
-            entry,
-          ] },
-          { kind: "languages", title: "Languages", entries: [{ ...entry, heading: "English" }, { ...entry, heading: "French" }], groups: [] },
-          { kind: "hobbies", title: "Hobbies", groups: [], entries: [{ ...entry, heading: "Chess" }] },
+          {
+            kind: "experience",
+            title: "Work",
+            groups: [],
+            entries: [
+              {
+                ...entry,
+                heading: "Engineer",
+                subheading: "Acme",
+                startDate: "2020-3",
+                endDate: "2022-13",
+                current: true,
+                description: "• Did X",
+              },
+              entry,
+            ],
+          },
+          {
+            kind: "languages",
+            title: "Languages",
+            entries: [
+              { ...entry, heading: "English" },
+              { ...entry, heading: "French" },
+            ],
+            groups: [],
+          },
+          {
+            kind: "hobbies",
+            title: "Hobbies",
+            groups: [],
+            entries: [{ ...entry, heading: "Chess" }],
+          },
           { kind: "awards", title: "Awards", groups: [], entries: [] },
         ],
       },
@@ -95,7 +177,13 @@ describe("resume import", () => {
       ["custom", "custom", "Hobbies"],
     ]);
     expect(sections[1]?.items).toEqual([
-      expect.objectContaining({ role: "Engineer", org: "Acme", startDate: "2020-03", endDate: "", present: true }),
+      expect.objectContaining({
+        role: "Engineer",
+        org: "Acme",
+        startDate: "2020-03",
+        endDate: "",
+        present: true,
+      }),
     ]);
     expect(sections[2]?.skills?.[0]?.items).toBe("English, French");
   });

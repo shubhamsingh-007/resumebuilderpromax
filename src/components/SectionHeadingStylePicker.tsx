@@ -16,7 +16,10 @@ function HeadingThumbnail({ id, active }: { id: number; active: boolean }) {
         <div className="w-full space-y-1">
           <div className="h-[5px] w-7 rounded-[1px]" style={{ backgroundColor: textBar }} />
           <div className="h-[1.5px] w-full" style={{ backgroundColor: accent }} />
-          <div className="h-[2.5px] w-11 rounded-[1px] pt-0.5" style={{ backgroundColor: softLine }} />
+          <div
+            className="h-[2.5px] w-11 rounded-[1px] pt-0.5"
+            style={{ backgroundColor: softLine }}
+          />
         </div>
       );
     case 1: // Short: short accent underline
@@ -38,7 +41,10 @@ function HeadingThumbnail({ id, active }: { id: number; active: boolean }) {
     case 3: // Top & Bottom borders
       return (
         <div className="w-full space-y-1">
-          <div className="w-full py-[3px] border-t border-b flex items-center" style={{ borderColor: accent }}>
+          <div
+            className="w-full py-[3px] border-t border-b flex items-center"
+            style={{ borderColor: accent }}
+          >
             <div className="h-[4px] w-7 rounded-[1px]" style={{ backgroundColor: textBar }} />
           </div>
           <div className="h-[2.5px] w-10 rounded-[1px]" style={{ backgroundColor: softLine }} />
@@ -47,7 +53,10 @@ function HeadingThumbnail({ id, active }: { id: number; active: boolean }) {
     case 4: // Left bar
       return (
         <div className="w-full space-y-1">
-          <div className="flex items-center gap-1.5 pl-1.5 border-l-[3px]" style={{ borderColor: accent }}>
+          <div
+            className="flex items-center gap-1.5 pl-1.5 border-l-[3px]"
+            style={{ borderColor: accent }}
+          >
             <div className="h-[5px] w-7 rounded-[1px]" style={{ backgroundColor: accent }} />
           </div>
           <div className="h-[2.5px] w-11 rounded-[1px]" style={{ backgroundColor: softLine }} />
@@ -85,10 +94,16 @@ function HeadingThumbnail({ id, active }: { id: number; active: boolean }) {
         <div className="w-full space-y-1">
           <div className="w-full flex items-center gap-1">
             <div className="h-[1px] flex-1" style={{ backgroundColor: accent }} />
-            <div className="h-[4.5px] w-6 rounded-[1px] shrink-0" style={{ backgroundColor: accent }} />
+            <div
+              className="h-[4.5px] w-6 rounded-[1px] shrink-0"
+              style={{ backgroundColor: accent }}
+            />
             <div className="h-[1px] flex-1" style={{ backgroundColor: accent }} />
           </div>
-          <div className="h-[2.5px] w-10 rounded-[1px] mx-auto" style={{ backgroundColor: softLine }} />
+          <div
+            className="h-[2.5px] w-10 rounded-[1px] mx-auto"
+            style={{ backgroundColor: softLine }}
+          />
         </div>
       );
     case 9: // Tinted Band (centered or full primary tint)
@@ -123,12 +138,7 @@ function HeadingThumbnail({ id, active }: { id: number; active: boolean }) {
       return (
         <div className="w-full space-y-0.5">
           <div className="h-[5px] w-7 rounded-[1px]" style={{ backgroundColor: textBar }} />
-          <svg
-            viewBox="0 0 48 6"
-            className="w-full h-[5px] block"
-            fill="none"
-            aria-hidden="true"
-          >
+          <svg viewBox="0 0 48 6" className="w-full h-[5px] block" fill="none" aria-hidden="true">
             <path
               d="M0 3 Q3 0.5 6 3 T12 3 T18 3 T24 3 T30 3 T36 3 T42 3 T48 3"
               stroke={accent}

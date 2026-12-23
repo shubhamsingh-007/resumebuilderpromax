@@ -6,22 +6,35 @@ import type { ImportedEntry, ImportedResume, ImportedSection } from "./resume-im
 
 const EMAIL_RE = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/;
 const LINKEDIN_RE = /(?:https?:\/\/)?(?:www\.)?linkedin\.com\/in\/[a-zA-Z0-9\-_%]+/i;
-const URL_RE = /(?:https?:\/\/)?(?:www\.)?(?:github\.com\/[a-zA-Z0-9\-_]+|[a-zA-Z0-9-]+\.(?:com|io|dev|org|net|co|in|me)(?:\/[^\s|,•]*)?)/i;
+const URL_RE =
+  /(?:https?:\/\/)?(?:www\.)?(?:github\.com\/[a-zA-Z0-9\-_]+|[a-zA-Z0-9-]+\.(?:com|io|dev|org|net|co|in|me)(?:\/[^\s|,•]*)?)/i;
 const PHONE_RE = /(?:\+?\d{1,3}[\s.-]?)?(?:\(?\d{2,4}\)?[\s.-]?)?\d{3,5}[\s.-]?\d{4,5}\b/;
 
 const MONTHS: Record<string, string> = {
-  jan: "01", january: "01",
-  feb: "02", february: "02",
-  mar: "03", march: "03",
-  apr: "04", april: "04",
+  jan: "01",
+  january: "01",
+  feb: "02",
+  february: "02",
+  mar: "03",
+  march: "03",
+  apr: "04",
+  april: "04",
   may: "05",
-  jun: "06", june: "06",
-  jul: "07", july: "07",
-  aug: "08", august: "08",
-  sep: "09", sept: "09", september: "09",
-  oct: "10", october: "10",
-  nov: "11", november: "11",
-  dec: "12", december: "12",
+  jun: "06",
+  june: "06",
+  jul: "07",
+  july: "07",
+  aug: "08",
+  august: "08",
+  sep: "09",
+  sept: "09",
+  september: "09",
+  oct: "10",
+  october: "10",
+  nov: "11",
+  november: "11",
+  dec: "12",
+  december: "12",
 };
 
 const MONTH_PATTERN =
@@ -35,7 +48,9 @@ const BULLET_PREFIX_RE = /^(?:[•●▪▫▸►‣◦·*-]|\d+[.)])\s+/;
 const SECTION_HEADING_RULES: { kind: string; patterns: RegExp[] }[] = [
   {
     kind: "summary",
-    patterns: [/^(?:professional\s+|executive\s+|career\s+)?(?:summary|profile|objective|about(?:\s+me)?|overview)$/i],
+    patterns: [
+      /^(?:professional\s+|executive\s+|career\s+)?(?:summary|profile|objective|about(?:\s+me)?|overview)$/i,
+    ],
   },
   {
     kind: "experience",
@@ -46,7 +61,9 @@ const SECTION_HEADING_RULES: { kind: string; patterns: RegExp[] }[] = [
   },
   {
     kind: "education",
-    patterns: [/^(?:education(?:al)?(?:\s+background|\s+qualifications)?|academics?|academic\s+qualifications)$/i],
+    patterns: [
+      /^(?:education(?:al)?(?:\s+background|\s+qualifications)?|academics?|academic\s+qualifications)$/i,
+    ],
   },
   {
     kind: "skills",
@@ -60,11 +77,15 @@ const SECTION_HEADING_RULES: { kind: string; patterns: RegExp[] }[] = [
   },
   {
     kind: "certifications",
-    patterns: [/^(?:certifications?|licenses?(?:\s*&\s*|\s+and\s+)certifications?|certificates?)$/i],
+    patterns: [
+      /^(?:certifications?|licenses?(?:\s*&\s*|\s+and\s+)certifications?|certificates?)$/i,
+    ],
   },
   {
     kind: "awards",
-    patterns: [/^(?:awards?|honors?(?:\s*&\s*|\s+and\s+)awards?|achievements?(?:\s*&\s*|\s+and\s+awards?)?|accomplishments?)$/i],
+    patterns: [
+      /^(?:awards?|honors?(?:\s*&\s*|\s+and\s+)awards?|achievements?(?:\s*&\s*|\s+and\s+awards?)?|accomplishments?)$/i,
+    ],
   },
   {
     kind: "languages",
@@ -72,7 +93,9 @@ const SECTION_HEADING_RULES: { kind: string; patterns: RegExp[] }[] = [
   },
   {
     kind: "interests",
-    patterns: [/^(?:interests?|hobbies(?:\s*&\s*|\s+and\s+interests?)?|extracurricular(?:s|\s+activities)?)$/i],
+    patterns: [
+      /^(?:interests?|hobbies(?:\s*&\s*|\s+and\s+interests?)?|extracurricular(?:s|\s+activities)?)$/i,
+    ],
   },
   {
     kind: "courses",
@@ -129,7 +152,10 @@ function extractDateRange(line: string): {
   const rawEnd = match[2]!.trim();
   const current = /^(?:present|current|ongoing|now|till\s+date)$/i.test(rawEnd);
   const endDate = current ? "" : parseSingleDate(rawEnd);
-  const before = line.slice(0, match.index).replace(/[|,–—-]\s*$/, "").trim();
+  const before = line
+    .slice(0, match.index)
+    .replace(/[|,–—-]\s*$/, "")
+    .trim();
   const after = line
     .slice(match.index + match[0].length)
     .replace(/^\s*[|,–—-]\s*/, "")
@@ -150,14 +176,17 @@ function detectSectionHeading(line: string): { kind: string; title: string } | n
   // Handle combined headings like "ACHIEVEMENTS & INTERESTS"
   if (/^[A-Z][A-Z0-9\s&/]{3,42}$/.test(clean) && clean.split(/\s+/).length <= 5) {
     const lower = clean.toLowerCase();
-    if (lower.includes("experience") || lower.includes("internship")) return { kind: "experience", title: clean };
+    if (lower.includes("experience") || lower.includes("internship"))
+      return { kind: "experience", title: clean };
     if (lower.includes("education")) return { kind: "education", title: clean };
     if (lower.includes("skill")) return { kind: "skills", title: clean };
     if (lower.includes("project")) return { kind: "projects", title: clean };
     if (lower.includes("certif")) return { kind: "certifications", title: clean };
-    if (lower.includes("award") || lower.includes("achieve")) return { kind: "awards", title: clean };
+    if (lower.includes("award") || lower.includes("achieve"))
+      return { kind: "awards", title: clean };
     if (lower.includes("interest")) return { kind: "interests", title: clean };
-    if (lower.includes("responsibility") || lower.includes("leadership")) return { kind: "organisations", title: clean };
+    if (lower.includes("responsibility") || lower.includes("leadership"))
+      return { kind: "organisations", title: clean };
   }
   return null;
 }
@@ -172,16 +201,15 @@ function parseHeaderBlock(lines: string[]) {
   if (linkedin && !/^https?:\/\//i.test(linkedin)) linkedin = `https://${linkedin}`;
 
   // Strip email and linkedin before looking for website and phone
-  const withoutKnown = joined
-    .replace(EMAIL_RE, " ")
-    .replace(LINKEDIN_RE, " ");
+  const withoutKnown = joined.replace(EMAIL_RE, " ").replace(LINKEDIN_RE, " ");
 
   const urlMatch = URL_RE.exec(withoutKnown);
   let website = urlMatch?.[0] ?? "";
   if (website && !/^https?:\/\//i.test(website)) website = `https://${website}`;
 
   const phoneMatch = PHONE_RE.exec(withoutKnown.replace(URL_RE, " "));
-  const phone = phoneMatch && phoneMatch[0].replace(/\D/g, "").length >= 7 ? phoneMatch[0].trim() : "";
+  const phone =
+    phoneMatch && phoneMatch[0].replace(/\D/g, "").length >= 7 ? phoneMatch[0].trim() : "";
 
   let fullName = "";
   let title = "";
@@ -258,13 +286,20 @@ function parseListSection(kind: string, title: string, lines: string[]): Importe
   return { kind, title, entries: [], groups };
 }
 
-function splitHeadingAndSubheading(text: string): { heading: string; subheading: string; location: string } {
+function splitHeadingAndSubheading(text: string): {
+  heading: string;
+  subheading: string;
+  location: string;
+} {
   const clean = text.trim();
   if (!clean) return { heading: "", subheading: "", location: "" };
 
   // Pattern: "Role | Company | Location" or "Company | Role"
   if (clean.includes(" | ")) {
-    const parts = clean.split(/\s*\|\s*/).map((p) => p.trim()).filter(Boolean);
+    const parts = clean
+      .split(/\s*\|\s*/)
+      .map((p) => p.trim())
+      .filter(Boolean);
     return {
       heading: parts[0] ?? "",
       subheading: parts[1] ?? "",
@@ -317,7 +352,10 @@ function parseEntrySection(kind: string, title: string, lines: string[]): Import
 
     if (dateInfo) {
       // If the previous entry already has bullets or dates, start a new entry
-      if (current && (bullets.length > 0 || current.startDate || current.endDate || current.current)) {
+      if (
+        current &&
+        (bullets.length > 0 || current.startDate || current.endDate || current.current)
+      ) {
         flush();
       }
       if (!current) {

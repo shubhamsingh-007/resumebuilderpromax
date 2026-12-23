@@ -5,7 +5,20 @@ import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 
-const MONTHS_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] as const;
+const MONTHS_SHORT = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+] as const;
 
 function pad2(n: number): string {
   return String(n).padStart(2, "0");
@@ -120,7 +133,9 @@ export function MonthPicker({
             className={cn(
               "w-full h-9 px-3 rounded-[10px] bg-white border border-slate-200 text-xs flex items-center gap-2 text-left transition-colors focus:outline-hidden focus-visible:border-[#5B45FF] focus-visible:ring-[3px] focus-visible:ring-[#5B45FF]/15",
               display ? "text-[#18152B] font-semibold pr-7" : "text-slate-400 font-normal",
-              disabled ? "opacity-45 cursor-not-allowed" : "hover:border-[var(--text-muted)]/60 cursor-pointer",
+              disabled
+                ? "opacity-45 cursor-not-allowed"
+                : "hover:border-[var(--text-muted)]/60 cursor-pointer",
             )}
           >
             <CalendarIcon className="w-3.5 h-3.5 text-slate-400 shrink-0" />
@@ -274,7 +289,9 @@ export function DatePicker({
               display
                 ? cn("text-[#18152B] font-semibold", compact ? "pr-6" : "pr-7")
                 : "text-slate-400 font-normal",
-              disabled ? "opacity-45 cursor-not-allowed" : "hover:border-[var(--text-muted)]/60 cursor-pointer",
+              disabled
+                ? "opacity-45 cursor-not-allowed"
+                : "hover:border-[var(--text-muted)]/60 cursor-pointer",
             )}
           >
             <CalendarIcon className="w-3.5 h-3.5 text-slate-400 shrink-0" />
@@ -392,7 +409,9 @@ export function DateTimePicker({
             className={cn(
               "w-full h-9 px-3 rounded-[10px] bg-white border border-slate-200 text-xs flex items-center gap-2 text-left transition-colors focus:outline-hidden focus-visible:border-[#5B45FF] focus-visible:ring-[3px] focus-visible:ring-[#5B45FF]/15",
               display ? "text-[#18152B] font-semibold pr-7" : "text-slate-400 font-normal",
-              disabled ? "opacity-45 cursor-not-allowed" : "hover:border-[var(--text-muted)]/60 cursor-pointer",
+              disabled
+                ? "opacity-45 cursor-not-allowed"
+                : "hover:border-[var(--text-muted)]/60 cursor-pointer",
             )}
           >
             <CalendarIcon className="w-3.5 h-3.5 text-slate-400 shrink-0" />

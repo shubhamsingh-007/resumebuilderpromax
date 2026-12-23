@@ -94,7 +94,10 @@ async function getUserStorageUsedBytes(db: UntypedDb, userId: string): Promise<n
     .select("size_bytes")
     .eq("user_id", userId);
   if (error || !Array.isArray(data)) return 0;
-  return data.reduce((sum: number, row: { size_bytes?: number }) => sum + Number(row.size_bytes ?? 0), 0);
+  return data.reduce(
+    (sum: number, row: { size_bytes?: number }) => sum + Number(row.size_bytes ?? 0),
+    0,
+  );
 }
 
 export const fetchJobBoard = createServerFn({ method: "GET" })
@@ -104,12 +107,13 @@ export const fetchJobBoard = createServerFn({ method: "GET" })
     const userId = context.userId;
 
     // 1. Load stages; seed starter stages on first visit
-    let { data: stages, error: stageErr } = await db
+    const stageQuery = await db
       .from("job_stages")
       .select("*")
       .eq("user_id", userId)
       .order("position", { ascending: true });
-    if (stageErr) throw new Error(stageErr.message);
+    if (stageQuery.error) throw new Error(stageQuery.error.message);
+    let stages = stageQuery.data;
 
     if (!stages || stages.length === 0) {
       const seedRows = STARTER_STAGES.map((s) => ({
@@ -325,7 +329,8 @@ export const createJob = createServerFn({ method: "POST" })
       .limit(1);
 
     const nextPos = existing && existing.length > 0 ? Number(existing[0].position) + 1 : 0;
-    const sourceName = data.source_name || (data.source_url ? extractDomainName(data.source_url) : "");
+    const sourceName =
+      data.source_name || (data.source_url ? extractDomainName(data.source_url) : "");
     const dateApplied =
       data.date_applied ?? (stage.is_applied_stage ? new Date().toISOString().slice(0, 10) : null);
 
@@ -388,7 +393,11 @@ export const updateJob = createServerFn({ method: "POST" })
         .maybeSingle();
       if (!targetStage) throw new Error("Destination stage not found.");
       stageChangedName = targetStage.name;
-      if (targetStage.is_applied_stage && !existing.date_applied && rest.date_applied === undefined) {
+      if (
+        targetStage.is_applied_stage &&
+        !existing.date_applied &&
+        rest.date_applied === undefined
+      ) {
         patch["date_applied"] = new Date().toISOString().slice(0, 10);
       }
     }
@@ -403,9 +412,16 @@ export const updateJob = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
 
     if (stageChangedName) {
-      await logJobActivity(db, context.userId, id, "stage_changed", `Moved to ${stageChangedName}`, {
-        to_stage: stageChangedName,
-      });
+      await logJobActivity(
+        db,
+        context.userId,
+        id,
+        "stage_changed",
+        `Moved to ${stageChangedName}`,
+        {
+          to_stage: stageChangedName,
+        },
+      );
     } else {
       await logJobActivity(db, context.userId, id, "updated", "Updated job details");
     }
@@ -457,9 +473,16 @@ export const moveJob = createServerFn({ method: "POST" })
     assertAllSupabaseResultsOk(updateResults, "Could not move job.");
 
     if (movedFromStageId && movedFromStageId !== data.targetStageId) {
-      await logJobActivity(db, context.userId, data.jobId, "stage_changed", `Moved to ${targetStage.name}`, {
-        to_stage: targetStage.name,
-      });
+      await logJobActivity(
+        db,
+        context.userId,
+        data.jobId,
+        "stage_changed",
+        `Moved to ${targetStage.name}`,
+        {
+          to_stage: targetStage.name,
+        },
+      );
     }
 
     return { ok: true };
@@ -493,7 +516,9 @@ export const bulkMutateJobs = createServerFn({ method: "POST" })
         .eq("user_id", context.userId);
       if (error) throw new Error(error.message);
       await Promise.all(
-        data.jobIds.map((id) => logJobActivity(db, context.userId, id, "restored", "Restored job from archive")),
+        data.jobIds.map((id) =>
+          logJobActivity(db, context.userId, id, "restored", "Restored job from archive"),
+        ),
       );
       return { ok: true };
     }
@@ -507,7 +532,10 @@ export const bulkMutateJobs = createServerFn({ method: "POST" })
         .eq("user_id", context.userId);
       if (atts && atts.length > 0) {
         const paths = atts.map((a: { storage_path: string }) => a.storage_path);
-        await context.supabase.storage.from(ATTACHMENT_BUCKET).remove(paths).catch(() => {});
+        await context.supabase.storage
+          .from(ATTACHMENT_BUCKET)
+          .remove(paths)
+          .catch(() => {});
       }
       const { error } = await db
         .from("jobs")
@@ -572,47 +600,48 @@ export const fetchJobDetail = createServerFn({ method: "GET" })
       .single();
     if (jobErr || !job) throw new Error("Job not found.");
 
-    const [snaps, contacts, interviews, offer, attachments, activities, usedBytes] = await Promise.all([
-      db
-        .from("job_resume_snapshots")
-        .select("*")
-        .eq("job_id", data.jobId)
-        .eq("user_id", context.userId)
-        .order("captured_at", { ascending: false }),
-      db
-        .from("job_contacts")
-        .select("*")
-        .eq("job_id", data.jobId)
-        .eq("user_id", context.userId)
-        .order("created_at", { ascending: true }),
-      db
-        .from("job_interview_rounds")
-        .select("*")
-        .eq("job_id", data.jobId)
-        .eq("user_id", context.userId)
-        .order("position", { ascending: true })
-        .order("scheduled_at", { ascending: true }),
-      db
-        .from("job_offers")
-        .select("*")
-        .eq("job_id", data.jobId)
-        .eq("user_id", context.userId)
-        .maybeSingle(),
-      db
-        .from("job_attachments")
-        .select("*")
-        .eq("job_id", data.jobId)
-        .eq("user_id", context.userId)
-        .order("created_at", { ascending: false }),
-      db
-        .from("job_activity_events")
-        .select("*")
-        .eq("job_id", data.jobId)
-        .eq("user_id", context.userId)
-        .order("created_at", { ascending: false })
-        .limit(100),
-      getUserStorageUsedBytes(db, context.userId),
-    ]);
+    const [snaps, contacts, interviews, offer, attachments, activities, usedBytes] =
+      await Promise.all([
+        db
+          .from("job_resume_snapshots")
+          .select("*")
+          .eq("job_id", data.jobId)
+          .eq("user_id", context.userId)
+          .order("captured_at", { ascending: false }),
+        db
+          .from("job_contacts")
+          .select("*")
+          .eq("job_id", data.jobId)
+          .eq("user_id", context.userId)
+          .order("created_at", { ascending: true }),
+        db
+          .from("job_interview_rounds")
+          .select("*")
+          .eq("job_id", data.jobId)
+          .eq("user_id", context.userId)
+          .order("position", { ascending: true })
+          .order("scheduled_at", { ascending: true }),
+        db
+          .from("job_offers")
+          .select("*")
+          .eq("job_id", data.jobId)
+          .eq("user_id", context.userId)
+          .maybeSingle(),
+        db
+          .from("job_attachments")
+          .select("*")
+          .eq("job_id", data.jobId)
+          .eq("user_id", context.userId)
+          .order("created_at", { ascending: false }),
+        db
+          .from("job_activity_events")
+          .select("*")
+          .eq("job_id", data.jobId)
+          .eq("user_id", context.userId)
+          .order("created_at", { ascending: false })
+          .limit(100),
+        getUserStorageUsedBytes(db, context.userId),
+      ]);
 
     const snapList = (snaps.data ?? []) as JobResumeSnapshot[];
     return {
@@ -693,7 +722,13 @@ export const upsertInterviewRound = createServerFn({ method: "POST" })
         .select("*")
         .single();
       if (error) throw new Error(error.message);
-      await logJobActivity(db, context.userId, data.job_id, "interview_updated", `Updated interview round: ${data.round_type}`);
+      await logJobActivity(
+        db,
+        context.userId,
+        data.job_id,
+        "interview_updated",
+        `Updated interview round: ${data.round_type}`,
+      );
       return updated as JobInterviewRound;
     }
     const { data: created, error } = await db
@@ -702,7 +737,13 @@ export const upsertInterviewRound = createServerFn({ method: "POST" })
       .select("*")
       .single();
     if (error) throw new Error(error.message);
-    await logJobActivity(db, context.userId, data.job_id, "interview_added", `Added interview round: ${data.round_type}`);
+    await logJobActivity(
+      db,
+      context.userId,
+      data.job_id,
+      "interview_added",
+      `Added interview round: ${data.round_type}`,
+    );
     return created as JobInterviewRound;
   });
 
@@ -719,7 +760,13 @@ export const deleteInterviewRound = createServerFn({ method: "POST" })
       .eq("job_id", data.jobId)
       .eq("user_id", context.userId);
     if (error) throw new Error(error.message);
-    await logJobActivity(db, context.userId, data.jobId, "interview_removed", "Removed an interview round");
+    await logJobActivity(
+      db,
+      context.userId,
+      data.jobId,
+      "interview_removed",
+      "Removed an interview round",
+    );
     return { ok: true };
   });
 
@@ -732,15 +779,18 @@ export const upsertJobOffer = createServerFn({ method: "POST" })
     const now = new Date().toISOString();
     const { data: saved, error } = await db
       .from("job_offers")
-      .upsert(
-        { ...data, user_id: context.userId, updated_at: now },
-        { onConflict: "job_id" },
-      )
+      .upsert({ ...data, user_id: context.userId, updated_at: now }, { onConflict: "job_id" })
       .select("*")
       .single();
     if (error) throw new Error(error.message);
     // Intentionally omit salary/offer numbers from activity log.
-    await logJobActivity(db, context.userId, data.job_id, "offer_updated", "Updated salary & offer details");
+    await logJobActivity(
+      db,
+      context.userId,
+      data.job_id,
+      "offer_updated",
+      "Updated salary & offer details",
+    );
     return saved as JobOffer;
   });
 
@@ -772,7 +822,11 @@ export const attachResumeSnapshot = createServerFn({ method: "POST" })
       data.job_id,
       "resume_sent",
       `Attached resume snapshot: ${data.resume_name} (rev ${data.resume_revision})`,
-      { resume_id: data.resume_id, resume_name: data.resume_name, resume_revision: data.resume_revision },
+      {
+        resume_id: data.resume_id,
+        resume_name: data.resume_name,
+        resume_revision: data.resume_revision,
+      },
     );
 
     return created as JobResumeSnapshot;
@@ -783,98 +837,122 @@ const uploadAttachmentInput = z.object({
   fileName: z.string().trim().min(1).max(200),
   mimeType: z.string().trim().min(1).max(120),
   category: z.enum(ATTACHMENT_CATEGORIES).default("other"),
-  base64Content: z.string().min(1).max(ATTACHMENT_MAX_BASE64_CHARS, "File exceeds the 10 MB per-file limit."),
+  base64Content: z
+    .string()
+    .min(1)
+    .max(ATTACHMENT_MAX_BASE64_CHARS, "File exceeds the 10 MB per-file limit."),
 });
 
 export const uploadJobAttachment = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => uploadAttachmentInput.parse(d))
-  .handler(async ({ context, data }): Promise<{ attachment: JobAttachment; userStorageUsedBytes: number }> => {
-    const db = context.supabase as UntypedDb;
-    await assertJobOwnedByUser(db, context.userId, data.jobId);
+  .handler(
+    async ({
+      context,
+      data,
+    }): Promise<{ attachment: JobAttachment; userStorageUsedBytes: number }> => {
+      const db = context.supabase as UntypedDb;
+      await assertJobOwnedByUser(db, context.userId, data.jobId);
 
-    let bytes: Uint8Array;
-    try {
-      bytes = Uint8Array.from(atob(data.base64Content), (c) => c.charCodeAt(0));
-    } catch {
-      throw new Error("Invalid file encoding.");
-    }
-    const currentUsed = await getUserStorageUsedBytes(db, context.userId);
-    const check = validateAttachmentUpload({
-      fileName: data.fileName,
-      mimeType: data.mimeType,
-      sizeBytes: bytes.byteLength,
-      currentUserBytes: currentUsed,
-    });
-    if (!check.ok) throw new Error(check.error);
-    const magicCheck = verifyAttachmentMagicBytes(data.mimeType, bytes);
-    if (!magicCheck.ok) throw new Error(magicCheck.error);
+      let bytes: Uint8Array;
+      try {
+        bytes = Uint8Array.from(atob(data.base64Content), (c) => c.charCodeAt(0));
+      } catch {
+        throw new Error("Invalid file encoding.");
+      }
+      const currentUsed = await getUserStorageUsedBytes(db, context.userId);
+      const check = validateAttachmentUpload({
+        fileName: data.fileName,
+        mimeType: data.mimeType,
+        sizeBytes: bytes.byteLength,
+        currentUserBytes: currentUsed,
+      });
+      if (!check.ok) throw new Error(check.error);
+      const magicCheck = verifyAttachmentMagicBytes(data.mimeType, bytes);
+      if (!magicCheck.ok) throw new Error(magicCheck.error);
 
-    const safeName = data.fileName.replace(/[^a-zA-Z0-9._-]+/g, "_").slice(0, 120);
-    const storagePath = `${context.userId}/${data.jobId}/${crypto.randomUUID()}-${safeName}`;
+      const safeName = data.fileName.replace(/[^a-zA-Z0-9._-]+/g, "_").slice(0, 120);
+      const storagePath = `${context.userId}/${data.jobId}/${crypto.randomUUID()}-${safeName}`;
 
-    const { error: uploadErr } = await context.supabase.storage
-      .from(ATTACHMENT_BUCKET)
-      .upload(storagePath, bytes, { contentType: data.mimeType, upsert: false });
-    if (uploadErr) {
-      throw new Error(`Upload failed: ${uploadErr.message}`);
-    }
+      const { error: uploadErr } = await context.supabase.storage
+        .from(ATTACHMENT_BUCKET)
+        .upload(storagePath, bytes, { contentType: data.mimeType, upsert: false });
+      if (uploadErr) {
+        throw new Error(`Upload failed: ${uploadErr.message}`);
+      }
 
-    const { data: row, error: dbErr } = await db
-      .from("job_attachments")
-      .insert({
-        user_id: context.userId,
-        job_id: data.jobId,
-        file_name: data.fileName,
-        mime_type: data.mimeType,
-        size_bytes: bytes.byteLength,
-        storage_path: storagePath,
-        category: data.category,
-      })
-      .select("*")
-      .single();
+      const { data: row, error: dbErr } = await db
+        .from("job_attachments")
+        .insert({
+          user_id: context.userId,
+          job_id: data.jobId,
+          file_name: data.fileName,
+          mime_type: data.mimeType,
+          size_bytes: bytes.byteLength,
+          storage_path: storagePath,
+          category: data.category,
+        })
+        .select("*")
+        .single();
 
-    if (dbErr) {
-      await context.supabase.storage.from(ATTACHMENT_BUCKET).remove([storagePath]).catch(() => {});
-      throw new Error(dbErr.message);
-    }
+      if (dbErr) {
+        await context.supabase.storage
+          .from(ATTACHMENT_BUCKET)
+          .remove([storagePath])
+          .catch(() => {});
+        throw new Error(dbErr.message);
+      }
 
-    await logJobActivity(db, context.userId, data.jobId, "attachment_added", `Uploaded attachment: ${data.fileName}`);
+      await logJobActivity(
+        db,
+        context.userId,
+        data.jobId,
+        "attachment_added",
+        `Uploaded attachment: ${data.fileName}`,
+      );
 
-    return {
-      attachment: row as JobAttachment,
-      userStorageUsedBytes: currentUsed + bytes.byteLength,
-    };
-  });
+      return {
+        attachment: row as JobAttachment,
+        userStorageUsedBytes: currentUsed + bytes.byteLength,
+      };
+    },
+  );
 
 export const getAttachmentSignedUrl = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ attachmentId: z.string().uuid() }).parse(d))
-  .handler(async ({ context, data }): Promise<{ signedUrl: string; fileName: string; mimeType: string }> => {
-    const db = context.supabase as UntypedDb;
-    const { data: row, error } = await db
-      .from("job_attachments")
-      .select("*")
-      .eq("id", data.attachmentId)
-      .eq("user_id", context.userId)
-      .single();
-    if (error || !row) throw new Error("Attachment not found.");
+  .handler(
+    async ({
+      context,
+      data,
+    }): Promise<{ signedUrl: string; fileName: string; mimeType: string }> => {
+      const db = context.supabase as UntypedDb;
+      const { data: row, error } = await db
+        .from("job_attachments")
+        .select("*")
+        .eq("id", data.attachmentId)
+        .eq("user_id", context.userId)
+        .single();
+      if (error || !row) throw new Error("Attachment not found.");
 
-    const { data: signed, error: signErr } = await context.supabase.storage
-      .from(ATTACHMENT_BUCKET)
-      .createSignedUrl(row.storage_path, 120);
-    if (signErr || !signed?.signedUrl) throw new Error("Could not generate download link.");
+      const { data: signed, error: signErr } = await context.supabase.storage
+        .from(ATTACHMENT_BUCKET)
+        .createSignedUrl(row.storage_path, 120);
+      if (signErr || !signed?.signedUrl) throw new Error("Could not generate download link.");
 
-    return {
-      signedUrl: signed.signedUrl,
-      fileName: row.file_name,
-      mimeType: row.mime_type,
-    };
-  });
+      return {
+        signedUrl: signed.signedUrl,
+        fileName: row.file_name,
+        mimeType: row.mime_type,
+      };
+    },
+  );
 
 export const deleteJobAttachment = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ attachmentId: z.string().uuid(), jobId: z.string().uuid() }).parse(d))
+  .inputValidator((d) =>
+    z.object({ attachmentId: z.string().uuid(), jobId: z.string().uuid() }).parse(d),
+  )
   .handler(async ({ context, data }): Promise<{ ok: true; userStorageUsedBytes: number }> => {
     const db = context.supabase as UntypedDb;
     await assertJobOwnedByUser(db, context.userId, data.jobId);
@@ -887,7 +965,10 @@ export const deleteJobAttachment = createServerFn({ method: "POST" })
       .single();
     if (error || !row) throw new Error("Attachment not found.");
 
-    await context.supabase.storage.from(ATTACHMENT_BUCKET).remove([row.storage_path]).catch(() => {});
+    await context.supabase.storage
+      .from(ATTACHMENT_BUCKET)
+      .remove([row.storage_path])
+      .catch(() => {});
     const { error: delErr } = await db
       .from("job_attachments")
       .delete()
@@ -895,7 +976,13 @@ export const deleteJobAttachment = createServerFn({ method: "POST" })
       .eq("user_id", context.userId);
     if (delErr) throw new Error(delErr.message);
 
-    await logJobActivity(db, context.userId, data.jobId, "attachment_removed", `Deleted attachment: ${row.file_name}`);
+    await logJobActivity(
+      db,
+      context.userId,
+      data.jobId,
+      "attachment_removed",
+      `Deleted attachment: ${row.file_name}`,
+    );
     const usedBytes = await getUserStorageUsedBytes(db, context.userId);
     return { ok: true, userStorageUsedBytes: usedBytes };
   });
@@ -914,7 +1001,9 @@ export const scrapeJobUrl = createServerFn({ method: "POST" })
       .gte("created_at", oneHourAgo);
 
     if (!countErr && (count ?? 0) >= URL_FETCH_RATE_LIMIT_PER_HOUR) {
-      throw new Error("Rate limit reached: you can auto-fill up to 15 job URLs per hour. Please enter the job manually or try again later.");
+      throw new Error(
+        "Rate limit reached: you can auto-fill up to 15 job URLs per hour. Please enter the job manually or try again later.",
+      );
     }
 
     await db.from("job_url_fetch_logs").insert({ user_id: context.userId });

@@ -46,9 +46,11 @@ const CONFIG_BY_KIND: Record<string, SectionFieldConfig> = {
     entryTitle: "Edit Summary",
     entrySubtitle: "Highlight your key strengths, experience, and career goals.",
     primaryLabel: "Professional summary",
-    primaryPlaceholder: "Write a concise professional summary. Select text and press B to make key numbers bold.",
+    primaryPlaceholder:
+      "Write a concise professional summary. Select text and press B to make key numbers bold.",
     descriptionLabel: "Professional summary",
-    descriptionPlaceholder: "Write a concise professional summary. Select text and press B to make key numbers bold.",
+    descriptionPlaceholder:
+      "Write a concise professional summary. Select text and press B to make key numbers bold.",
     useRichText: true,
   },
   experience: {
@@ -63,7 +65,8 @@ const CONFIG_BY_KIND: Record<string, SectionFieldConfig> = {
     locationLabel: "Location",
     locationPlaceholder: "City, Country or Remote",
     descriptionLabel: "Description",
-    descriptionPlaceholder: "• Quantified achievements. Select a number and press B to make it bold.",
+    descriptionPlaceholder:
+      "• Quantified achievements. Select a number and press B to make it bold.",
     useRichText: true,
   },
   internship: {
@@ -115,7 +118,8 @@ const CONFIG_BY_KIND: Record<string, SectionFieldConfig> = {
     primaryLabel: "Language",
     primaryPlaceholder: "Enter Language (e.g. English, Hindi, Spanish)",
     secondaryLabel: "Additional information",
-    secondaryPlaceholder: "Enter proficiency level or additional information (e.g. Native, Fluent, C1)",
+    secondaryPlaceholder:
+      "Enter proficiency level or additional information (e.g. Native, Fluent, C1)",
     useRichText: true,
   },
   interests: {
@@ -261,7 +265,8 @@ const CONFIG_BY_KIND: Record<string, SectionFieldConfig> = {
     locationLabel: "Additional detail",
     locationPlaceholder: "Optional note",
     descriptionLabel: "Declaration Text",
-    descriptionPlaceholder: "I hereby declare that the information provided above is true to the best of my knowledge.",
+    descriptionPlaceholder:
+      "I hereby declare that the information provided above is true to the best of my knowledge.",
     useRichText: true,
   },
   custom: {
@@ -281,7 +286,11 @@ const CONFIG_BY_KIND: Record<string, SectionFieldConfig> = {
   },
 };
 
-export function getSectionFieldConfig(sec: { kind?: string; type?: string; title?: string }): SectionFieldConfig {
+export function getSectionFieldConfig(sec: {
+  kind?: string;
+  type?: string;
+  title?: string;
+}): SectionFieldConfig {
   const key = (sec.kind || sec.type || "custom").toLowerCase();
   if (CONFIG_BY_KIND[key]) return CONFIG_BY_KIND[key]!;
   // Infer from title for legacy sections that predate `kind`

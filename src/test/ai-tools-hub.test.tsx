@@ -19,12 +19,12 @@ describe("ByokSettingsCard (gate vs pill mode)", () => {
         onChange={() => {}}
         onSave={() => {}}
         onClear={() => {}}
-      />
+      />,
     );
 
     expect(screen.getByTestId("byok-connect-banner")).toBeTruthy();
     expect(screen.getByTestId("byok-connect-toggle").textContent).toContain(
-      "Connect your AI key to unlock AI tools"
+      "Connect your AI key to unlock AI tools",
     );
     expect(screen.queryByTestId("byok-setup-gate")).toBeNull();
 
@@ -43,12 +43,12 @@ describe("ByokSettingsCard (gate vs pill mode)", () => {
         onChange={() => {}}
         onSave={() => {}}
         onClear={() => {}}
-      />
+      />,
     );
 
     expect(screen.getByTestId("byok-setup-gate")).toBeTruthy();
     expect(screen.getByTestId("byok-free-tier-note").textContent).toContain(
-      "Google Gemini's free tier"
+      "Google Gemini's free tier",
     );
     expect(screen.queryByText(/Audit & Score/i)).toBeNull();
     expect(screen.queryByText(/Rewrite Safely/i)).toBeNull();
@@ -71,11 +71,11 @@ describe("ByokSettingsCard (gate vs pill mode)", () => {
         onChange={() => {}}
         onSave={() => {}}
         onClear={() => {}}
-      />
+      />,
     );
 
     expect((screen.getByTestId("byok-get-key-link") as HTMLAnchorElement).href).toBe(
-      getProviderPreset("openai").keyUrl
+      getProviderPreset("openai").keyUrl,
     );
 
     const customConfig = defaultByokConfig("custom");
@@ -88,7 +88,7 @@ describe("ByokSettingsCard (gate vs pill mode)", () => {
         onChange={() => {}}
         onSave={() => {}}
         onClear={() => {}}
-      />
+      />,
     );
 
     expect(screen.queryByTestId("byok-get-key-link")).toBeNull();
@@ -110,7 +110,7 @@ describe("ByokSettingsCard (gate vs pill mode)", () => {
         onChange={() => {}}
         onSave={() => {}}
         onClear={() => {}}
-      />
+      />,
     );
 
     expect(screen.queryByTestId("byok-setup-gate")).toBeNull();
@@ -146,7 +146,7 @@ describe("AiToolsHub & AiToolHeaderBar (Option A Guided Hub)", () => {
           summary: { label: "3 drafts", tone: "indigo" },
         }}
         onSelectTool={onSelect}
-      />
+      />,
     );
 
     expect(screen.getByTestId("ai-tools-hub")).toBeTruthy();

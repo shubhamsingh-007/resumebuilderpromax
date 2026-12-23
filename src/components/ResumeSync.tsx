@@ -11,7 +11,13 @@ import {
 import type { AccountStatus } from "@/hooks/use-resume-account";
 import type { ConflictChoice, ResumeConflict, StoredResume } from "@/lib/resume-cloud";
 
-type StatusLook = { label: string; detail: string; tone: string; icon: typeof Check; spin?: boolean };
+type StatusLook = {
+  label: string;
+  detail: string;
+  tone: string;
+  icon: typeof Check;
+  spin?: boolean;
+};
 
 export const SYNC_STATUS: Record<Exclude<AccountStatus, "guest">, StatusLook> = {
   loading: {
@@ -42,13 +48,15 @@ export const SYNC_STATUS: Record<Exclude<AccountStatus, "guest">, StatusLook> = 
   },
   offline: {
     label: "Offline",
-    detail: "You're offline. Changes are kept in this browser and will sync when you're back online.",
+    detail:
+      "You're offline. Changes are kept in this browser and will sync when you're back online.",
     tone: "border-slate-300 bg-slate-100 text-slate-700",
     icon: CloudOff,
   },
   error: {
     label: "Not saved",
-    detail: "The latest changes couldn't be saved. They're kept in this browser and will be retried.",
+    detail:
+      "The latest changes couldn't be saved. They're kept in this browser and will be retried.",
     tone: "border-rose-200 bg-rose-50 text-rose-700",
     icon: AlertTriangle,
   },
@@ -73,9 +81,19 @@ export function SyncStatus({ status, onReview }: { status: AccountStatus; onRevi
   );
   const shape = `h-9 shrink-0 rounded-xl border px-2.5 flex items-center gap-1.5 text-xs font-semibold whitespace-nowrap ${look.tone}`;
   return (
-    <div role="status" aria-live="polite" data-testid="sync-status" data-status={status} title={look.detail}>
+    <div
+      role="status"
+      aria-live="polite"
+      data-testid="sync-status"
+      data-status={status}
+      title={look.detail}
+    >
       {status === "conflict" ? (
-        <button type="button" onClick={onReview} className={`${shape} underline-offset-2 hover:underline`}>
+        <button
+          type="button"
+          onClick={onReview}
+          className={`${shape} underline-offset-2 hover:underline`}
+        >
           {body}
         </button>
       ) : (
@@ -149,7 +167,9 @@ export function ConflictDialog({
       >
         <DialogHeader>
           <DialogTitle>
-            {theirs ? `"${mine.name ?? "This resume"}" was changed on another device` : `"${mine.name ?? "This resume"}" was deleted on another device`}
+            {theirs
+              ? `"${mine.name ?? "This resume"}" was changed on another device`
+              : `"${mine.name ?? "This resume"}" was deleted on another device`}
           </DialogTitle>
           <DialogDescription>
             {theirs
@@ -164,15 +184,21 @@ export function ConflictDialog({
             <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] border-b bg-muted/50 font-semibold">
               <div className="p-3">
                 This device
-                <span className="block text-xs font-normal text-muted-foreground">Edited {editedAt(mine)}</span>
+                <span className="block text-xs font-normal text-muted-foreground">
+                  Edited {editedAt(mine)}
+                </span>
               </div>
               <div className="border-l p-3">
                 Your account
-                <span className="block text-xs font-normal text-muted-foreground">Edited {editedAt(theirs)}</span>
+                <span className="block text-xs font-normal text-muted-foreground">
+                  Edited {editedAt(theirs)}
+                </span>
               </div>
             </div>
             {rows.length === 0 && (
-              <p className="p-3 text-muted-foreground">Both versions show the same content; only small details differ.</p>
+              <p className="p-3 text-muted-foreground">
+                Both versions show the same content; only small details differ.
+              </p>
             )}
             {rows.map((row) => (
               <div key={row.id} className="border-b last:border-b-0">
@@ -181,7 +207,9 @@ export function ConflictDialog({
                 </p>
                 <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
                   <p className="p-3 pt-1 break-words">{row.mine?.value || "Not in this version"}</p>
-                  <p className="border-l p-3 pt-1 break-words">{row.theirs?.value || "Not in this version"}</p>
+                  <p className="border-l p-3 pt-1 break-words">
+                    {row.theirs?.value || "Not in this version"}
+                  </p>
                 </div>
               </div>
             ))}
@@ -197,7 +225,9 @@ export function ConflictDialog({
               <Button variant="outline" onClick={() => onResolve(conflict.id, "theirs")}>
                 Keep account version
               </Button>
-              <Button onClick={() => onResolve(conflict.id, "mine")}>Keep this device's version</Button>
+              <Button onClick={() => onResolve(conflict.id, "mine")}>
+                Keep this device's version
+              </Button>
             </>
           ) : (
             <>

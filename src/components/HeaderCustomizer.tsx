@@ -40,18 +40,13 @@ export function ContactIconBadge({
   }
 
   const isFilled = iconStyle.startsWith("filled-");
-  const radius =
-    iconStyle.endsWith("-circle")
-      ? "9999px"
-      : iconStyle.endsWith("-rounded")
-        ? "4px"
-        : "0px";
+  const radius = iconStyle.endsWith("-circle")
+    ? "9999px"
+    : iconStyle.endsWith("-rounded")
+      ? "4px"
+      : "0px";
 
-  const bgColor = isFilled
-    ? inverted
-      ? "rgba(255,255,255,0.92)"
-      : accentColor
-    : "transparent";
+  const bgColor = isFilled ? (inverted ? "rgba(255,255,255,0.92)" : accentColor) : "transparent";
 
   const fgColor = isFilled
     ? inverted
@@ -61,11 +56,7 @@ export function ContactIconBadge({
       ? "#ffffff"
       : accentColor;
 
-  const borderColor = isFilled
-    ? "transparent"
-    : inverted
-      ? "rgba(255,255,255,0.75)"
-      : accentColor;
+  const borderColor = isFilled ? "transparent" : inverted ? "rgba(255,255,255,0.75)" : accentColor;
 
   return (
     <span
@@ -131,13 +122,20 @@ export function HeaderCustomizer({
     !isInline && (cfg.separator === "bullet" || cfg.separator === "bar") ? "none" : cfg.separator;
 
   return (
-    <div id="cust-header" className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-4">
+    <div
+      id="cust-header"
+      className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-4"
+    >
       <h2 className="text-lg font-extrabold text-[#18152B]">Header</h2>
 
       {/* Text Alignment */}
       <div>
         <span className="block text-xs font-bold text-[#18152B] mb-2">Text Alignment</span>
-        <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Header text alignment">
+        <div
+          className="grid grid-cols-2 gap-2"
+          role="radiogroup"
+          aria-label="Header text alignment"
+        >
           {alignmentOptions.map((opt) => {
             const active = cfg.alignment === opt.id;
             const barPrimary = active ? "#5B45FF" : "#94A3B8";
@@ -161,20 +159,37 @@ export function HeaderCustomizer({
                 >
                   {opt.id === "left" ? (
                     <>
-                      <span className="h-[4px] w-10 rounded-full block" style={{ backgroundColor: barPrimary }} />
-                      <span className="h-[3.5px] w-6 rounded-full block" style={{ backgroundColor: barMuted }} />
+                      <span
+                        className="h-[4px] w-10 rounded-full block"
+                        style={{ backgroundColor: barPrimary }}
+                      />
+                      <span
+                        className="h-[3.5px] w-6 rounded-full block"
+                        style={{ backgroundColor: barMuted }}
+                      />
                     </>
                   ) : (
                     <>
-                      <span className="h-[4px] w-10 rounded-full block mx-auto" style={{ backgroundColor: barPrimary }} />
+                      <span
+                        className="h-[4px] w-10 rounded-full block mx-auto"
+                        style={{ backgroundColor: barPrimary }}
+                      />
                       <span className="flex items-center justify-center gap-1.5">
-                        <span className="h-[3.5px] w-4 rounded-full block" style={{ backgroundColor: barMuted }} />
-                        <span className="h-[3.5px] w-4 rounded-full block" style={{ backgroundColor: barMuted }} />
+                        <span
+                          className="h-[3.5px] w-4 rounded-full block"
+                          style={{ backgroundColor: barMuted }}
+                        />
+                        <span
+                          className="h-[3.5px] w-4 rounded-full block"
+                          style={{ backgroundColor: barMuted }}
+                        />
                       </span>
                     </>
                   )}
                 </span>
-                <span className={`text-xs font-semibold ${active ? "text-[#5B45FF]" : "text-slate-600"}`}>
+                <span
+                  className={`text-xs font-semibold ${active ? "text-[#5B45FF]" : "text-slate-600"}`}
+                >
                   {opt.label}
                 </span>
               </button>
@@ -207,30 +222,66 @@ export function HeaderCustomizer({
               >
                 {opt.id === "stacked" && (
                   <span className="flex flex-col gap-[3px] w-7">
-                    <span className="h-[2.5px] w-full rounded-full" style={{ backgroundColor: barColor }} />
-                    <span className="h-[2.5px] w-5 rounded-full" style={{ backgroundColor: barColor }} />
-                    <span className="h-[2.5px] w-6 rounded-full" style={{ backgroundColor: barColor }} />
+                    <span
+                      className="h-[2.5px] w-full rounded-full"
+                      style={{ backgroundColor: barColor }}
+                    />
+                    <span
+                      className="h-[2.5px] w-5 rounded-full"
+                      style={{ backgroundColor: barColor }}
+                    />
+                    <span
+                      className="h-[2.5px] w-6 rounded-full"
+                      style={{ backgroundColor: barColor }}
+                    />
                   </span>
                 )}
                 {opt.id === "inline" && (
                   <span className="flex flex-col gap-[3px] items-center w-9">
                     <span className="flex gap-1 w-full justify-center">
-                      <span className="h-[2.5px] w-2.5 rounded-full" style={{ backgroundColor: barColor }} />
-                      <span className="h-[2.5px] w-3 rounded-full" style={{ backgroundColor: barColor }} />
-                      <span className="h-[2.5px] w-2 rounded-full" style={{ backgroundColor: barColor }} />
+                      <span
+                        className="h-[2.5px] w-2.5 rounded-full"
+                        style={{ backgroundColor: barColor }}
+                      />
+                      <span
+                        className="h-[2.5px] w-3 rounded-full"
+                        style={{ backgroundColor: barColor }}
+                      />
+                      <span
+                        className="h-[2.5px] w-2 rounded-full"
+                        style={{ backgroundColor: barColor }}
+                      />
                     </span>
                     <span className="flex gap-1 w-full justify-center">
-                      <span className="h-[2.5px] w-3.5 rounded-full" style={{ backgroundColor: barColor }} />
-                      <span className="h-[2.5px] w-3.5 rounded-full" style={{ backgroundColor: barColor }} />
+                      <span
+                        className="h-[2.5px] w-3.5 rounded-full"
+                        style={{ backgroundColor: barColor }}
+                      />
+                      <span
+                        className="h-[2.5px] w-3.5 rounded-full"
+                        style={{ backgroundColor: barColor }}
+                      />
                     </span>
                   </span>
                 )}
                 {opt.id === "two-col" && (
                   <span className="grid grid-cols-2 gap-x-1.5 gap-y-[3px] w-8">
-                    <span className="h-[2.5px] rounded-full" style={{ backgroundColor: barColor }} />
-                    <span className="h-[2.5px] rounded-full" style={{ backgroundColor: barColor }} />
-                    <span className="h-[2.5px] rounded-full" style={{ backgroundColor: barColor }} />
-                    <span className="h-[2.5px] rounded-full" style={{ backgroundColor: barColor }} />
+                    <span
+                      className="h-[2.5px] rounded-full"
+                      style={{ backgroundColor: barColor }}
+                    />
+                    <span
+                      className="h-[2.5px] rounded-full"
+                      style={{ backgroundColor: barColor }}
+                    />
+                    <span
+                      className="h-[2.5px] rounded-full"
+                      style={{ backgroundColor: barColor }}
+                    />
+                    <span
+                      className="h-[2.5px] rounded-full"
+                      style={{ backgroundColor: barColor }}
+                    />
                   </span>
                 )}
               </button>
@@ -271,7 +322,11 @@ export function HeaderCustomizer({
       {showIconsActive && (
         <div>
           <span className="block text-xs font-bold text-[#18152B] mb-2">Icon Style</span>
-          <div className="grid grid-cols-7 gap-1.5" role="radiogroup" aria-label="Header icon style">
+          <div
+            className="grid grid-cols-7 gap-1.5"
+            role="radiogroup"
+            aria-label="Header icon style"
+          >
             {HEADER_ICON_STYLES.map((style) => {
               const active = cfg.iconStyle === style.id;
               const isFilled = style.variant === "filled";
@@ -295,9 +350,7 @@ export function HeaderCustomizer({
                   title={style.label}
                   onClick={() => onPatchHeader({ iconStyle: style.id })}
                   className={`h-9 rounded-lg flex items-center justify-center transition cursor-pointer ${
-                    active
-                      ? "bg-[#F3F0FF] ring-2 ring-[#5B45FF]/30"
-                      : "hover:bg-slate-50"
+                    active ? "bg-[#F3F0FF] ring-2 ring-[#5B45FF]/30" : "hover:bg-slate-50"
                   }`}
                 >
                   <span
@@ -331,7 +384,9 @@ export function HeaderCustomizer({
           className="w-full px-3.5 py-2.5 text-xs font-bold text-[#18152B] flex items-center justify-between cursor-pointer hover:bg-[#F3F2F7] transition"
         >
           <span>Advanced Settings</span>
-          <ChevronDown className={`w-4 h-4 transition-transform ${advancedOpen ? "rotate-180" : ""}`} />
+          <ChevronDown
+            className={`w-4 h-4 transition-transform ${advancedOpen ? "rotate-180" : ""}`}
+          />
         </button>
 
         {advancedOpen && (
@@ -340,12 +395,10 @@ export function HeaderCustomizer({
             <div>
               <span className="block text-xs font-bold text-[#18152B] mb-1.5">Name Style</span>
               <div className="flex items-center gap-2" role="radiogroup" aria-label="Name style">
-                {(
-                  [
-                    { id: "normal" as HeaderNameStyle, label: "Normal", cls: "font-normal" },
-                    { id: "bold" as HeaderNameStyle, label: "Bold", cls: "font-bold" },
-                  ]
-                ).map((opt) => {
+                {[
+                  { id: "normal" as HeaderNameStyle, label: "Normal", cls: "font-normal" },
+                  { id: "bold" as HeaderNameStyle, label: "Bold", cls: "font-bold" },
+                ].map((opt) => {
                   const active = cfg.nameStyle === opt.id;
                   return (
                     <button
@@ -371,14 +424,18 @@ export function HeaderCustomizer({
 
             {/* Professional Title Style */}
             <div>
-              <span className="block text-xs font-bold text-[#18152B] mb-1.5">Professional Title Style</span>
-              <div className="flex items-center gap-2" role="radiogroup" aria-label="Professional title style">
-                {(
-                  [
-                    { id: "normal" as HeaderTitleStyle, label: "Normal", cls: "not-italic" },
-                    { id: "italic" as HeaderTitleStyle, label: "Italic", cls: "italic" },
-                  ]
-                ).map((opt) => {
+              <span className="block text-xs font-bold text-[#18152B] mb-1.5">
+                Professional Title Style
+              </span>
+              <div
+                className="flex items-center gap-2"
+                role="radiogroup"
+                aria-label="Professional title style"
+              >
+                {[
+                  { id: "normal" as HeaderTitleStyle, label: "Normal", cls: "not-italic" },
+                  { id: "italic" as HeaderTitleStyle, label: "Italic", cls: "italic" },
+                ].map((opt) => {
                   const active = cfg.titleStyle === opt.id;
                   return (
                     <button
@@ -404,8 +461,14 @@ export function HeaderCustomizer({
 
             {/* Professional Title Position */}
             <div>
-              <span className="block text-xs font-bold text-[#18152B] mb-1.5">Professional Title Position</span>
-              <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Professional title position">
+              <span className="block text-xs font-bold text-[#18152B] mb-1.5">
+                Professional Title Position
+              </span>
+              <div
+                className="grid grid-cols-2 gap-2"
+                role="radiogroup"
+                aria-label="Professional title position"
+              >
                 {[
                   { sameLine: true, label: "Try Same Line" },
                   { sameLine: false, label: "Below" },

@@ -187,7 +187,16 @@ export function DarkSectionIcon({ type, className = "w-5 h-5" }: DarkSectionIcon
 
 export function PersonalDetailsIcon({ className = "w-5 h-5" }: { className?: string }) {
   return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
       <circle cx="8.5" cy="9" r="3" />
       <path d="M3.5 18c0-2.6 2.2-4.5 5-4.5s5 1.9 5 4.5" />
       <line x1="15" y1="9" x2="20.5" y2="9" />

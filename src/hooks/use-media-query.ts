@@ -39,7 +39,9 @@ function isEditableElement(el: Element | null): boolean {
   const tag = el.tagName;
   if (tag === "INPUT") {
     const type = (el as HTMLInputElement).type;
-    return !["checkbox", "radio", "range", "button", "submit", "reset", "color", "file"].includes(type);
+    return !["checkbox", "radio", "range", "button", "submit", "reset", "color", "file"].includes(
+      type,
+    );
   }
   if (tag === "TEXTAREA" || tag === "SELECT") return true;
   return (el as HTMLElement).isContentEditable === true;

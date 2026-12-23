@@ -75,7 +75,9 @@ const sampleResume = {
 
 describe("resume-docx export", () => {
   it("builds clean sanitized filenames", () => {
-    expect(buildResumeFileName("Shubham Singh", "BA Resume", "pdf")).toBe("Shubham_Singh_Resume.pdf");
+    expect(buildResumeFileName("Shubham Singh", "BA Resume", "pdf")).toBe(
+      "Shubham_Singh_Resume.pdf",
+    );
     expect(buildResumeFileName("", "Senior BA / PM", "docx")).toBe("Senior_BA_PM_Resume.docx");
     expect(buildResumeFileName("", "My Resume", "docx")).toBe("My_Resume.docx");
     expect(buildResumeFileName("", "", "docx")).toBe("Resume.docx");
@@ -172,7 +174,9 @@ describe("resume-docx export", () => {
     expect(docXml).toContain('<w:u w:val="single"/>');
 
     // Clickable hyperlinks in document.xml + document.xml.rels
-    expect(docXml).toContain('xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"');
+    expect(docXml).toContain(
+      'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"',
+    );
     expect(docXml).toContain('<w:hyperlink r:id="rId');
     expect(docRelsXml).toContain('Target="mailto:shubham@example.com"');
     expect(docRelsXml).toContain(`Target="${scheme}example.test/shubham"`);
@@ -189,4 +193,3 @@ describe("resume-docx export", () => {
     expect(docXml).toContain('w:line="360"');
   });
 });
-

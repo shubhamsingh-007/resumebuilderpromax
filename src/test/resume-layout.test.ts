@@ -59,7 +59,12 @@ describe("section order and page breaks", () => {
       "work",
       "skills",
     ]);
-    const moved = applyLayoutRowOrder(withBreak, ["work", "page-break:summary", "summary", "skills"]);
+    const moved = applyLayoutRowOrder(withBreak, [
+      "work",
+      "page-break:summary",
+      "summary",
+      "skills",
+    ]);
     expect(sectionsStartingNewPage(moved, shown, false)).toEqual(["summary"]);
   });
 
@@ -124,9 +129,15 @@ describe("multi-column layout config, two-column & mix helpers", () => {
       { id: "summary", column: "right" },
       { id: "work", column: "right" },
     ];
-    const next = applyTwoColumnOrder(list, ["edu", "work"], ["summary", "page-break:skills", "skills"]);
+    const next = applyTwoColumnOrder(
+      list,
+      ["edu", "work"],
+      ["summary", "page-break:skills", "skills"],
+    );
     expect(next.filter((s) => s.column === "left").map((s) => s.id)).toEqual(["edu", "work"]);
-    expect(next.filter((s) => s.column === "right").map((s) => [s.id, Boolean(s.pageBreakAfter)])).toEqual([
+    expect(
+      next.filter((s) => s.column === "right").map((s) => [s.id, Boolean(s.pageBreakAfter)]),
+    ).toEqual([
       ["summary", true],
       ["skills", false],
     ]);

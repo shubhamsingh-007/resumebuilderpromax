@@ -163,7 +163,9 @@ function JobCardTile({
           onClick={() => onOpenDetail(job.id)}
           className="flex-1 min-w-0 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#5B45FF] rounded"
         >
-          <div className="text-sm font-bold text-[#18152B] leading-snug line-clamp-2">{job.title}</div>
+          <div className="text-sm font-bold text-[#18152B] leading-snug line-clamp-2">
+            {job.title}
+          </div>
           <div className="text-xs font-medium text-slate-600 mt-0.5 truncate">{job.company}</div>
         </button>
 
@@ -286,14 +288,15 @@ function StageColumn({
       ref={setNodeRef}
       aria-label={`${stage.name} stage`}
       className={`snap-start w-[85vw] max-w-[320px] sm:w-[316px] shrink-0 flex flex-col rounded-2xl border transition ${
-        isOver
-          ? "bg-[#F3F0FF]/70 border-[#5B45FF]/50"
-          : "bg-[#F4F1EE]/80 border-[#ECE7E4]"
+        isOver ? "bg-[#F3F0FF]/70 border-[#5B45FF]/50" : "bg-[#F4F1EE]/80 border-[#ECE7E4]"
       }`}
     >
       <div className="px-3.5 py-3 flex items-center justify-between gap-2 border-b border-[#ECE7E4]/80">
         <div className="flex items-center gap-2 min-w-0">
-          <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: stage.color }} />
+          <span
+            className="w-2.5 h-2.5 rounded-full shrink-0"
+            style={{ backgroundColor: stage.color }}
+          />
           <h2 className="text-sm font-extrabold text-[#18152B] truncate">{stage.name}</h2>
           <span className="px-2 py-0.5 rounded-full bg-white border border-[#ECE7E4] text-[11px] font-bold text-slate-600 tabular-nums">
             {jobs.length}
@@ -396,7 +399,9 @@ export function JobTrackerBoard() {
 
   // Subscribe to Supabase auth session
   useEffect(() => {
-    const applyUser = (raw: { id: string; email?: string | null; user_metadata?: Record<string, unknown> } | null) => {
+    const applyUser = (
+      raw: { id: string; email?: string | null; user_metadata?: Record<string, unknown> } | null,
+    ) => {
       if (!raw) {
         setUser(null);
       } else {
@@ -658,7 +663,7 @@ export function JobTrackerBoard() {
     });
   };
 
-  const activeDragJob = activeDragId ? jobs.find((j) => j.id === activeDragId) ?? null : null;
+  const activeDragJob = activeDragId ? (jobs.find((j) => j.id === activeDragId) ?? null) : null;
   const archivedCount = jobs.filter((j) => Boolean(j.archived_at)).length;
 
   return (
@@ -743,608 +748,656 @@ export function JobTrackerBoard() {
 
         <AccountDialog open={accountOpen} onOpenChange={setAccountOpen} initialMode={accountMode} />
 
-      {/* MAIN CONTENT */}
-      {!authReady ? (
-        <main className="flex-1 flex items-center justify-center p-6">
-          <div className="flex items-center gap-2 text-sm text-slate-600">
-            <Loader2 className="w-4 h-4 animate-spin" /> Checking account…
-          </div>
-        </main>
-      ) : (
-        <main className="flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 py-5 space-y-4">
-          {!user && (
-            <div
-              data-testid="job-tracker-signin-banner"
-              className="bg-white rounded-2xl border border-[#F43F7A]/25 bg-linear-to-r from-[#FFF0F5]/80 to-white px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-xs"
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                <span className="w-9 h-9 rounded-xl bg-[#FFF0F5] text-[#F43F7A] flex items-center justify-center shrink-0">
-                  <Briefcase className="w-4 h-4" />
-                </span>
-                <div className="min-w-0">
-                  <div className="text-xs sm:text-sm font-extrabold text-[#18152B]">
-                    Sign in to save your Job Board &amp; Resume Versions
-                  </div>
-                  <p className="text-[11px] sm:text-xs text-slate-600">
-                    You&apos;re viewing a sample preview. Sign in free to track your own applications, interview rounds, and frozen resume snapshots.
-                  </p>
-                </div>
-              </div>
-              <div className="flex items-center gap-2 shrink-0">
-                <Button
-                  type="button"
-                  size="sm"
-                  className="rounded-xl bg-[#F43F7A] hover:bg-[#e12e68] text-white px-4 text-xs"
-                  onClick={() => {
-                    setAccountMode("login");
-                    setAccountOpen(true);
-                  }}
-                >
-                  Sign In
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="rounded-xl px-3.5 text-xs"
-                  onClick={() => {
-                    setAccountMode("signup");
-                    setAccountOpen(true);
-                  }}
-                >
-                  Create Free Account
-                </Button>
-              </div>
+        {/* MAIN CONTENT */}
+        {!authReady ? (
+          <main className="flex-1 flex items-center justify-center p-6">
+            <div className="flex items-center gap-2 text-sm text-slate-600">
+              <Loader2 className="w-4 h-4 animate-spin" /> Checking account…
             </div>
-          )}
-          {error && (
-            <div
-              role="alert"
-              className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-sm text-rose-700 flex items-center justify-between gap-3"
-            >
-              <div className="flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 shrink-0" />
-                <span>{error}</span>
-              </div>
-              <Button type="button" variant="outline" size="sm" onClick={() => void loadBoard()}>
-                Retry
-              </Button>
-            </div>
-          )}
-
-          {activeTab === "resumes" ? (
-            <ResumeOutcomesView
-              jobs={jobs}
-              stages={orderedStages}
-              onFilterByResume={(resumeId) => {
-                setFilters((f) => ({ ...f, resumeId, showArchived: false }));
-                setActiveTab("board");
-              }}
-            />
-          ) : (
-            <>
-              {/* FILTER & SORT TOOLBAR */}
-              <div className="bg-white rounded-2xl border border-[#ECE7E4] p-3 sm:p-3.5 space-y-2.5 shadow-xs">
-                <div className="flex flex-wrap items-center gap-2">
-                  <div className="relative flex-1 min-w-[160px]">
-                    <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                    <Input
-                      aria-label="Search jobs"
-                      placeholder="Search title, company, location, notes…"
-                      value={filters.search}
-                      onChange={(e) => setFilters((f) => ({ ...f, search: e.target.value }))}
-                      className="pl-9 h-10 sm:h-9 rounded-xl bg-[#FBF8F6]"
-                    />
-                  </div>
-
-                  <button
-                    type="button"
-                    aria-expanded={mobileFiltersOpen}
-                    onClick={() => setMobileFiltersOpen((v) => !v)}
-                    className={`md:hidden touch-target inline-flex items-center gap-1.5 h-10 px-3 rounded-xl border text-xs font-semibold transition ${
-                      mobileFiltersOpen || hasActiveFilters
-                        ? "bg-[#F3F0FF] text-[#5B45FF] border-[#5B45FF]/40"
-                        : "bg-white text-[#18152B] border-input"
-                    }`}
-                  >
-                    <SlidersHorizontal className="w-3.5 h-3.5" />
-                    <span>Filters</span>
-                  </button>
-
-                  <div className={`${mobileFiltersOpen ? "flex" : "hidden"} md:flex flex-wrap items-center gap-2 w-full md:w-auto`}>
-                  <select
-                    aria-label="Filter by stage"
-                    value={filters.stageId}
-                    onChange={(e) => setFilters((f) => ({ ...f, stageId: e.target.value }))}
-                    className="h-9 rounded-xl border border-input bg-white px-2.5 text-xs font-medium"
-                  >
-                    <option value="all">All stages</option>
-                    {orderedStages.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.name}
-                      </option>
-                    ))}
-                  </select>
-
-                  <select
-                    aria-label="Filter by company"
-                    value={filters.company}
-                    onChange={(e) => setFilters((f) => ({ ...f, company: e.target.value }))}
-                    className="h-9 rounded-xl border border-input bg-white px-2.5 text-xs font-medium max-w-[160px]"
-                  >
-                    <option value="all">All companies</option>
-                    {uniqueCompanies.map((co) => (
-                      <option key={co} value={co}>
-                        {co}
-                      </option>
-                    ))}
-                  </select>
-
-                  <select
-                    aria-label="Filter by resume version"
-                    value={filters.resumeId}
-                    onChange={(e) => setFilters((f) => ({ ...f, resumeId: e.target.value }))}
-                    className="h-9 rounded-xl border border-input bg-white px-2.5 text-xs font-medium max-w-[180px]"
-                  >
-                    <option value="all">All resumes</option>
-                    {resumeFilterOptions.map((r) => (
-                      <option key={r.id} value={r.id}>
-                        {r.name}
-                      </option>
-                    ))}
-                  </select>
-
-                  <select
-                    aria-label="Filter by priority"
-                    value={filters.priority}
-                    onChange={(e) =>
-                      setFilters((f) => ({ ...f, priority: e.target.value as BoardFilters["priority"] }))
-                    }
-                    className="h-9 rounded-xl border border-input bg-white px-2.5 text-xs font-medium"
-                  >
-                    <option value="all">All priorities</option>
-                    {PRIORITIES.map((p) => (
-                      <option key={p} value={p}>
-                        {PRIORITY_LABELS[p]}
-                      </option>
-                    ))}
-                  </select>
-
-                  <select
-                    aria-label="Sort jobs"
-                    value={filters.sortBy}
-                    onChange={(e) =>
-                      setFilters((f) => ({ ...f, sortBy: e.target.value as BoardFilters["sortBy"] }))
-                    }
-                    className="h-9 rounded-xl border border-input bg-white px-2.5 text-xs font-medium"
-                  >
-                    <option value="position">Sort: Manual order</option>
-                    <option value="updated_desc">Sort: Recently updated</option>
-                    <option value="applied_desc">Sort: Date applied</option>
-                    <option value="priority_desc">Sort: Priority</option>
-                    <option value="company_asc">Sort: Company A–Z</option>
-                  </select>
-                  </div>
-                </div>
-
-                <div className={`${mobileFiltersOpen ? "flex" : "hidden"} md:flex flex-wrap items-center justify-between gap-2 text-xs`}>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <div className="flex items-center gap-1.5 text-slate-600">
-                      <span>From</span>
-                      <DatePicker
-                        compact
-                        ariaLabel="Filter from date"
-                        placeholder="Start date"
-                        value={filters.dateFrom}
-                        onChange={(next) => setFilters((f) => ({ ...f, dateFrom: next }))}
-                      />
+          </main>
+        ) : (
+          <main className="flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 py-5 space-y-4">
+            {!user && (
+              <div
+                data-testid="job-tracker-signin-banner"
+                className="bg-white rounded-2xl border border-[#F43F7A]/25 bg-linear-to-r from-[#FFF0F5]/80 to-white px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-xs"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <span className="w-9 h-9 rounded-xl bg-[#FFF0F5] text-[#F43F7A] flex items-center justify-center shrink-0">
+                    <Briefcase className="w-4 h-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="text-xs sm:text-sm font-extrabold text-[#18152B]">
+                      Sign in to save your Job Board &amp; Resume Versions
                     </div>
-                    <div className="flex items-center gap-1.5 text-slate-600">
-                      <span>To</span>
-                      <DatePicker
-                        compact
-                        ariaLabel="Filter to date"
-                        placeholder="End date"
-                        value={filters.dateTo}
-                        onChange={(next) => setFilters((f) => ({ ...f, dateTo: next }))}
-                      />
-                    </div>
-                    {hasActiveFilters && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setFilters((f) => ({ ...DEFAULT_BOARD_FILTERS, showArchived: f.showArchived }))
-                        }
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-[#18152B] font-semibold"
-                      >
-                        <X className="w-3 h-3" /> Clear filters
-                      </button>
-                    )}
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedIds(new Set());
-                      setFilters((f) => ({ ...f, showArchived: !f.showArchived }));
-                    }}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold transition ${
-                      filters.showArchived
-                        ? "bg-[#18152B] text-white border-[#18152B]"
-                        : "bg-white text-slate-600 border-[#ECE7E4] hover:bg-slate-50"
-                    }`}
-                  >
-                    <Archive className="w-3.5 h-3.5" />
-                    {filters.showArchived ? `Viewing Archived (${archivedCount})` : `Archived (${archivedCount})`}
-                  </button>
-                </div>
-              </div>
-
-              {/* BULK ACTION BAR */}
-              {selectedIds.size > 0 && (
-                <div className="bg-[#18152B] text-white rounded-2xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 shadow-md">
-                  <div className="flex items-center gap-3 text-xs font-semibold">
-                    <span>{selectedIds.size} selected</span>
-                    <button
-                      type="button"
-                      onClick={() => setSelectedIds(new Set(filteredJobs.map((j) => j.id)))}
-                      className="underline text-white/80 hover:text-white"
-                    >
-                      Select all ({filteredJobs.length})
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setSelectedIds(new Set())}
-                      className="underline text-white/80 hover:text-white"
-                    >
-                      Clear
-                    </button>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-2">
-                    {!filters.showArchived && (
-                      <div className="flex items-center gap-1.5">
-                        <select
-                          aria-label="Bulk move destination stage"
-                          value={bulkMoveStageId}
-                          onChange={(e) => setBulkMoveStageId(e.target.value)}
-                          className="h-8 rounded-lg bg-white/10 border border-white/20 px-2 text-xs text-white"
-                        >
-                          {orderedStages.map((s) => (
-                            <option key={s.id} value={s.id} className="text-[#18152B]">
-                              {s.name}
-                            </option>
-                          ))}
-                        </select>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="secondary"
-                          className="h-8 text-xs"
-                          onClick={() => void handleBulkAction("move")}
-                        >
-                          Move
-                        </Button>
-                      </div>
-                    )}
-
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="secondary"
-                      className="h-8 text-xs gap-1"
-                      onClick={() => void handleBulkAction(filters.showArchived ? "restore" : "archive")}
-                    >
-                      {filters.showArchived ? (
-                        <>
-                          <ArchiveRestore className="w-3.5 h-3.5" /> Restore
-                        </>
-                      ) : (
-                        <>
-                          <Archive className="w-3.5 h-3.5" /> Archive
-                        </>
-                      )}
-                    </Button>
-
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="destructive"
-                      className="h-8 text-xs gap-1"
-                      onClick={() => setBulkDeleteConfirm(true)}
-                    >
-                      <Trash2 className="w-3.5 h-3.5" /> Delete
-                    </Button>
-                  </div>
-                </div>
-              )}
-
-              {/* BOARD OR ARCHIVE LIST */}
-              {loading ? (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-                  {[0, 1, 2, 3, 4].map((i) => (
-                    <div key={i} className="h-64 rounded-2xl bg-white/70 border border-[#ECE7E4] animate-pulse" />
-                  ))}
-                </div>
-              ) : filters.showArchived ? (
-                filteredJobs.length === 0 ? (
-                  <div className="bg-white rounded-2xl border border-[#ECE7E4] p-12 text-center space-y-2">
-                    <Archive className="w-8 h-8 text-slate-300 mx-auto" />
-                    <h2 className="text-base font-bold text-[#18152B]">No archived jobs</h2>
-                    <p className="text-xs text-slate-600">
-                      Archive jobs instead of deleting them to keep your history intact.
+                    <p className="text-[11px] sm:text-xs text-slate-600">
+                      You&apos;re viewing a sample preview. Sign in free to track your own
+                      applications, interview rounds, and frozen resume snapshots.
                     </p>
                   </div>
-                ) : (
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-                    {filteredJobs.map((job) => (
-                      <div
-                        key={job.id}
-                        className="bg-white rounded-2xl border border-[#ECE7E4] p-4 flex items-start justify-between gap-3"
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <Button
+                    type="button"
+                    size="sm"
+                    className="rounded-xl bg-[#F43F7A] hover:bg-[#e12e68] text-white px-4 text-xs"
+                    onClick={() => {
+                      setAccountMode("login");
+                      setAccountOpen(true);
+                    }}
+                  >
+                    Sign In
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="rounded-xl px-3.5 text-xs"
+                    onClick={() => {
+                      setAccountMode("signup");
+                      setAccountOpen(true);
+                    }}
+                  >
+                    Create Free Account
+                  </Button>
+                </div>
+              </div>
+            )}
+            {error && (
+              <div
+                role="alert"
+                className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-sm text-rose-700 flex items-center justify-between gap-3"
+              >
+                <div className="flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span>{error}</span>
+                </div>
+                <Button type="button" variant="outline" size="sm" onClick={() => void loadBoard()}>
+                  Retry
+                </Button>
+              </div>
+            )}
+
+            {activeTab === "resumes" ? (
+              <ResumeOutcomesView
+                jobs={jobs}
+                stages={orderedStages}
+                onFilterByResume={(resumeId) => {
+                  setFilters((f) => ({ ...f, resumeId, showArchived: false }));
+                  setActiveTab("board");
+                }}
+              />
+            ) : (
+              <>
+                {/* FILTER & SORT TOOLBAR */}
+                <div className="bg-white rounded-2xl border border-[#ECE7E4] p-3 sm:p-3.5 space-y-2.5 shadow-xs">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="relative flex-1 min-w-[160px]">
+                      <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                      <Input
+                        aria-label="Search jobs"
+                        placeholder="Search title, company, location, notes…"
+                        value={filters.search}
+                        onChange={(e) => setFilters((f) => ({ ...f, search: e.target.value }))}
+                        className="pl-9 h-10 sm:h-9 rounded-xl bg-[#FBF8F6]"
+                      />
+                    </div>
+
+                    <button
+                      type="button"
+                      aria-expanded={mobileFiltersOpen}
+                      onClick={() => setMobileFiltersOpen((v) => !v)}
+                      className={`md:hidden touch-target inline-flex items-center gap-1.5 h-10 px-3 rounded-xl border text-xs font-semibold transition ${
+                        mobileFiltersOpen || hasActiveFilters
+                          ? "bg-[#F3F0FF] text-[#5B45FF] border-[#5B45FF]/40"
+                          : "bg-white text-[#18152B] border-input"
+                      }`}
+                    >
+                      <SlidersHorizontal className="w-3.5 h-3.5" />
+                      <span>Filters</span>
+                    </button>
+
+                    <div
+                      className={`${mobileFiltersOpen ? "flex" : "hidden"} md:flex flex-wrap items-center gap-2 w-full md:w-auto`}
+                    >
+                      <select
+                        aria-label="Filter by stage"
+                        value={filters.stageId}
+                        onChange={(e) => setFilters((f) => ({ ...f, stageId: e.target.value }))}
+                        className="h-9 rounded-xl border border-input bg-white px-2.5 text-xs font-medium"
                       >
-                        <div className="flex items-start gap-2.5 min-w-0">
-                          <input
-                            type="checkbox"
-                            checked={selectedIds.has(job.id)}
-                            onChange={() => toggleSelect(job.id)}
-                            className="mt-1 accent-[#5B45FF]"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => setDetailJobId(job.id)}
-                            className="text-left min-w-0"
-                          >
-                            <div className="text-sm font-bold text-[#18152B] truncate">{job.title}</div>
-                            <div className="text-xs text-slate-600 truncate">{job.company}</div>
-                            <div className="text-[11px] text-slate-400 mt-1">
-                              Archived {job.archived_at ? new Date(job.archived_at).toLocaleDateString() : ""}
-                            </div>
-                          </button>
-                        </div>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          className="h-7 text-xs gap-1 shrink-0"
-                          onClick={async () => {
-                            await runBulkMutate({ data: { jobIds: [job.id], action: "restore" } });
-                            await loadBoard();
-                            showToast(`Restored "${job.title}"`);
-                          }}
-                        >
-                          <ArchiveRestore className="w-3.5 h-3.5" /> Restore
-                        </Button>
-                      </div>
-                    ))}
+                        <option value="all">All stages</option>
+                        {orderedStages.map((s) => (
+                          <option key={s.id} value={s.id}>
+                            {s.name}
+                          </option>
+                        ))}
+                      </select>
+
+                      <select
+                        aria-label="Filter by company"
+                        value={filters.company}
+                        onChange={(e) => setFilters((f) => ({ ...f, company: e.target.value }))}
+                        className="h-9 rounded-xl border border-input bg-white px-2.5 text-xs font-medium max-w-[160px]"
+                      >
+                        <option value="all">All companies</option>
+                        {uniqueCompanies.map((co) => (
+                          <option key={co} value={co}>
+                            {co}
+                          </option>
+                        ))}
+                      </select>
+
+                      <select
+                        aria-label="Filter by resume version"
+                        value={filters.resumeId}
+                        onChange={(e) => setFilters((f) => ({ ...f, resumeId: e.target.value }))}
+                        className="h-9 rounded-xl border border-input bg-white px-2.5 text-xs font-medium max-w-[180px]"
+                      >
+                        <option value="all">All resumes</option>
+                        {resumeFilterOptions.map((r) => (
+                          <option key={r.id} value={r.id}>
+                            {r.name}
+                          </option>
+                        ))}
+                      </select>
+
+                      <select
+                        aria-label="Filter by priority"
+                        value={filters.priority}
+                        onChange={(e) =>
+                          setFilters((f) => ({
+                            ...f,
+                            priority: e.target.value as BoardFilters["priority"],
+                          }))
+                        }
+                        className="h-9 rounded-xl border border-input bg-white px-2.5 text-xs font-medium"
+                      >
+                        <option value="all">All priorities</option>
+                        {PRIORITIES.map((p) => (
+                          <option key={p} value={p}>
+                            {PRIORITY_LABELS[p]}
+                          </option>
+                        ))}
+                      </select>
+
+                      <select
+                        aria-label="Sort jobs"
+                        value={filters.sortBy}
+                        onChange={(e) =>
+                          setFilters((f) => ({
+                            ...f,
+                            sortBy: e.target.value as BoardFilters["sortBy"],
+                          }))
+                        }
+                        className="h-9 rounded-xl border border-input bg-white px-2.5 text-xs font-medium"
+                      >
+                        <option value="position">Sort: Manual order</option>
+                        <option value="updated_desc">Sort: Recently updated</option>
+                        <option value="applied_desc">Sort: Date applied</option>
+                        <option value="priority_desc">Sort: Priority</option>
+                        <option value="company_asc">Sort: Company A–Z</option>
+                      </select>
+                    </div>
                   </div>
-                )
-              ) : (
-                <>
-                {visibleStages.length > 1 && (
-                  <div className="md:hidden -mx-1 px-1 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-                    {visibleStages.map((stage) => {
-                      const count = filteredJobs.filter((j) => j.stage_id === stage.id).length;
-                      return (
+
+                  <div
+                    className={`${mobileFiltersOpen ? "flex" : "hidden"} md:flex flex-wrap items-center justify-between gap-2 text-xs`}
+                  >
+                    <div className="flex flex-wrap items-center gap-2">
+                      <div className="flex items-center gap-1.5 text-slate-600">
+                        <span>From</span>
+                        <DatePicker
+                          compact
+                          ariaLabel="Filter from date"
+                          placeholder="Start date"
+                          value={filters.dateFrom}
+                          onChange={(next) => setFilters((f) => ({ ...f, dateFrom: next }))}
+                        />
+                      </div>
+                      <div className="flex items-center gap-1.5 text-slate-600">
+                        <span>To</span>
+                        <DatePicker
+                          compact
+                          ariaLabel="Filter to date"
+                          placeholder="End date"
+                          value={filters.dateTo}
+                          onChange={(next) => setFilters((f) => ({ ...f, dateTo: next }))}
+                        />
+                      </div>
+                      {hasActiveFilters && (
                         <button
-                          key={stage.id}
                           type="button"
-                          onClick={() => {
-                            document
-                              .getElementById(`stage-col-${stage.id}`)
-                              ?.scrollIntoView({ behavior: "smooth", inline: "start", block: "nearest" });
-                          }}
-                          className="shrink-0 inline-flex items-center gap-1.5 h-9 px-3 rounded-full bg-white border border-[#ECE7E4] text-xs font-semibold text-[#18152B] active:bg-[#F3F0FF]"
+                          onClick={() =>
+                            setFilters((f) => ({
+                              ...DEFAULT_BOARD_FILTERS,
+                              showArchived: f.showArchived,
+                            }))
+                          }
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-[#18152B] font-semibold"
                         >
-                          <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: stage.color }} />
-                          <span>{stage.name}</span>
-                          <span className="text-[11px] text-slate-500 tabular-nums">{count}</span>
+                          <X className="w-3 h-3" /> Clear filters
                         </button>
-                      );
-                    })}
+                      )}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedIds(new Set());
+                        setFilters((f) => ({ ...f, showArchived: !f.showArchived }));
+                      }}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold transition ${
+                        filters.showArchived
+                          ? "bg-[#18152B] text-white border-[#18152B]"
+                          : "bg-white text-slate-600 border-[#ECE7E4] hover:bg-slate-50"
+                      }`}
+                    >
+                      <Archive className="w-3.5 h-3.5" />
+                      {filters.showArchived
+                        ? `Viewing Archived (${archivedCount})`
+                        : `Archived (${archivedCount})`}
+                    </button>
+                  </div>
+                </div>
+
+                {/* BULK ACTION BAR */}
+                {selectedIds.size > 0 && (
+                  <div className="bg-[#18152B] text-white rounded-2xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 shadow-md">
+                    <div className="flex items-center gap-3 text-xs font-semibold">
+                      <span>{selectedIds.size} selected</span>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedIds(new Set(filteredJobs.map((j) => j.id)))}
+                        className="underline text-white/80 hover:text-white"
+                      >
+                        Select all ({filteredJobs.length})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedIds(new Set())}
+                        className="underline text-white/80 hover:text-white"
+                      >
+                        Clear
+                      </button>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      {!filters.showArchived && (
+                        <div className="flex items-center gap-1.5">
+                          <select
+                            aria-label="Bulk move destination stage"
+                            value={bulkMoveStageId}
+                            onChange={(e) => setBulkMoveStageId(e.target.value)}
+                            className="h-8 rounded-lg bg-white/10 border border-white/20 px-2 text-xs text-white"
+                          >
+                            {orderedStages.map((s) => (
+                              <option key={s.id} value={s.id} className="text-[#18152B]">
+                                {s.name}
+                              </option>
+                            ))}
+                          </select>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="secondary"
+                            className="h-8 text-xs"
+                            onClick={() => void handleBulkAction("move")}
+                          >
+                            Move
+                          </Button>
+                        </div>
+                      )}
+
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="secondary"
+                        className="h-8 text-xs gap-1"
+                        onClick={() =>
+                          void handleBulkAction(filters.showArchived ? "restore" : "archive")
+                        }
+                      >
+                        {filters.showArchived ? (
+                          <>
+                            <ArchiveRestore className="w-3.5 h-3.5" /> Restore
+                          </>
+                        ) : (
+                          <>
+                            <Archive className="w-3.5 h-3.5" /> Archive
+                          </>
+                        )}
+                      </Button>
+
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="destructive"
+                        className="h-8 text-xs gap-1"
+                        onClick={() => setBulkDeleteConfirm(true)}
+                      >
+                        <Trash2 className="w-3.5 h-3.5" /> Delete
+                      </Button>
+                    </div>
                   </div>
                 )}
-                <DndContext
-                  sensors={sensors}
-                  collisionDetection={closestCorners}
-                  onDragStart={handleDragStart}
-                  onDragEnd={handleDragEnd}
-                >
-                  <div className="flex items-start gap-3 sm:gap-4 overflow-x-auto snap-x snap-mandatory sm:snap-none pb-6">
-                    {visibleStages.map((stage) => {
-                      const stageJobs = filteredJobs.filter((j) => j.stage_id === stage.id);
-                      return (
-                        <StageColumn
-                          key={stage.id}
-                          stage={stage}
-                          jobs={stageJobs}
-                          allStages={orderedStages}
-                          selectedIds={selectedIds}
-                          onToggleSelect={toggleSelect}
-                          onAddInStage={(sid) => {
-                            if (!user) {
-                              promptSignIn("Sign in to add jobs and save your board.");
-                              return;
-                            }
-                            setAddDefaultStageId(sid);
-                            setAddOpen(true);
-                          }}
-                          onOpenDetail={(id) => {
-                            if (!user) {
-                              promptSignIn("Sign in to open full job details, interviews, and notes.");
-                              return;
-                            }
-                            setDetailJobId(id);
-                          }}
-                          onOpenSnapshot={(snap) => {
-                            if (!user) {
-                              promptSignIn("Sign in to view and manage frozen resume snapshots.");
-                              return;
-                            }
-                            setViewingSnapshot(snap);
-                          }}
-                          onQuickStageChange={handleQuickStageChange}
-                        />
-                      );
-                    })}
+
+                {/* BOARD OR ARCHIVE LIST */}
+                {loading ? (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+                    {[0, 1, 2, 3, 4].map((i) => (
+                      <div
+                        key={i}
+                        className="h-64 rounded-2xl bg-white/70 border border-[#ECE7E4] animate-pulse"
+                      />
+                    ))}
                   </div>
-
-                  <DragOverlay>
-                    {activeDragJob ? (
-                      <div className="w-[300px] rounded-2xl border-2 border-[#5B45FF] bg-white p-3.5 shadow-xl rotate-1">
-                        <div className="text-sm font-bold text-[#18152B]">{activeDragJob.title}</div>
-                        <div className="text-xs text-slate-600 mt-0.5">{activeDragJob.company}</div>
+                ) : filters.showArchived ? (
+                  filteredJobs.length === 0 ? (
+                    <div className="bg-white rounded-2xl border border-[#ECE7E4] p-12 text-center space-y-2">
+                      <Archive className="w-8 h-8 text-slate-300 mx-auto" />
+                      <h2 className="text-base font-bold text-[#18152B]">No archived jobs</h2>
+                      <p className="text-xs text-slate-600">
+                        Archive jobs instead of deleting them to keep your history intact.
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                      {filteredJobs.map((job) => (
+                        <div
+                          key={job.id}
+                          className="bg-white rounded-2xl border border-[#ECE7E4] p-4 flex items-start justify-between gap-3"
+                        >
+                          <div className="flex items-start gap-2.5 min-w-0">
+                            <input
+                              type="checkbox"
+                              checked={selectedIds.has(job.id)}
+                              onChange={() => toggleSelect(job.id)}
+                              className="mt-1 accent-[#5B45FF]"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setDetailJobId(job.id)}
+                              className="text-left min-w-0"
+                            >
+                              <div className="text-sm font-bold text-[#18152B] truncate">
+                                {job.title}
+                              </div>
+                              <div className="text-xs text-slate-600 truncate">{job.company}</div>
+                              <div className="text-[11px] text-slate-400 mt-1">
+                                Archived{" "}
+                                {job.archived_at
+                                  ? new Date(job.archived_at).toLocaleDateString()
+                                  : ""}
+                              </div>
+                            </button>
+                          </div>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="h-7 text-xs gap-1 shrink-0"
+                            onClick={async () => {
+                              await runBulkMutate({
+                                data: { jobIds: [job.id], action: "restore" },
+                              });
+                              await loadBoard();
+                              showToast(`Restored "${job.title}"`);
+                            }}
+                          >
+                            <ArchiveRestore className="w-3.5 h-3.5" /> Restore
+                          </Button>
+                        </div>
+                      ))}
+                    </div>
+                  )
+                ) : (
+                  <>
+                    {visibleStages.length > 1 && (
+                      <div className="md:hidden -mx-1 px-1 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                        {visibleStages.map((stage) => {
+                          const count = filteredJobs.filter((j) => j.stage_id === stage.id).length;
+                          return (
+                            <button
+                              key={stage.id}
+                              type="button"
+                              onClick={() => {
+                                document.getElementById(`stage-col-${stage.id}`)?.scrollIntoView({
+                                  behavior: "smooth",
+                                  inline: "start",
+                                  block: "nearest",
+                                });
+                              }}
+                              className="shrink-0 inline-flex items-center gap-1.5 h-9 px-3 rounded-full bg-white border border-[#ECE7E4] text-xs font-semibold text-[#18152B] active:bg-[#F3F0FF]"
+                            >
+                              <span
+                                className="w-2 h-2 rounded-full shrink-0"
+                                style={{ backgroundColor: stage.color }}
+                              />
+                              <span>{stage.name}</span>
+                              <span className="text-[11px] text-slate-500 tabular-nums">
+                                {count}
+                              </span>
+                            </button>
+                          );
+                        })}
                       </div>
-                    ) : null}
-                  </DragOverlay>
-                </DndContext>
-                </>
-              )}
-            </>
-          )}
-        </main>
-      )}
+                    )}
+                    <DndContext
+                      sensors={sensors}
+                      collisionDetection={closestCorners}
+                      onDragStart={handleDragStart}
+                      onDragEnd={handleDragEnd}
+                    >
+                      <div className="flex items-start gap-3 sm:gap-4 overflow-x-auto snap-x snap-mandatory sm:snap-none pb-6">
+                        {visibleStages.map((stage) => {
+                          const stageJobs = filteredJobs.filter((j) => j.stage_id === stage.id);
+                          return (
+                            <StageColumn
+                              key={stage.id}
+                              stage={stage}
+                              jobs={stageJobs}
+                              allStages={orderedStages}
+                              selectedIds={selectedIds}
+                              onToggleSelect={toggleSelect}
+                              onAddInStage={(sid) => {
+                                if (!user) {
+                                  promptSignIn("Sign in to add jobs and save your board.");
+                                  return;
+                                }
+                                setAddDefaultStageId(sid);
+                                setAddOpen(true);
+                              }}
+                              onOpenDetail={(id) => {
+                                if (!user) {
+                                  promptSignIn(
+                                    "Sign in to open full job details, interviews, and notes.",
+                                  );
+                                  return;
+                                }
+                                setDetailJobId(id);
+                              }}
+                              onOpenSnapshot={(snap) => {
+                                if (!user) {
+                                  promptSignIn(
+                                    "Sign in to view and manage frozen resume snapshots.",
+                                  );
+                                  return;
+                                }
+                                setViewingSnapshot(snap);
+                              }}
+                              onQuickStageChange={handleQuickStageChange}
+                            />
+                          );
+                        })}
+                      </div>
 
-      {/* DIALOGS & DRAWERS */}
-      <AddJobDialog
-        open={addOpen}
-        onOpenChange={setAddOpen}
-        stages={orderedStages}
-        defaultStageId={addDefaultStageId || orderedStages[0]?.id || ""}
-        existingJobs={jobs}
-        onCreate={handleCreateJob}
-        onScrapeUrl={(url) => runScrapeJobUrl({ data: { url } })}
-      />
+                      <DragOverlay>
+                        {activeDragJob ? (
+                          <div className="w-[300px] rounded-2xl border-2 border-[#5B45FF] bg-white p-3.5 shadow-xl rotate-1">
+                            <div className="text-sm font-bold text-[#18152B]">
+                              {activeDragJob.title}
+                            </div>
+                            <div className="text-xs text-slate-600 mt-0.5">
+                              {activeDragJob.company}
+                            </div>
+                          </div>
+                        ) : null}
+                      </DragOverlay>
+                    </DndContext>
+                  </>
+                )}
+              </>
+            )}
+          </main>
+        )}
 
-      <StageManagerDialog
-        open={stageMgrOpen}
-        onOpenChange={setStageMgrOpen}
-        stages={orderedStages}
-        jobs={jobs}
-        onCreateStage={async (input) => {
-          const created = await runCreateStage({ data: input });
-          setStages((prev) => [...prev, created]);
-          showToast(`Added stage "${created.name}"`);
-        }}
-        onUpdateStage={async (input) => {
-          const updated = await runUpdateStage({ data: input });
-          setStages((prev) => prev.map((s) => (s.id === updated.id ? updated : s)));
-        }}
-        onReorderStages={async (orderedIds) => {
-          setStages((prev) =>
-            prev.map((s) => ({ ...s, position: orderedIds.indexOf(s.id) })),
-          );
-          await runReorderStages({ data: { orderedIds } });
-        }}
-        onDeleteStage={async (stageId, targetStageId) => {
-          await runDeleteStage({ data: { stageId, targetStageId } });
-          await loadBoard();
-          showToast("Stage deleted");
-        }}
-      />
+        {/* DIALOGS & DRAWERS */}
+        <AddJobDialog
+          open={addOpen}
+          onOpenChange={setAddOpen}
+          stages={orderedStages}
+          defaultStageId={addDefaultStageId || orderedStages[0]?.id || ""}
+          existingJobs={jobs}
+          onCreate={handleCreateJob}
+          onScrapeUrl={(url) => runScrapeJobUrl({ data: { url } })}
+        />
 
-      <JobDetailSheet
-        open={Boolean(detailJobId)}
-        onOpenChange={(next) => !next && setDetailJobId(null)}
-        jobId={detailJobId}
-        stages={orderedStages}
-        resumes={resumes}
-        refreshToken={detailRefreshToken}
-        loadDetail={(jobId) => runFetchDetail({ data: { jobId } })}
-        onUpdateJob={async (patch) => {
-          const updated = await runUpdateJob({ data: patch as never });
-          setJobs((prev) =>
-            prev.map((j) =>
-              j.id === updated.id ? { ...updated, latest_snapshot: j.latest_snapshot ?? null } : j,
-            ),
-          );
-          showToast("Job saved");
-          return updated;
-        }}
-        onArchiveToggle={async (job) => {
-          const action = job.archived_at ? "restore" : "archive";
-          await runBulkMutate({ data: { jobIds: [job.id], action } });
-          await loadBoard();
-          showToast(action === "archive" ? "Job archived" : "Job restored");
-        }}
-        onPermanentDelete={async (job) => {
-          await runBulkMutate({ data: { jobIds: [job.id], action: "delete" } });
-          await loadBoard();
-          showToast("Job permanently deleted");
-        }}
-        onUpsertContact={async (payload) => {
-          await runUpsertContact({ data: payload as never });
-          showToast("Contact saved");
-        }}
-        onDeleteContact={async (id, jobId) => {
-          await runDeleteContact({ data: { id, jobId } });
-          showToast("Contact removed");
-        }}
-        onUpsertInterview={async (payload) => {
-          await runUpsertInterview({ data: payload as never });
-          showToast("Interview round saved");
-        }}
-        onDeleteInterview={async (id, jobId) => {
-          await runDeleteInterview({ data: { id, jobId } });
-          showToast("Interview round removed");
-        }}
-        onUpsertOffer={async (payload) => {
-          await runUpsertOffer({ data: payload as never });
-          showToast("Salary & offer saved");
-        }}
-        onAttachSnapshot={(job) => setResumePickerJob(job)}
-        onOpenSnapshot={(snap) => setViewingSnapshot(snap)}
-        onUploadAttachment={async (payload) => {
-          await runUploadAttachment({ data: payload });
-          showToast("File uploaded");
-        }}
-        onGetSignedUrl={(attachmentId) => runGetSignedUrl({ data: { attachmentId } })}
-        onDeleteAttachment={async (attachmentId, jobId) => {
-          await runDeleteAttachment({ data: { attachmentId, jobId } });
-          showToast("Attachment deleted");
-        }}
-      />
+        <StageManagerDialog
+          open={stageMgrOpen}
+          onOpenChange={setStageMgrOpen}
+          stages={orderedStages}
+          jobs={jobs}
+          onCreateStage={async (input) => {
+            const created = await runCreateStage({ data: input });
+            setStages((prev) => [...prev, created]);
+            showToast(`Added stage "${created.name}"`);
+          }}
+          onUpdateStage={async (input) => {
+            const updated = await runUpdateStage({ data: input });
+            setStages((prev) => prev.map((s) => (s.id === updated.id ? updated : s)));
+          }}
+          onReorderStages={async (orderedIds) => {
+            setStages((prev) => prev.map((s) => ({ ...s, position: orderedIds.indexOf(s.id) })));
+            await runReorderStages({ data: { orderedIds } });
+          }}
+          onDeleteStage={async (stageId, targetStageId) => {
+            await runDeleteStage({ data: { stageId, targetStageId } });
+            await loadBoard();
+            showToast("Stage deleted");
+          }}
+        />
 
-      <ResumePickerDialog
-        open={Boolean(resumePickerJob)}
-        onOpenChange={(next) => !next && setResumePickerJob(null)}
-        job={resumePickerJob}
-        resumes={resumes}
-        onConfirm={handleAttachSnapshotConfirm}
-      />
+        <JobDetailSheet
+          open={Boolean(detailJobId)}
+          onOpenChange={(next) => !next && setDetailJobId(null)}
+          jobId={detailJobId}
+          stages={orderedStages}
+          resumes={resumes}
+          refreshToken={detailRefreshToken}
+          loadDetail={(jobId) => runFetchDetail({ data: { jobId } })}
+          onUpdateJob={async (patch) => {
+            const updated = await runUpdateJob({ data: patch as never });
+            setJobs((prev) =>
+              prev.map((j) =>
+                j.id === updated.id
+                  ? { ...updated, latest_snapshot: j.latest_snapshot ?? null }
+                  : j,
+              ),
+            );
+            showToast("Job saved");
+            return updated;
+          }}
+          onArchiveToggle={async (job) => {
+            const action = job.archived_at ? "restore" : "archive";
+            await runBulkMutate({ data: { jobIds: [job.id], action } });
+            await loadBoard();
+            showToast(action === "archive" ? "Job archived" : "Job restored");
+          }}
+          onPermanentDelete={async (job) => {
+            await runBulkMutate({ data: { jobIds: [job.id], action: "delete" } });
+            await loadBoard();
+            showToast("Job permanently deleted");
+          }}
+          onUpsertContact={async (payload) => {
+            await runUpsertContact({ data: payload as never });
+            showToast("Contact saved");
+          }}
+          onDeleteContact={async (id, jobId) => {
+            await runDeleteContact({ data: { id, jobId } });
+            showToast("Contact removed");
+          }}
+          onUpsertInterview={async (payload) => {
+            await runUpsertInterview({ data: payload as never });
+            showToast("Interview round saved");
+          }}
+          onDeleteInterview={async (id, jobId) => {
+            await runDeleteInterview({ data: { id, jobId } });
+            showToast("Interview round removed");
+          }}
+          onUpsertOffer={async (payload) => {
+            await runUpsertOffer({ data: payload as never });
+            showToast("Salary & offer saved");
+          }}
+          onAttachSnapshot={(job) => setResumePickerJob(job)}
+          onOpenSnapshot={(snap) => setViewingSnapshot(snap)}
+          onUploadAttachment={async (payload) => {
+            await runUploadAttachment({ data: payload });
+            showToast("File uploaded");
+          }}
+          onGetSignedUrl={(attachmentId) => runGetSignedUrl({ data: { attachmentId } })}
+          onDeleteAttachment={async (attachmentId, jobId) => {
+            await runDeleteAttachment({ data: { attachmentId, jobId } });
+            showToast("Attachment deleted");
+          }}
+        />
 
-      <ResumeSnapshotModal
-        snapshot={viewingSnapshot}
-        open={Boolean(viewingSnapshot)}
-        onOpenChange={(next) => !next && setViewingSnapshot(null)}
-      />
+        <ResumePickerDialog
+          open={Boolean(resumePickerJob)}
+          onOpenChange={(next) => !next && setResumePickerJob(null)}
+          job={resumePickerJob}
+          resumes={resumes}
+          onConfirm={handleAttachSnapshotConfirm}
+        />
 
-      <Dialog open={bulkDeleteConfirm} onOpenChange={setBulkDeleteConfirm}>
-        <DialogContent className="w-[calc(100%-1.5rem)] max-w-sm">
-          <DialogHeader>
-            <DialogTitle>Permanently delete {selectedIds.size} jobs?</DialogTitle>
-            <DialogDescription>
-              This permanently deletes the selected jobs and all associated contacts, interview rounds, offer notes, resume snapshots, and attachments.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setBulkDeleteConfirm(false)}>
-              Cancel
-            </Button>
-            <Button type="button" variant="destructive" onClick={() => void handleBulkAction("delete")}>
-              Delete Permanently
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        <ResumeSnapshotModal
+          snapshot={viewingSnapshot}
+          open={Boolean(viewingSnapshot)}
+          onOpenChange={(next) => !next && setViewingSnapshot(null)}
+        />
 
-      {toast && (
-        <div
-          role="status"
-          className="fixed bottom-5 right-4 left-4 sm:left-auto sm:right-5 pb-safe z-[60] sm:max-w-sm bg-[#18152B] text-white text-xs font-semibold px-4 py-2.5 rounded-xl shadow-lg"
-        >
-          {toast}
-        </div>
-      )}
+        <Dialog open={bulkDeleteConfirm} onOpenChange={setBulkDeleteConfirm}>
+          <DialogContent className="w-[calc(100%-1.5rem)] max-w-sm">
+            <DialogHeader>
+              <DialogTitle>Permanently delete {selectedIds.size} jobs?</DialogTitle>
+              <DialogDescription>
+                This permanently deletes the selected jobs and all associated contacts, interview
+                rounds, offer notes, resume snapshots, and attachments.
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setBulkDeleteConfirm(false)}>
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                onClick={() => void handleBulkAction("delete")}
+              >
+                Delete Permanently
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {toast && (
+          <div
+            role="status"
+            className="fixed bottom-5 right-4 left-4 sm:left-auto sm:right-5 pb-safe z-[60] sm:max-w-sm bg-[#18152B] text-white text-xs font-semibold px-4 py-2.5 rounded-xl shadow-lg"
+          >
+            {toast}
+          </div>
+        )}
       </div>
     </div>
   );

@@ -3,7 +3,13 @@ import { AlertTriangle, Globe, Link2, Loader2, Plus } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-pickers";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -85,7 +91,7 @@ export function AddJobDialog({
 
   const effectiveStageId = stages.some((s) => s.id === stageId)
     ? stageId
-    : stages[0]?.id ?? defaultStageId;
+    : (stages[0]?.id ?? defaultStageId);
 
   const duplicates = useMemo(
     () => detectDuplicateJobs(existingJobs, { title, company, source_url: sourceUrl }),
@@ -215,18 +221,30 @@ export function AddJobDialog({
                     }
                   }}
                 />
-                <Button type="button" onClick={handleFetchUrl} disabled={scraping || !urlInput.trim()}>
-                  {scraping ? <Loader2 className="w-4 h-4 animate-spin" /> : <Globe className="w-4 h-4" />}
+                <Button
+                  type="button"
+                  onClick={handleFetchUrl}
+                  disabled={scraping || !urlInput.trim()}
+                >
+                  {scraping ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Globe className="w-4 h-4" />
+                  )}
                   <span className="ml-1.5">{scraping ? "Fetching…" : "Auto-fill"}</span>
                 </Button>
               </div>
               <p className="text-xs text-slate-600">
-                Extracts structured job metadata (JSON-LD / OpenGraph) server-side. If a site blocks automated fetching, your link is kept so you can fill in the details manually.
+                Extracts structured job metadata (JSON-LD / OpenGraph) server-side. If a site blocks
+                automated fetching, your link is kept so you can fill in the details manually.
               </p>
             </div>
 
             {scrapeError && (
-              <div role="alert" className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700">
+              <div
+                role="alert"
+                className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700"
+              >
                 {scrapeError}
               </div>
             )}

@@ -2,7 +2,12 @@
 import { supabase } from "@/integrations/supabase/client";
 import type { Json } from "@/integrations/supabase/types";
 
-export type StoredResume = { id: string; name?: string; updatedAt?: string; [key: string]: unknown };
+export type StoredResume = {
+  id: string;
+  name?: string;
+  updatedAt?: string;
+  [key: string]: unknown;
+};
 
 /** Whose resumes the browser currently holds: nobody signed in yet, this account, or a different account. */
 export type LocalOwner = "guest" | "same" | "other";
@@ -86,7 +91,8 @@ export type ReconcileResult = {
  */
 export function reconcileResumes(input: ReconcileInput): ReconcileResult {
   const { cloud, local, localOwner, isPristine, suffix } = input;
-  const fingerprint = input.fingerprint ?? ((resume: StoredResume) => hashText(JSON.stringify(resume)));
+  const fingerprint =
+    input.fingerprint ?? ((resume: StoredResume) => hashText(JSON.stringify(resume)));
   const known = input.known ?? {};
   const synced = new Map(
     cloud.map((entry) => [entry.resume.id, syncedEntry(entry.resume, entry.revision, fingerprint)]),
@@ -158,7 +164,12 @@ export type ResolveResult = {
 };
 
 /** Applies the person's decision. Saving afterwards writes whatever differs from `account`. */
-export function resolveConflict({ resumes, conflict, choice, suffix }: ResolveInput): ResolveResult {
+export function resolveConflict({
+  resumes,
+  conflict,
+  choice,
+  suffix,
+}: ResolveInput): ResolveResult {
   const { id, theirs } = conflict;
   const mine = resumes.find((resume) => resume.id === id);
   if (choice === "mine" || !mine) {
@@ -187,7 +198,10 @@ export function resolveConflict({ resumes, conflict, choice, suffix }: ResolveIn
 type Row = { id: string; data: Json; revision: number };
 
 function fromRow(row: Row): AccountResume {
-  return { resume: { ...(row.data as Record<string, unknown>), id: row.id }, revision: row.revision };
+  return {
+    resume: { ...(row.data as Record<string, unknown>), id: row.id },
+    revision: row.revision,
+  };
 }
 
 export async function fetchAccountResumes(userId: string): Promise<AccountResume[]> {
@@ -201,7 +215,10 @@ export async function fetchAccountResumes(userId: string): Promise<AccountResume
   return (data ?? []).map(fromRow);
 }
 
-export async function fetchAccountResume(userId: string, id: string): Promise<AccountResume | null> {
+export async function fetchAccountResume(
+  userId: string,
+  id: string,
+): Promise<AccountResume | null> {
   const { data, error } = await supabase
     .from("resumes")
     .select("id, data, revision")
