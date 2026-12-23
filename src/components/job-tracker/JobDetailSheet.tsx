@@ -150,6 +150,7 @@ export function JobDetailSheet({
   const [bundle, setBundle] = useState<JobDetailBundle | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [savingCore, setSavingCore] = useState(false);
   const [savingOffer, setSavingOffer] = useState(false);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
@@ -220,7 +221,7 @@ export function JobDetailSheet({
   const [previewUrl, setPreviewUrl] = useState<{ url: string; name: string; mime: string } | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const hydrateForms = (data: JobDetailBundle) => {
+  const hydrateCoreForm = (data: JobDetailBundle) => {
     const j = data.job;
     setTitle(j.title);
     setCompany(j.company);
@@ -235,7 +236,9 @@ export function JobDetailSheet({
     setDateApplied(j.date_applied ?? "");
     setDescription(j.description ?? "");
     setNotes(j.notes ?? "");
+  };
 
+  const hydrateOfferForm = (data: JobDetailBundle) => {
     const o = data.offer;
     setPostedMin(o?.posted_salary_min != null ? String(o.posted_salary_min) : "");
     setPostedMax(o?.posted_salary_max != null ? String(o.posted_salary_max) : "");
@@ -249,13 +252,57 @@ export function JobDetailSheet({
     setNegotiationNotes(o?.negotiation_notes ?? "");
   };
 
-  const reload = async (id: string) => {
+  const isCoreFormDirty = (prev: JobDetailBundle | null): boolean => {
+    if (!prev) return false;
+    const j = prev.job;
+    return (
+      title !== j.title ||
+      company !== j.company ||
+      stageId !== j.stage_id ||
+      priority !== j.priority ||
+      location !== (j.location ?? "") ||
+      workMode !== j.work_mode ||
+      jobType !== j.job_type ||
+      sourceUrl !== (j.source_url ?? "") ||
+      sourceName !== (j.source_name ?? "") ||
+      datePosted !== (j.date_posted ?? "") ||
+      dateApplied !== (j.date_applied ?? "") ||
+      description !== (j.description ?? "") ||
+      notes !== (j.notes ?? "")
+    );
+  };
+
+  const isOfferFormDirty = (prev: JobDetailBundle | null): boolean => {
+    if (!prev) return false;
+    const o = prev.offer;
+    return (
+      postedMin !== (o?.posted_salary_min != null ? String(o.posted_salary_min) : "") ||
+      postedMax !== (o?.posted_salary_max != null ? String(o.posted_salary_max) : "") ||
+      expectedSalary !== (o?.expected_salary != null ? String(o.expected_salary) : "") ||
+      offeredBase !== (o?.offered_base != null ? String(o.offered_base) : "") ||
+      offeredBonus !== (o?.offered_bonus != null ? String(o.offered_bonus) : "") ||
+      offeredEquity !== (o?.offered_equity ?? "") ||
+      offeredBenefits !== (o?.offered_benefits ?? "") ||
+      currency !== (o?.currency ?? "USD") ||
+      responseDeadline !== (o?.response_deadline ?? "") ||
+      negotiationNotes !== (o?.negotiation_notes ?? "")
+    );
+  };
+
+  const reload = async (
+    id: string,
+    opts: { forceCore?: boolean; forceOffer?: boolean } = {},
+  ) => {
     setLoading(true);
     setError(null);
     try {
       const data = await loadDetail(id);
+      const isSameJob = bundle?.job.id === data.job.id;
+      const shouldHydrateCore = !isSameJob || opts.forceCore || !isCoreFormDirty(bundle);
+      const shouldHydrateOffer = !isSameJob || opts.forceOffer || !isOfferFormDirty(bundle);
       setBundle(data);
-      hydrateForms(data);
+      if (shouldHydrateCore) hydrateCoreForm(data);
+      if (shouldHydrateOffer) hydrateOfferForm(data);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load job details.");
     } finally {
@@ -268,6 +315,7 @@ export function JobDetailSheet({
       void reload(jobId);
     } else if (!open) {
       setBundle(null);
+      setActionError(null);
       setContactFormOpen(false);
       setInterviewFormOpen(false);
       setPreviewUrl(null);
@@ -277,8 +325,12 @@ export function JobDetailSheet({
 
   const handleSaveCore = async () => {
     if (!bundle) return;
-    if (!title.trim() || !company.trim()) return;
+    if (!title.trim() || !company.trim()) {
+      setActionError("Job title and company are required.");
+      return;
+    }
     setSavingCore(true);
+    setActionError(null);
     try {
       await onUpdateJob({
         id: bundle.job.id,
@@ -296,13 +348,16 @@ export function JobDetailSheet({
         description,
         notes,
       });
-      await reload(bundle.job.id);
+      await reload(bundle.job.id, { forceCore: true });
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Could not save job details.");
     } finally {
       setSavingCore(false);
     }
   };
 
   const openContactForm = (contact?: JobContact) => {
+    setActionError(null);
     setEditingContactId(contact?.id ?? null);
     setCName(contact?.name ?? "");
     setCRole(contact?.role ?? "");
@@ -315,8 +370,13 @@ export function JobDetailSheet({
   };
 
   const handleSaveContact = async () => {
-    if (!bundle || !cName.trim()) return;
+    if (!bundle) return;
+    if (!cName.trim()) {
+      setActionError("Contact name is required.");
+      return;
+    }
     setSavingContact(true);
+    setActionError(null);
     try {
       await onUpsertContact({
         ...(editingContactId ? { id: editingContactId } : {}),
@@ -331,12 +391,15 @@ export function JobDetailSheet({
       });
       setContactFormOpen(false);
       await reload(bundle.job.id);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Could not save contact.");
     } finally {
       setSavingContact(false);
     }
   };
 
   const openInterviewForm = (round?: JobInterviewRound) => {
+    setActionError(null);
     setEditingInterviewId(round?.id ?? null);
     setIRoundType(round?.round_type ?? "");
     setIScheduledAt(utcIsoToLocalDateTimeInput(round?.scheduled_at));
@@ -350,8 +413,13 @@ export function JobDetailSheet({
   };
 
   const handleSaveInterview = async () => {
-    if (!bundle || !iRoundType.trim()) return;
+    if (!bundle) return;
+    if (!iRoundType.trim()) {
+      setActionError("Interview round type is required.");
+      return;
+    }
     setSavingInterview(true);
+    setActionError(null);
     try {
       await onUpsertInterview({
         ...(editingInterviewId ? { id: editingInterviewId } : {}),
@@ -367,6 +435,8 @@ export function JobDetailSheet({
       });
       setInterviewFormOpen(false);
       await reload(bundle.job.id);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Could not save interview round.");
     } finally {
       setSavingInterview(false);
     }
@@ -375,6 +445,7 @@ export function JobDetailSheet({
   const handleSaveOffer = async () => {
     if (!bundle) return;
     setSavingOffer(true);
+    setActionError(null);
     try {
       await onUpsertOffer({
         job_id: bundle.job.id,
@@ -389,7 +460,9 @@ export function JobDetailSheet({
         response_deadline: responseDeadline || null,
         negotiation_notes: negotiationNotes,
       });
-      await reload(bundle.job.id);
+      await reload(bundle.job.id, { forceOffer: true });
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Could not save salary and offer details.");
     } finally {
       setSavingOffer(false);
     }
@@ -451,10 +524,14 @@ export function JobDetailSheet({
   const handleConfirmDelete = async () => {
     if (!bundle) return;
     setDeleting(true);
+    setActionError(null);
     try {
       await onPermanentDelete(bundle.job);
       setConfirmDeleteOpen(false);
       onOpenChange(false);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Could not delete job.");
+      setConfirmDeleteOpen(false);
     } finally {
       setDeleting(false);
     }
@@ -463,8 +540,12 @@ export function JobDetailSheet({
   const handleConfirmEntryDelete = async () => {
     if (!pendingEntryDelete) return;
     setDeletingEntry(true);
+    setActionError(null);
     try {
       await pendingEntryDelete.onConfirm();
+      setPendingEntryDelete(null);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Could not delete item.");
       setPendingEntryDelete(null);
     } finally {
       setDeletingEntry(false);
@@ -502,8 +583,13 @@ export function JobDetailSheet({
                     size="sm"
                     className="h-8 text-xs gap-1"
                     onClick={async () => {
-                      await onArchiveToggle(bundle.job);
-                      await reload(bundle.job.id);
+                      setActionError(null);
+                      try {
+                        await onArchiveToggle(bundle.job);
+                        await reload(bundle.job.id);
+                      } catch (err) {
+                        setActionError(err instanceof Error ? err.message : "Could not update archive status.");
+                      }
                     }}
                   >
                     {bundle.job.archived_at ? (
@@ -533,6 +619,21 @@ export function JobDetailSheet({
           </SheetHeader>
 
           <div className="p-5 sm:p-6">
+            {actionError && (
+              <div
+                role="alert"
+                className="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 flex items-center justify-between gap-2"
+              >
+                <span>{actionError}</span>
+                <button
+                  type="button"
+                  onClick={() => setActionError(null)}
+                  className="text-rose-700 font-semibold hover:underline shrink-0"
+                >
+                  Dismiss
+                </button>
+              </div>
+            )}
             {loading && !bundle ? (
               <div className="py-16 flex items-center justify-center gap-2 text-sm text-slate-600">
                 <Loader2 className="w-4 h-4 animate-spin" /> Loading job details…

@@ -53,6 +53,15 @@ export function StageManagerDialog({
     }
   };
 
+  const handleUpdateStage = async (input: { id: string; name?: string; color?: string; is_applied_stage?: boolean }) => {
+    setError(null);
+    try {
+      await onUpdateStage(input);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not update stage.");
+    }
+  };
+
   const moveStage = async (index: number, delta: -1 | 1) => {
     const nextIdx = index + delta;
     if (nextIdx < 0 || nextIdx >= ordered.length) return;
@@ -161,7 +170,7 @@ export function StageManagerDialog({
                     type="color"
                     aria-label={`Color for ${stage.name}`}
                     value={stage.color}
-                    onChange={(e) => void onUpdateStage({ id: stage.id, color: e.target.value })}
+                    onChange={(e) => void handleUpdateStage({ id: stage.id, color: e.target.value })}
                     className="w-7 h-7 rounded-lg border border-[#ECE7E4] cursor-pointer shrink-0 p-0"
                   />
                   <Input
@@ -170,7 +179,7 @@ export function StageManagerDialog({
                     onBlur={(e) => {
                       const next = e.target.value.trim();
                       if (next && next !== stage.name) {
-                        void onUpdateStage({ id: stage.id, name: next });
+                        void handleUpdateStage({ id: stage.id, name: next });
                       }
                     }}
                     className="h-8 flex-1 min-w-[120px] text-sm"
@@ -180,7 +189,7 @@ export function StageManagerDialog({
                       type="checkbox"
                       checked={stage.is_applied_stage}
                       onChange={(e) =>
-                        void onUpdateStage({ id: stage.id, is_applied_stage: e.target.checked })
+                        void handleUpdateStage({ id: stage.id, is_applied_stage: e.target.checked })
                       }
                       className="accent-[#5B45FF]"
                     />
