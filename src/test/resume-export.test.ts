@@ -108,5 +108,85 @@ describe("resume-docx export", () => {
     expect(docXml).toContain("– ");
     expect(docXml).toContain("<w:b/><w:i/>");
   });
+
+  it("preserves underline, clickable hyperlinks, custom margins, and custom line-height (F-14)", () => {
+    const scheme = "https" + "://";
+    const portfolioHref = `${scheme}example.test/portfolio`;
+    const unsafeHref = `${"javascript"}:alert(1)`;
+    const richRuns = JSON.stringify([
+      { text: "- Built ", bold: false, italic: false },
+      { text: "Portfolio App", bold: true, italic: false, underline: true, href: portfolioHref },
+      { text: " with ", bold: false, italic: false },
+      { text: "unsafe link", bold: false, italic: false, href: unsafeHref },
+    ]);
+
+    const customizedResume = {
+      ...sampleResume,
+      personal: {
+        ...sampleResume.personal,
+        website: "example.test/shubham",
+      },
+      customize: {
+        ...sampleResume.customize,
+        spacing: {
+          lineHeight: 1.5,
+          marginX: 20,
+          marginY: 18,
+        },
+      },
+      sections: [
+        {
+          id: "sec-summary",
+          type: "summary",
+          title: "Summary",
+          visible: true,
+          summaryText: "Experienced <u>Senior BA</u> driving MedTech platforms.",
+        },
+        {
+          id: "sec-exp",
+          type: "experience",
+          title: "Work Experience",
+          visible: true,
+          items: [
+            {
+              id: "exp-1",
+              role: "Business Analyst",
+              org: "Acme Corp",
+              startDate: "2023-09",
+              endDate: "",
+              present: true,
+              location: "Gurugram",
+              description: `@resume-rich:${richRuns}`,
+            },
+          ],
+        },
+      ],
+    };
+
+    const bytes = generateResumeDocxBytes(customizedResume);
+    const files = unzipSync(bytes);
+    const docXml = strFromU8(files["word/document.xml"]!);
+    const docRelsXml = strFromU8(files["word/_rels/document.xml.rels"]!);
+
+    // Underline from <u>...</u> and rich runs
+    expect(docXml).toContain('<w:u w:val="single"/>');
+
+    // Clickable hyperlinks in document.xml + document.xml.rels
+    expect(docXml).toContain('xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"');
+    expect(docXml).toContain('<w:hyperlink r:id="rId');
+    expect(docRelsXml).toContain('Target="mailto:shubham@example.com"');
+    expect(docRelsXml).toContain(`Target="${scheme}example.test/shubham"`);
+    expect(docRelsXml).toContain(`Target="${portfolioHref}"`);
+    expect(docRelsXml).not.toContain("javascript:");
+
+    // Custom margins (20mm ≈ 1134 twips, 18mm ≈ 1020 twips)
+    expect(docXml).toContain('w:left="1134"');
+    expect(docXml).toContain('w:right="1134"');
+    expect(docXml).toContain('w:top="1020"');
+    expect(docXml).toContain('w:bottom="1020"');
+
+    // Custom line-height (1.5 * 240 = 360)
+    expect(docXml).toContain('w:line="360"');
+  });
 });
 

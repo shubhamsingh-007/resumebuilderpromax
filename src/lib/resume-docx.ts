@@ -2,7 +2,7 @@ import { strToU8, zipSync } from "fflate";
 
 import { normalizeEntryLayoutConfig, entryListGlyph, type EntryTextStyle } from "@/lib/entry-layout";
 import { formatDateRange } from "@/lib/resume-dates";
-import { parseInlineMarks, textParagraphs } from "@/lib/rich-text";
+import { parseInlineMarks, safeLink, textParagraphs, type TextAlign, type TextRun } from "@/lib/rich-text";
 import { isSectionVisible, isSubheadingVisible } from "@/lib/resume-content";
 import { normalizeHeadingStyle } from "@/lib/section-heading-styles";
 import { normalizeHeaderConfig } from "@/lib/header-style";
@@ -34,9 +34,34 @@ function styleFlags(style: EntryTextStyle): { bold: boolean; italic: boolean } {
   };
 }
 
+const TWIPS_PER_MM = 1440 / 25.4;
+
+function mmToTwips(mm: unknown, fallbackMm: number): number {
+  const num = Number(mm);
+  const clampedMm = Number.isFinite(num) ? Math.min(35, Math.max(5, num)) : fallbackMm;
+  return Math.round(clampedMm * TWIPS_PER_MM);
+}
+
+function normalizeContactHref(rawValue: string, kind: "email" | "url"): string | null {
+  const trimmed = rawValue.trim();
+  if (!trimmed) return null;
+  if (kind === "email") {
+    return safeLink(trimmed.toLowerCase().startsWith("mailto:") ? trimmed : `mailto:${trimmed}`);
+  }
+  const withScheme = /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(trimmed) ? trimmed : `https://${trimmed}`;
+  return safeLink(withScheme);
+}
+
 function makeRunXml(
   text: string,
-  opts: { bold?: boolean; italic?: boolean; sizeHalfPt?: number; colorHex?: string | undefined; font?: string } = {},
+  opts: {
+    bold?: boolean;
+    italic?: boolean;
+    underline?: boolean;
+    sizeHalfPt?: number;
+    colorHex?: string | undefined;
+    font?: string;
+  } = {},
 ): string {
   if (!text) return "";
   const rPr: string[] = [];
@@ -46,6 +71,7 @@ function makeRunXml(
   }
   if (opts.bold) rPr.push("<w:b/>");
   if (opts.italic) rPr.push("<w:i/>");
+  if (opts.underline) rPr.push('<w:u w:val="single"/>');
   if (opts.colorHex) {
     const cleanHex = opts.colorHex.replace(/^#/, "").toUpperCase();
     if (/^[0-9A-F]{6}$/.test(cleanHex)) {
@@ -57,24 +83,6 @@ function makeRunXml(
   }
   const rPrXml = rPr.length > 0 ? `<w:rPr>${rPr.join("")}</w:rPr>` : "";
   return `<w:r>${rPrXml}<w:t xml:space="preserve">${escapeXml(text)}</w:t></w:r>`;
-}
-
-function richRunsToXml(
-  rawText: string,
-  opts: { sizeHalfPt: number; font: string; colorHex?: string },
-): string {
-  const runs = parseInlineMarks(rawText || "");
-  return runs
-    .map((run) =>
-      makeRunXml(run.text, {
-        bold: run.bold,
-        italic: run.italic,
-        sizeHalfPt: opts.sizeHalfPt,
-        font: opts.font,
-        colorHex: opts.colorHex,
-      }),
-    )
-    .join("");
 }
 
 function blendHexWithWhite(hex: string, primaryWeight = 0.12): string {
@@ -91,21 +99,21 @@ function blendHexWithWhite(hex: string, primaryWeight = 0.12): string {
   return `${mix(r)}${mix(g)}${mix(b)}`;
 }
 
-function makeParagraph(
-  innerXml: string,
-  opts: {
-    align?: "left" | "center" | "right";
-    spaceBefore?: number;
-    spaceAfter?: number;
-    leftIndentTwips?: number;
-    hangingTwips?: number;
-    bottomBorderHex?: string;
-    pBdrXml?: string;
-    shadingFillHex?: string;
-    keepNext?: boolean;
-    rightTabTwips?: number;
-  } = {},
-): string {
+interface ParagraphOptions {
+  align?: TextAlign;
+  spaceBefore?: number;
+  spaceAfter?: number;
+  lineSpacingTwips?: number;
+  leftIndentTwips?: number;
+  hangingTwips?: number;
+  bottomBorderHex?: string;
+  pBdrXml?: string;
+  shadingFillHex?: string;
+  keepNext?: boolean;
+  rightTabTwips?: number;
+}
+
+function buildParagraph(innerXml: string, opts: ParagraphOptions = {}): string {
   const pPr: string[] = [];
   if (opts.keepNext) {
     pPr.push("<w:keepNext/>");
@@ -125,10 +133,11 @@ function makeParagraph(
   if (opts.rightTabTwips) {
     pPr.push(`<w:tabs><w:tab w:val="right" w:pos="${opts.rightTabTwips}"/></w:tabs>`);
   }
-  if (opts.spaceBefore !== undefined || opts.spaceAfter !== undefined) {
+  const lineVal = opts.lineSpacingTwips ?? 264;
+  if (opts.spaceBefore !== undefined || opts.spaceAfter !== undefined || opts.lineSpacingTwips !== undefined) {
     const before = opts.spaceBefore !== undefined ? ` w:before="${Math.round(opts.spaceBefore)}"` : "";
     const after = opts.spaceAfter !== undefined ? ` w:after="${Math.round(opts.spaceAfter)}"` : "";
-    pPr.push(`<w:spacing${before}${after} w:line="264" w:lineRule="auto"/>`);
+    pPr.push(`<w:spacing${before}${after} w:line="${Math.round(lineVal)}" w:lineRule="auto"/>`);
   }
   if (opts.leftIndentTwips || opts.hangingTwips) {
     const left = opts.leftIndentTwips ? ` w:left="${Math.round(opts.leftIndentTwips)}"` : "";
@@ -136,7 +145,8 @@ function makeParagraph(
     pPr.push(`<w:ind${left}${hanging}/>`);
   }
   if (opts.align && opts.align !== "left") {
-    pPr.push(`<w:jc w:val="${opts.align}"/>`);
+    const jcVal = opts.align === "justify" ? "both" : opts.align;
+    pPr.push(`<w:jc w:val="${jcVal}"/>`);
   }
   const pPrXml = pPr.length > 0 ? `<w:pPr>${pPr.join("")}</w:pPr>` : "";
   return `<w:p>${pPrXml}${innerXml}</w:p>`;
@@ -149,8 +159,10 @@ export function generateResumeDocxBytes(resume: any): Uint8Array {
   const docCfg = customize.document || {};
   const fontCfg = customize.font || {};
   const sizeCfg = customize.fontSize || {};
+  const spacingCfg = customize.spacing || {};
   const colorCfg = customize.colors || {};
   const headingCfg = customize.headings || {};
+  const linksClickable = customize.links?.clickable !== false;
   const entryCfg = normalizeEntryLayoutConfig(customize.entries);
   const bulletGlyph = entryListGlyph(entryCfg.listStyle, customize.sections?.bulletStyle || "•");
 
@@ -164,13 +176,56 @@ export function generateResumeDocxBytes(resume: any): Uint8Array {
   const headingSizeHalfPt = bodySizeHalfPt + Math.round((Number(sizeCfg.headingOffset) || 2) * 2);
   const entrySizeHalfPt = bodySizeHalfPt + Math.round((Number(sizeCfg.entryHeaderOffset) || 0.5) * 2);
 
+  const rawLineHeight = Number(spacingCfg.lineHeight);
+  const lineHeight = Number.isFinite(rawLineHeight) ? Math.min(2.2, Math.max(1.0, rawLineHeight)) : 1.25;
+  const lineSpacingTwips = Math.round(lineHeight * 240);
+  const makeParagraph = (innerXml: string, opts: ParagraphOptions = {}) =>
+    buildParagraph(innerXml, { lineSpacingTwips, ...opts });
+
   const isLetter = (docCfg.pageFormat || docCfg.paperSize) === "Letter";
   // Page dimensions in twips (1 inch = 1440 twips)
   const pageW = isLetter ? 12240 : 11906; // 8.5in or 210mm
   const pageH = isLetter ? 15840 : 16838; // 11in or 297mm
-  const marginX = 864; // 0.6in
-  const marginY = 720; // 0.5in
+  const marginX = mmToTwips(spacingCfg.marginX, 15);
+  const marginY = mmToTwips(spacingCfg.marginY, 13);
   const contentWidthTwips = pageW - marginX * 2;
+
+  // External hyperlink registry (rId1 is reserved for styles.xml)
+  const hyperlinks: Array<{ id: string; target: string }> = [];
+  const hyperlinkMap = new Map<string, string>();
+  const registerHyperlink = (rawHref?: string | null): string | null => {
+    if (!rawHref) return null;
+    const safe = safeLink(rawHref);
+    if (!safe) return null;
+    const existing = hyperlinkMap.get(safe);
+    if (existing) return existing;
+    const id = `rId${hyperlinks.length + 2}`;
+    hyperlinkMap.set(safe, id);
+    hyperlinks.push({ id, target: safe });
+    return id;
+  };
+
+  const renderTextRunXml = (
+    run: TextRun,
+    opts: { sizeHalfPt: number; font: string; colorHex?: string },
+  ): string => {
+    const rId = linksClickable ? registerHyperlink(run.href) : null;
+    const runXml = makeRunXml(run.text, {
+      bold: run.bold,
+      italic: run.italic,
+      underline: Boolean(run.underline || rId),
+      sizeHalfPt: opts.sizeHalfPt,
+      font: opts.font,
+      colorHex: rId ? primaryHex : opts.colorHex,
+    });
+    if (!runXml) return "";
+    return rId ? `<w:hyperlink r:id="${rId}">${runXml}</w:hyperlink>` : runXml;
+  };
+
+  const richRunsToXml = (
+    rawText: string,
+    opts: { sizeHalfPt: number; font: string; colorHex?: string },
+  ): string => parseInlineMarks(rawText || "").map((run) => renderTextRunXml(run, opts)).join("");
 
   const headerAlign: "left" | "center" | "right" =
     customize.header?.alignment === "center"
@@ -311,32 +366,45 @@ export function generateResumeDocxBytes(resume: any): Uint8Array {
     }
   }
 
-  const contactValues = [
-    personal.email,
-    personal.phone,
-    personal.location,
-    personal.linkedin,
-    personal.website,
-    personal.github,
-  ].filter((v) => typeof v === "string" && v.trim() !== "");
+  const contactEntries: Array<{ text: string; href: string | null }> = [
+    { text: personal.email, href: typeof personal.email === "string" ? normalizeContactHref(personal.email, "email") : null },
+    { text: personal.phone, href: null },
+    { text: personal.location, href: null },
+    { text: personal.linkedin, href: typeof personal.linkedin === "string" ? normalizeContactHref(personal.linkedin, "url") : null },
+    { text: personal.website, href: typeof personal.website === "string" ? normalizeContactHref(personal.website, "url") : null },
+    { text: personal.github, href: typeof personal.github === "string" ? normalizeContactHref(personal.github, "url") : null },
+  ].filter((entry) => typeof entry.text === "string" && entry.text.trim() !== "");
 
-  if (contactValues.length > 0) {
+  if (contactEntries.length > 0) {
     const contactSep =
       headerCfg.separator === "bullet"
         ? "  •  "
         : headerCfg.separator === "bar"
           ? "  |  "
           : "   ";
-    paragraphs.push(
-      makeParagraph(
-        makeRunXml(contactValues.join(contactSep), {
-          sizeHalfPt: Math.max(16, bodySizeHalfPt - 2),
-          colorHex: "475569",
+    const contactSizeHalfPt = Math.max(16, bodySizeHalfPt - 2);
+    const contactXml = contactEntries
+      .map((entry, idx) => {
+        const sepXml =
+          idx > 0
+            ? makeRunXml(contactSep, {
+                sizeHalfPt: contactSizeHalfPt,
+                colorHex: "475569",
+                font: bodyFont,
+              })
+            : "";
+        const rId = linksClickable ? registerHyperlink(entry.href) : null;
+        const valRun = makeRunXml(entry.text.trim(), {
+          sizeHalfPt: contactSizeHalfPt,
+          colorHex: rId ? primaryHex : "475569",
+          underline: Boolean(rId),
           font: bodyFont,
-        }),
-        { align: headerAlign, spaceAfter: 160 },
-      ),
-    );
+        });
+        const wrappedVal = rId ? `<w:hyperlink r:id="${rId}">${valRun}</w:hyperlink>` : valRun;
+        return sepXml + wrappedVal;
+      })
+      .join("");
+    paragraphs.push(makeParagraph(contactXml, { align: headerAlign, spaceAfter: 160 }));
   }
 
   // 2. Sections
@@ -359,9 +427,7 @@ export function generateResumeDocxBytes(resume: any): Uint8Array {
         if (isBullet && first) first.text = first.text.replace(/^[-•▪–▸*]\s+/, "");
         const runsXml = runs
           .map((r) =>
-            makeRunXml(r.text, {
-              bold: r.bold,
-              italic: r.italic,
+            renderTextRunXml(r, {
               sizeHalfPt: bodySizeHalfPt,
               font: bodyFont,
               colorHex: "1E293B",
@@ -376,6 +442,7 @@ export function generateResumeDocxBytes(resume: any): Uint8Array {
           });
           paragraphs.push(
             makeParagraph(bulletRun + runsXml, {
+              align: p.align,
               spaceBefore: 20,
               spaceAfter: 30,
               leftIndentTwips: baseIndent + 260,
@@ -385,6 +452,7 @@ export function generateResumeDocxBytes(resume: any): Uint8Array {
         } else {
           paragraphs.push(
             makeParagraph(runsXml, {
+              align: p.align,
               spaceBefore: 20,
               spaceAfter: 40,
               leftIndentTwips: baseIndent,
@@ -592,7 +660,7 @@ export function generateResumeDocxBytes(resume: any): Uint8Array {
   }
 
   const documentXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
   <w:body>
     ${paragraphs.join("\n    ")}
     <w:sectPr>
@@ -615,9 +683,16 @@ export function generateResumeDocxBytes(resume: any): Uint8Array {
   <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>
 </Relationships>`;
 
+  const hyperlinkRelsXml = hyperlinks
+    .map(
+      (link) =>
+        `  <Relationship Id="${link.id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="${escapeXml(link.target)}" TargetMode="External"/>`,
+    )
+    .join("\n");
+
   const docRelsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
-  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>${hyperlinkRelsXml ? `\n${hyperlinkRelsXml}` : ""}
 </Relationships>`;
 
   const stylesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
