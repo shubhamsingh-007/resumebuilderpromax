@@ -294,4 +294,49 @@ describe("multi-provider BYOK AI engine", () => {
       "Gemini API error (503): This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.",
     );
   });
+
+  it("sends Gemini API key in x-goog-api-key header instead of URL query string", async () => {
+    const mockFetch = vi.fn(async () => ({
+      ok: true,
+      json: async () => ({
+        candidates: [{ content: { parts: [{ text: "OK" }] } }],
+      }),
+    })) as unknown as typeof fetch;
+
+    await callByokAI({
+      config: { ...defaultByokConfig("gemini"), apiKey: "AIza-secret-header-key" },
+      prompt: "Ping",
+      fetchImpl: mockFetch,
+    });
+
+    const [url, init] = (mockFetch as ReturnType<typeof vi.fn>).mock.calls[0]!;
+    expect(String(url)).not.toContain("AIza-secret-header-key");
+    expect(String(url)).not.toContain("?key=");
+    expect((init as RequestInit).headers).toMatchObject({
+      "x-goog-api-key": "AIza-secret-header-key",
+    });
+    expect((init as RequestInit).signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it("aborts and throws a clear timeout error when an AI provider hangs", async () => {
+    const hangingFetch = vi.fn(
+      (_url: string | URL | Request, init?: RequestInit) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => {
+            const err = new Error("Aborted");
+            err.name = "AbortError";
+            reject(err);
+          });
+        }),
+    ) as unknown as typeof fetch;
+
+    await expect(
+      callByokAI({
+        config: { ...defaultByokConfig("openai"), apiKey: "sk-test" },
+        prompt: "Hang",
+        fetchImpl: hangingFetch,
+        timeoutMs: 20,
+      }),
+    ).rejects.toThrow(/OpenAI request timed out/i);
+  });
 });

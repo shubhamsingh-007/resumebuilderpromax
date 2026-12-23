@@ -359,6 +359,8 @@ export function formatProviderApiError(providerLabel: string, status: number, ra
   return `${providerLabel} API error (${status}): ${detail || "Request failed"}`;
 }
 
+export const BYOK_DEFAULT_TIMEOUT_MS = 30_000;
+
 export interface CallByokAIOptions {
   config: ByokConfig;
   systemPrompt?: string;
@@ -367,6 +369,31 @@ export interface CallByokAIOptions {
   jsonSchema?: Record<string, unknown>;
   expectJson?: boolean;
   fetchImpl?: typeof fetch;
+  /** Request timeout in milliseconds (defaults to 30s). */
+  timeoutMs?: number;
+}
+
+async function fetchWithTimeout(
+  fetchImpl: typeof fetch,
+  url: string,
+  init: RequestInit,
+  timeoutMs: number,
+  providerLabel: string,
+): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetchImpl(url, { ...init, signal: controller.signal });
+  } catch (err) {
+    if (controller.signal.aborted || (err instanceof Error && err.name === "AbortError")) {
+      throw new Error(
+        `${providerLabel} request timed out after ${Math.max(1, Math.round(timeoutMs / 1000))}s. Please try again.`,
+      );
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export async function callByokAI({
@@ -376,6 +403,7 @@ export async function callByokAI({
   jsonSchema,
   expectJson = Boolean(jsonSchema),
   fetchImpl = fetch,
+  timeoutMs = BYOK_DEFAULT_TIMEOUT_MS,
 }: CallByokAIOptions): Promise<unknown> {
   if (!isByokConfigured(config)) {
     throw new Error("Add your own API key in AI Tools → API Settings (BYOK) to use AI features.");
@@ -389,9 +417,9 @@ export async function callByokAI({
     ? `${systemPrompt ? `${systemPrompt}\n\n` : ""}Return ONLY valid JSON with no markdown fences or extra commentary.`
     : systemPrompt;
 
-  // 1. Google Gemini
+  // 1. Google Gemini (send API key via x-goog-api-key header, never in the URL query string)
   if (config.provider === "gemini") {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
     const payload = {
       contents: [{ parts: [{ text: prompt }] }],
       ...(systemPrompt ? { systemInstruction: { parts: [{ text: systemPrompt }] } } : {}),
@@ -405,11 +433,20 @@ export async function callByokAI({
         : {}),
     };
 
-    const response = await fetchImpl(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
+    const response = await fetchWithTimeout(
+      fetchImpl,
+      url,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": apiKey,
+        },
+        body: JSON.stringify(payload),
+      },
+      timeoutMs,
+      "Gemini",
+    );
     if (!response.ok) {
       const errText = await response.text().catch(() => "");
       throw new Error(formatProviderApiError("Gemini", response.status, errText));
@@ -424,21 +461,27 @@ export async function callByokAI({
 
   // 2. Anthropic Claude (Direct browser access)
   if (config.provider === "anthropic") {
-    const response = await fetchImpl("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-api-key": apiKey,
-        "anthropic-version": "2023-06-01",
-        "anthropic-dangerous-direct-browser-access": "true",
+    const response = await fetchWithTimeout(
+      fetchImpl,
+      "https://api.anthropic.com/v1/messages",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-api-key": apiKey,
+          "anthropic-version": "2023-06-01",
+          "anthropic-dangerous-direct-browser-access": "true",
+        },
+        body: JSON.stringify({
+          model,
+          max_tokens: 4096,
+          ...(jsonInstruction ? { system: jsonInstruction } : {}),
+          messages: [{ role: "user", content: prompt }],
+        }),
       },
-      body: JSON.stringify({
-        model,
-        max_tokens: 4096,
-        ...(jsonInstruction ? { system: jsonInstruction } : {}),
-        messages: [{ role: "user", content: prompt }],
-      }),
-    });
+      timeoutMs,
+      "Anthropic",
+    );
     if (!response.ok) {
       const errText = await response.text().catch(() => "");
       throw new Error(formatProviderApiError("Anthropic", response.status, errText));
@@ -493,11 +536,17 @@ export async function callByokAI({
       : {}),
   };
 
-  const response = await fetchImpl(endpoint, {
-    method: "POST",
-    headers,
-    body: JSON.stringify(body),
-  });
+  const response = await fetchWithTimeout(
+    fetchImpl,
+    endpoint,
+    {
+      method: "POST",
+      headers,
+      body: JSON.stringify(body),
+    },
+    timeoutMs,
+    preset.shortLabel,
+  );
   if (!response.ok) {
     const errText = await response.text().catch(() => "");
     throw new Error(formatProviderApiError(preset.shortLabel, response.status, errText));
