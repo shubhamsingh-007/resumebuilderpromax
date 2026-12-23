@@ -1678,7 +1678,13 @@ export function ResumePreview({ resume, zoom = 1, printable = true, onPageCountC
                           inverted={sbInverted}
                         />
                       )}
-                      <span>{item.value}</span>
+                      {c.links.clickable && item.href ? (
+                        <a href={item.href} target="_blank" rel="noreferrer" className="hover:underline" style={{ color: 'inherit' }}>
+                          {item.value}
+                        </a>
+                      ) : (
+                        <span>{item.value}</span>
+                      )}
                     </span>
                   </React.Fragment>
                 );
@@ -1716,7 +1722,13 @@ export function ResumePreview({ resume, zoom = 1, printable = true, onPageCountC
                     inverted={sbInverted}
                   />
                 )}
-                <span>{item.value}</span>
+                {c.links.clickable && item.href ? (
+                  <a href={item.href} target="_blank" rel="noreferrer" className="hover:underline" style={{ color: 'inherit' }}>
+                    {item.value}
+                  </a>
+                ) : (
+                  <span>{item.value}</span>
+                )}
               </div>
             ))}
           </div>
