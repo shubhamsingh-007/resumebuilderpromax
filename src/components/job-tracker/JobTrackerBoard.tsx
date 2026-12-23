@@ -88,6 +88,7 @@ import {
   PRIORITIES,
   PRIORITY_LABELS,
   WORK_MODE_LABELS,
+  toSafeHttpUrl,
   type BoardFilters,
   type JobCard,
   type JobPriority,
@@ -219,17 +220,20 @@ function JobCardTile({
           ) : (
             <span>Saved</span>
           )}
-          {job.source_url && (
-            <a
-              href={job.source_url}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={`Open job posting for ${job.title}`}
-              className="text-slate-400 hover:text-[#5B45FF]"
-            >
-              <ExternalLink className="w-3 h-3" />
-            </a>
-          )}
+          {(() => {
+            const safeUrl = toSafeHttpUrl(job.source_url);
+            return safeUrl ? (
+              <a
+                href={safeUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={`Open job posting for ${job.title}`}
+                className="text-slate-400 hover:text-[#5B45FF]"
+              >
+                <ExternalLink className="w-3 h-3" />
+              </a>
+            ) : null;
+          })()}
         </div>
 
         {/* Non-drag stage selector (essential for mobile & quick keyboard switching) */}

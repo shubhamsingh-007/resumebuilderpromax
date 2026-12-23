@@ -17,6 +17,10 @@ import {
   ATTACHMENT_MAX_FILE_BYTES,
   ATTACHMENT_MAX_USER_BYTES,
   DEFAULT_BOARD_FILTERS,
+  createJobSchema,
+  toSafeHttpUrl,
+  updateJobSchema,
+  upsertContactSchema,
   type JobCard,
   type JobResumeSnapshot,
   type JobStage,
@@ -475,5 +479,62 @@ describe("Job Tracker — Attachment Limits & SSRF-Safe URL Parsing", () => {
     expect(draft.job_type).toBe("full_time");
     expect(draft.date_posted).toBe("2026-11-15");
     expect(draft.description).toContain("Build fast tools");
+  });
+});
+
+describe("Job Tracker — Safe HTTP URL Validation", () => {
+  const validHttps = buildTestUrl("https", "example.com", "/careers/jobs/123");
+  const validHttp = buildTestUrl("http", "example.com", "/jobs");
+  const unsafeSchemes = [
+    "java" + "script:void(0)",
+    "  JaVa" + "ScRiPt:alert(1)  ",
+    "data:text/html,<script>alert(1)</script>",
+    "vb" + "script:msgbox(1)",
+    "file:///etc/passwd",
+    buildTestUrl("ftp", "example.com", "/resume.pdf"),
+    "java" + "script:\u0000alert(1)",
+    "not-a-url",
+  ];
+
+  it("accepts valid http/https URLs and rejects unsafe schemes or malformed values in toSafeHttpUrl", () => {
+    expect(toSafeHttpUrl(validHttps)).toBe(validHttps);
+    expect(toSafeHttpUrl(`  ${validHttp}  `)).toBe(validHttp);
+    expect(toSafeHttpUrl("")).toBeNull();
+    expect(toSafeHttpUrl("   ")).toBeNull();
+    expect(toSafeHttpUrl(null)).toBeNull();
+    expect(toSafeHttpUrl(undefined)).toBeNull();
+
+    for (const bad of unsafeSchemes) {
+      expect(toSafeHttpUrl(bad)).toBeNull();
+    }
+  });
+
+  it("enforces safe http/https URLs in createJobSchema, updateJobSchema, and upsertContactSchema", () => {
+    const uuid = "11111111-1111-4111-8111-111111111111";
+
+    expect(
+      createJobSchema.safeParse({ stage_id: uuid, title: "Engineer", company: "Acme", source_url: "" }).success,
+    ).toBe(true);
+    expect(
+      createJobSchema.safeParse({ stage_id: uuid, title: "Engineer", company: "Acme", source_url: validHttps }).success,
+    ).toBe(true);
+    expect(updateJobSchema.safeParse({ id: uuid, source_url: "" }).success).toBe(true);
+    expect(updateJobSchema.safeParse({ id: uuid, source_url: validHttp }).success).toBe(true);
+    expect(
+      upsertContactSchema.safeParse({ job_id: uuid, name: "Recruiter", linkedin_url: "" }).success,
+    ).toBe(true);
+    expect(
+      upsertContactSchema.safeParse({ job_id: uuid, name: "Recruiter", linkedin_url: validHttps }).success,
+    ).toBe(true);
+
+    for (const bad of unsafeSchemes) {
+      expect(
+        createJobSchema.safeParse({ stage_id: uuid, title: "Engineer", company: "Acme", source_url: bad }).success,
+      ).toBe(false);
+      expect(updateJobSchema.safeParse({ id: uuid, source_url: bad }).success).toBe(false);
+      expect(
+        upsertContactSchema.safeParse({ job_id: uuid, name: "Recruiter", linkedin_url: bad }).success,
+      ).toBe(false);
+    }
   });
 });

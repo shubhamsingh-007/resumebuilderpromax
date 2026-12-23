@@ -56,6 +56,7 @@ import {
   JOB_TYPES,
   PRIORITIES,
   PRIORITY_LABELS,
+  toSafeHttpUrl,
   WORK_MODE_LABELS,
   WORK_MODES,
   type AttachmentCategory,
@@ -704,13 +705,17 @@ export function JobDetailSheet({
                             value={sourceUrl}
                             onChange={(e) => setSourceUrl(e.target.value)}
                           />
-                          {sourceUrl && (
-                            <Button type="button" variant="outline" size="icon" asChild>
-                              <a href={sourceUrl} target="_blank" rel="noopener noreferrer" aria-label="Open job link">
-                                <ExternalLink className="w-4 h-4" />
-                              </a>
-                            </Button>
-                          )}
+                          {(() => {
+                            const safeUrl = toSafeHttpUrl(sourceUrl);
+                            if (!safeUrl) return null;
+                            return (
+                              <Button type="button" variant="outline" size="icon" asChild>
+                                <a href={safeUrl} target="_blank" rel="noopener noreferrer" aria-label="Open job link">
+                                  <ExternalLink className="w-4 h-4" />
+                                </a>
+                              </Button>
+                            );
+                          })()}
                         </div>
                       </div>
                       <div className="space-y-1">
@@ -865,11 +870,15 @@ export function JobDetailSheet({
                         <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600">
                           {c.email && <span>{c.email}</span>}
                           {c.phone && <span>{c.phone}</span>}
-                          {c.linkedin_url && (
-                            <a href={c.linkedin_url} target="_blank" rel="noopener noreferrer" className="text-[#5B45FF] hover:underline">
-                              LinkedIn
-                            </a>
-                          )}
+                          {(() => {
+                            const safeLinkedin = toSafeHttpUrl(c.linkedin_url);
+                            if (!safeLinkedin) return null;
+                            return (
+                              <a href={safeLinkedin} target="_blank" rel="noopener noreferrer" className="text-[#5B45FF] hover:underline">
+                                LinkedIn
+                              </a>
+                            );
+                          })()}
                           {c.last_contacted_at && <span>Last contact: {c.last_contacted_at}</span>}
                         </div>
                         {c.notes && <p className="text-xs text-slate-600 whitespace-pre-line pt-1">{c.notes}</p>}

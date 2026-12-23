@@ -250,6 +250,38 @@ export const DEFAULT_BOARD_FILTERS: BoardFilters = {
   sortBy: "position",
 };
 
+const CONTROL_CHAR_RE = /[\u0000-\u001F\u007F]/;
+
+/**
+ * Validates that a URL string is a well-formed http/https URL with a non-empty hostname
+ * and no ASCII control characters. Returns the normalized URL string or null.
+ */
+export function toSafeHttpUrl(raw: string | null | undefined): string | null {
+  if (typeof raw !== "string") return null;
+  const trimmed = raw.trim();
+  if (!trimmed || CONTROL_CHAR_RE.test(trimmed)) return null;
+  try {
+    const parsed = new URL(trimmed);
+    if ((parsed.protocol === "http:" || parsed.protocol === "https:") && parsed.hostname.length > 0) {
+      return parsed.href;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function safeHttpUrlString(maxLen: number) {
+  return z
+    .string()
+    .trim()
+    .max(maxLen)
+    .refine(
+      (value) => value === "" || toSafeHttpUrl(value) !== null,
+      "URL must be a valid http or https address",
+    );
+}
+
 // Zod schemas for server function input validation
 export const createStageSchema = z.object({
   name: z.string().trim().min(1, "Stage name is required").max(50),
@@ -280,7 +312,7 @@ export const createJobSchema = z.object({
   location: z.string().trim().max(160).optional().default(""),
   work_mode: z.enum(WORK_MODES).optional().default("unspecified"),
   job_type: z.enum(JOB_TYPES).optional().default("full_time"),
-  source_url: z.string().trim().max(2000).optional().default(""),
+  source_url: safeHttpUrlString(2000).optional().default(""),
   source_name: z.string().trim().max(120).optional().default(""),
   date_posted: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional().default(null),
   date_applied: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional().default(null),
@@ -297,7 +329,7 @@ export const updateJobSchema = z.object({
   location: z.string().trim().max(160).optional(),
   work_mode: z.enum(WORK_MODES).optional(),
   job_type: z.enum(JOB_TYPES).optional(),
-  source_url: z.string().trim().max(2000).optional(),
+  source_url: safeHttpUrlString(2000).optional(),
   source_name: z.string().trim().max(120).optional(),
   date_posted: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
   date_applied: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
@@ -326,7 +358,7 @@ export const upsertContactSchema = z.object({
   role: z.string().trim().max(120).optional().default(""),
   email: z.string().trim().max(200).optional().default(""),
   phone: z.string().trim().max(60).optional().default(""),
-  linkedin_url: z.string().trim().max(500).optional().default(""),
+  linkedin_url: safeHttpUrlString(500).optional().default(""),
   notes: z.string().max(10000).optional().default(""),
   last_contacted_at: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional().default(null),
 });
