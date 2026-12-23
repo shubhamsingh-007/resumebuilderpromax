@@ -45,6 +45,49 @@ export interface NewJobPayload {
   notes: string;
 }
 
+const FIELD_LABELS: Record<string, string> = {
+  stage_id: "Stage",
+  title: "Job title",
+  company: "Company",
+  location: "Location",
+  source_url: "Job link",
+  url: "Job URL",
+  date_posted: "Date posted",
+  date_applied: "Date applied",
+  description: "Description",
+  notes: "Notes",
+};
+
+export function formatJobDialogError(err: unknown, fallback: string): string {
+  const raw = err instanceof Error ? err.message : typeof err === "string" ? err : "";
+  const trimmed = raw.trim();
+  if (!trimmed) return fallback;
+
+  if (trimmed.startsWith("[")) {
+    try {
+      const parsed = JSON.parse(trimmed) as unknown;
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        const first = parsed[0] as { message?: unknown; path?: unknown };
+        if (typeof first?.message === "string" && first.message.trim()) {
+          const fieldKey =
+            Array.isArray(first.path) && typeof first.path[0] === "string"
+              ? first.path[0]
+              : undefined;
+          if (fieldKey === "stage_id") {
+            return "Please select a valid stage and try again.";
+          }
+          const label = fieldKey ? (FIELD_LABELS[fieldKey] ?? fieldKey.replace(/_/g, " ")) : null;
+          return label ? `${label}: ${first.message.trim()}` : first.message.trim();
+        }
+      }
+    } catch {
+      // Fall through to plain message.
+    }
+  }
+
+  return trimmed;
+}
+
 export function AddJobDialog({
   open,
   onOpenChange,
@@ -140,7 +183,7 @@ export function AddJobDialog({
       );
       setTab("manual");
     } catch (err) {
-      setScrapeError(err instanceof Error ? err.message : "Could not fetch this URL.");
+      setScrapeError(formatJobDialogError(err, "Could not fetch this URL."));
     } finally {
       setScraping(false);
     }
@@ -172,7 +215,7 @@ export function AddJobDialog({
       resetForm();
       onOpenChange(false);
     } catch (err) {
-      setSubmitError(err instanceof Error ? err.message : "Failed to save job.");
+      setSubmitError(formatJobDialogError(err, "Failed to save job."));
     } finally {
       setSubmitting(false);
     }
