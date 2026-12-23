@@ -23,21 +23,112 @@ export function isPrivateIPv4(ip: string): boolean {
   return false;
 }
 
-/** Returns true if an IPv6 address is loopback, unique-local, link-local, or IPv4-mapped private. */
-export function isPrivateIPv6(raw: string): boolean {
-  const ip = raw.toLowerCase().replace(/^\[|\]$/g, "");
-  if (ip === "::" || ip === "::1") return true;
-  if (ip.startsWith("fe80:") || ip.startsWith("fc") || ip.startsWith("fd") || ip.startsWith("ff")) {
-    return true;
+const DOH_HOST = "1.1.1.1";
+const DOH_TIMEOUT_MS = 3000;
+
+function parseIPv4ToHextets(v4: string): [number, number] | null {
+  const parts = v4.split(".").map((p) => Number(p));
+  if (parts.length !== 4 || parts.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) {
+    return null;
   }
-  const v4Mapped = ip.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/);
-  if (v4Mapped?.[1]) return isPrivateIPv4(v4Mapped[1]);
+  return [(parts[0]! << 8) | parts[1]!, (parts[2]! << 8) | parts[3]!];
+}
+
+function hextetsToIPv4(hi: number, lo: number): string {
+  return `${(hi >> 8) & 0xff}.${hi & 0xff}.${(lo >> 8) & 0xff}.${lo & 0xff}`;
+}
+
+function expandIPv6(raw: string): number[] | null {
+  const cleaned = (raw.toLowerCase().replace(/^\[|\]$/g, "").split("%")[0] ?? "").trim();
+  if (!cleaned) return null;
+
+  let working = cleaned;
+  let trailingHextets: number[] = [];
+  const lastColon = working.lastIndexOf(":");
+  if (lastColon !== -1 && working.slice(lastColon + 1).includes(".")) {
+    const v4Pair = parseIPv4ToHextets(working.slice(lastColon + 1));
+    if (!v4Pair) return null;
+    trailingHextets = [v4Pair[0], v4Pair[1]];
+    working = working.slice(0, lastColon);
+    if (working.endsWith(":")) {
+      working += ":";
+    }
+  }
+
+  const doubleColonParts = working.split("::");
+  if (doubleColonParts.length > 2) return null;
+
+  const parseSide = (side: string): number[] | null => {
+    if (!side) return [];
+    const tokens = side.split(":");
+    const nums: number[] = [];
+    for (const token of tokens) {
+      if (!/^[0-9a-f]{1,4}$/.test(token)) return null;
+      nums.push(parseInt(token, 16));
+    }
+    return nums;
+  };
+
+  if (doubleColonParts.length === 1) {
+    const left = parseSide(doubleColonParts[0]!);
+    if (!left) return null;
+    const all = [...left, ...trailingHextets];
+    return all.length === 8 ? all : null;
+  }
+
+  const left = parseSide(doubleColonParts[0]!);
+  const right = parseSide(doubleColonParts[1]!);
+  if (!left || !right) return null;
+
+  const missing = 8 - (left.length + right.length + trailingHextets.length);
+  if (missing < 1) return null;
+
+  return [...left, ...Array<number>(missing).fill(0), ...right, ...trailingHextets];
+}
+
+/** Returns true if an IPv6 address is loopback, unique-local, link-local, or embeds a private IPv4 address. */
+export function isPrivateIPv6(raw: string): boolean {
+  const h = expandIPv6(raw);
+  if (!h) return true; // Fail closed on unparseable IPv6 strings
+
+  const firstFiveZero = h[0] === 0 && h[1] === 0 && h[2] === 0 && h[3] === 0 && h[4] === 0;
+  // Unspecified (::) and loopback (::1)
+  if (firstFiveZero && h[5] === 0 && h[6] === 0 && h[7]! <= 1) return true;
+  // IPv4-mapped (::ffff:0:0/96, both dotted and hex forms)
+  if (firstFiveZero && h[5] === 0xffff) {
+    return isPrivateIPv4(hextetsToIPv4(h[6]!, h[7]!));
+  }
+  // IPv4-compatible (::/96)
+  if (firstFiveZero && h[5] === 0) {
+    return isPrivateIPv4(hextetsToIPv4(h[6]!, h[7]!));
+  }
+  // NAT64 well-known prefix (64:ff9b::/96)
+  if (h[0] === 0x0064 && h[1] === 0xff9b && h[2] === 0 && h[3] === 0 && h[4] === 0 && h[5] === 0) {
+    return isPrivateIPv4(hextetsToIPv4(h[6]!, h[7]!));
+  }
+  // 6to4 (2002::/16 embeds IPv4 in hextets 1 and 2)
+  if (h[0] === 0x2002) {
+    return isPrivateIPv4(hextetsToIPv4(h[1]!, h[2]!));
+  }
+  // Unique-local (fc00::/7), link-local (fe80::/10), deprecated site-local (fec0::/10), multicast (ff00::/8)
+  if ((h[0]! & 0xfe00) === 0xfc00) return true;
+  if ((h[0]! & 0xffc0) === 0xfe80) return true;
+  if ((h[0]! & 0xffc0) === 0xfec0) return true;
+  if ((h[0]! & 0xff00) === 0xff00) return true;
+  // Documentation (2001:db8::/32)
+  if (h[0] === 0x2001 && h[1] === 0x0db8) return true;
+
   return false;
 }
 
 export function isPrivateIpAddress(ip: string): boolean {
   if (ip.includes(":")) return isPrivateIPv6(ip);
   return isPrivateIPv4(ip);
+}
+
+function isIpLiteral(host: string): boolean {
+  const clean = host.replace(/^\[|\]$/g, "");
+  return /^(\d+\.){3}\d+$/.test(clean) || clean.includes(":");
 }
 
 /**
@@ -71,7 +162,7 @@ export function validatePublicHttpUrl(rawUrl: string): URL {
     host.endsWith(".local") ||
     host.endsWith(".internal") ||
     host === "metadata.google.internal" ||
-    !host.includes(".")
+    (!host.includes(".") && !host.includes(":"))
   ) {
     throw new Error("Private or internal URLs cannot be fetched.");
   }
@@ -86,21 +177,101 @@ export function validatePublicHttpUrl(rawUrl: string): URL {
   return parsed;
 }
 
-async function assertResolvedHostIsPublic(hostname: string): Promise<void> {
-  // Resolve DNS in Node runtimes; gracefully skip if running in an edge isolate without node:dns.
+interface DohJsonResponse {
+  Answer?: Array<{ type?: number; data?: string }>;
+}
+
+/**
+ * Resolves A and AAAA records via DNS-over-HTTPS JSON API for edge runtimes
+ * (such as Cloudflare Workers) where `node:dns` is unavailable.
+ */
+export async function resolveHostViaDoh(
+  hostname: string,
+  fetchFn: typeof fetch = fetch,
+): Promise<string[]> {
+  const cleanHost = hostname.replace(/^\[|\]$/g, "");
+  const queryTypes = ["A", "AAAA"] as const;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), DOH_TIMEOUT_MS);
+
   try {
-    const dns = await import("node:dns/promises");
-    const records = await dns.lookup(hostname, { all: true });
-    if (!records.length) throw new Error("Could not resolve host.");
-    for (const rec of records) {
-      if (isPrivateIpAddress(rec.address)) {
-        throw new Error("Blocked request to a private or internal network address.");
+    const responses = await Promise.all(
+      queryTypes.map(async (qtype) => {
+        const params = new URLSearchParams({ name: cleanHost, type: qtype });
+        const endpoint = `https://${DOH_HOST}/dns-query?${params.toString()}`;
+        const res = await fetchFn(endpoint, {
+          method: "GET",
+          signal: controller.signal,
+          headers: { Accept: "application/dns-json" },
+        });
+        if (!res.ok) return [] as string[];
+        const body = (await res.json()) as DohJsonResponse;
+        if (!Array.isArray(body.Answer)) return [] as string[];
+        return body.Answer.filter((a) => (a.type === 1 || a.type === 28) && typeof a.data === "string")
+          .map((a) => a.data!.trim())
+          .filter(Boolean);
+      }),
+    );
+    return [...new Set(responses.flat())];
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function assertResolvedHostIsPublic(
+  hostname: string,
+  options?: {
+    nodeLookup?: (host: string) => Promise<Array<{ address: string }>>;
+    dohFetch?: typeof fetch;
+  },
+): Promise<void> {
+  const cleanHost = hostname.toLowerCase().replace(/^\[|\]$/g, "").replace(/\.$/, "");
+  if (isIpLiteral(cleanHost)) {
+    if (isPrivateIpAddress(cleanHost)) {
+      throw new Error("Blocked request to a private or internal network address.");
+    }
+    return;
+  }
+
+  let addresses: string[] | null = null;
+
+  // 1. Try Node's native DNS resolver when running in a Node runtime.
+  try {
+    if (options?.nodeLookup) {
+      const records = await options.nodeLookup(cleanHost);
+      addresses = records.map((r) => r.address);
+    } else if (!options?.dohFetch) {
+      const dns = await import("node:dns/promises");
+      if (typeof dns.lookup === "function") {
+        const records = await dns.lookup(cleanHost, { all: true });
+        addresses = records.map((r) => r.address);
       }
     }
   } catch (err) {
-    if (err instanceof Error && err.message.startsWith("Blocked request")) throw err;
-    if (err instanceof Error && err.message === "Could not resolve host.") throw err;
-    // Ignore module unavailable in non-Node runtimes
+    const code = (err as NodeJS.ErrnoException | null)?.code;
+    if (code === "ENOTFOUND" || code === "EAI_NONAME" || code === "ENODATA") {
+      throw new Error("Could not resolve host.");
+    }
+    addresses = null;
+  }
+
+  // 2. Fallback to DNS-over-HTTPS when node:dns is unavailable (e.g., Cloudflare Workers).
+  if (addresses === null) {
+    try {
+      addresses = await resolveHostViaDoh(cleanHost, options?.dohFetch ?? fetch);
+    } catch {
+      throw new Error("Could not resolve host.");
+    }
+  }
+
+  if (!addresses.length) {
+    throw new Error("Could not resolve host.");
+  }
+
+  for (const addr of addresses) {
+    if (isPrivateIpAddress(addr)) {
+      throw new Error("Blocked request to a private or internal network address.");
+    }
   }
 }
 

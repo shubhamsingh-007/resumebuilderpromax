@@ -26,6 +26,7 @@ import {
   type JobStage,
 } from "@/lib/job-tracker/types";
 import {
+  assertResolvedHostIsPublic,
   isPrivateIPv4,
   isPrivateIPv6,
   parseJobHtml,
@@ -444,15 +445,61 @@ describe("Job Tracker — Attachment Limits & SSRF-Safe URL Parsing", () => {
     expect(isPrivateIPv4("8.8.8.8")).toBe(false);
 
     expect(isPrivateIPv6("::1")).toBe(true);
+    expect(isPrivateIPv6("0:0:0:0:0:0:0:1")).toBe(true);
     expect(isPrivateIPv6("fe80::1")).toBe(true);
+    expect(isPrivateIPv6("fe81::1")).toBe(true);
+    expect(isPrivateIPv6("::ffff:127.0.0.1")).toBe(true);
+    expect(isPrivateIPv6("::ffff:7f00:1")).toBe(true);
+    expect(isPrivateIPv6("::ffff:a9fe:a9fe")).toBe(true);
+    expect(isPrivateIPv6("64:ff9b::a00:1")).toBe(true);
+    expect(isPrivateIPv6("2002:7f00:1::1")).toBe(true);
+    expect(isPrivateIPv6("::ffff:808:808")).toBe(false);
     expect(isPrivateIPv6("2606:4700:4700::1111")).toBe(false);
 
     expect(() => validatePublicHttpUrl(buildTestUrl("http", "localhost:8080", "/internal"))).toThrow();
     expect(() => validatePublicHttpUrl(buildTestUrl("http", "10.0.0.1", "/private"))).toThrow();
+    expect(() => validatePublicHttpUrl(buildTestUrl("http", "[::ffff:127.0.0.1]", "/private"))).toThrow();
+    expect(() => validatePublicHttpUrl(buildTestUrl("http", "[::ffff:7f00:1]", "/private"))).toThrow();
     expect(() => validatePublicHttpUrl(buildTestUrl("ftp", "example.com", "/resource"))).toThrow();
     expect(validatePublicHttpUrl(buildTestUrl("https", "example.com", "/careers/jobs/123")).hostname).toBe(
       "example.com",
     );
+  });
+
+  it("falls back to DNS-over-HTTPS and fails closed when node:dns is unavailable", async () => {
+    const makeDohFetch = (answers: Array<{ type: number; data: string }>): typeof fetch =>
+      (async () =>
+        new Response(JSON.stringify({ Answer: answers }), {
+          status: 200,
+          headers: { "content-type": "application/dns-json" },
+        })) as typeof fetch;
+
+    await expect(
+      assertResolvedHostIsPublic("example.com", {
+        nodeLookup: async () => {
+          throw new Error("node:dns is not implemented");
+        },
+        dohFetch: makeDohFetch([{ type: 1, data: "93.184.216.34" }]),
+      }),
+    ).resolves.toBeUndefined();
+
+    await expect(
+      assertResolvedHostIsPublic("private.test", {
+        nodeLookup: async () => {
+          throw new Error("node:dns is not implemented");
+        },
+        dohFetch: makeDohFetch([{ type: 28, data: "::ffff:7f00:1" }]),
+      }),
+    ).rejects.toThrow(/Blocked request/i);
+
+    await expect(
+      assertResolvedHostIsPublic("missing.test", {
+        nodeLookup: async () => {
+          throw new Error("node:dns is not implemented");
+        },
+        dohFetch: makeDohFetch([]),
+      }),
+    ).rejects.toThrow(/Could not resolve host/i);
   });
 
   it("parses JSON-LD JobPosting metadata into an editable draft", () => {
