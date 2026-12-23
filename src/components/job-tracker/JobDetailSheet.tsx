@@ -909,11 +909,11 @@ export function JobDetailSheet({
                         {editingContactId ? "Edit Contact" : "New Contact"}
                       </h4>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <Input placeholder="Name *" value={cName} onChange={(e) => setCName(e.target.value)} />
-                        <Input placeholder="Role (e.g. Recruiter)" value={cRole} onChange={(e) => setCRole(e.target.value)} />
-                        <Input placeholder="Email" type="email" value={cEmail} onChange={(e) => setCEmail(e.target.value)} />
-                        <Input placeholder="Phone" value={cPhone} onChange={(e) => setCPhone(e.target.value)} />
-                        <Input placeholder="LinkedIn URL" value={cLinkedin} onChange={(e) => setCLinkedin(e.target.value)} />
+                        <Input aria-label="Contact name" placeholder="Name *" value={cName} onChange={(e) => setCName(e.target.value)} />
+                        <Input aria-label="Contact role" placeholder="Role (e.g. Recruiter)" value={cRole} onChange={(e) => setCRole(e.target.value)} />
+                        <Input aria-label="Contact email" placeholder="Email" type="email" value={cEmail} onChange={(e) => setCEmail(e.target.value)} />
+                        <Input aria-label="Contact phone" placeholder="Phone" value={cPhone} onChange={(e) => setCPhone(e.target.value)} />
+                        <Input aria-label="Contact LinkedIn URL" placeholder="LinkedIn URL" value={cLinkedin} onChange={(e) => setCLinkedin(e.target.value)} />
                         <div className="space-y-1">
                           <Label className="text-[11px] text-slate-600">Last Contacted</Label>
                           <DatePicker
@@ -924,7 +924,7 @@ export function JobDetailSheet({
                           />
                         </div>
                       </div>
-                      <Textarea rows={2} placeholder="Notes" value={cNotes} onChange={(e) => setCNotes(e.target.value)} />
+                      <Textarea aria-label="Contact notes" rows={2} placeholder="Notes" value={cNotes} onChange={(e) => setCNotes(e.target.value)} />
                       <div className="flex justify-end gap-2">
                         <Button type="button" variant="outline" size="sm" onClick={() => setContactFormOpen(false)}>
                           Cancel
@@ -1009,6 +1009,7 @@ export function JobDetailSheet({
                       </h4>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <Input
+                          aria-label="Interview round type"
                           placeholder="Round type * (e.g. Technical Screen)"
                           value={iRoundType}
                           onChange={(e) => setIRoundType(e.target.value)}
@@ -1020,19 +1021,22 @@ export function JobDetailSheet({
                           onChange={setIScheduledAt}
                         />
                         <Input
+                          aria-label="Interviewers"
                           placeholder="Interviewer(s)"
                           value={iInterviewer}
                           onChange={(e) => setIInterviewer(e.target.value)}
                         />
                         <Input
+                          aria-label="Format or meeting link"
                           placeholder="Format or meeting link"
                           value={iFormatOrLink}
                           onChange={(e) => setIFormatOrLink(e.target.value)}
                         />
                       </div>
                       <div className="space-y-1">
-                        <Label className="text-xs">Outcome</Label>
+                        <Label htmlFor="interview-outcome" className="text-xs">Outcome</Label>
                         <select
+                          id="interview-outcome"
                           value={iOutcome}
                           onChange={(e) => setIOutcome(e.target.value as InterviewOutcome)}
                           className="w-full h-9 rounded-md border border-input bg-background px-3 text-sm"
@@ -1044,9 +1048,9 @@ export function JobDetailSheet({
                           ))}
                         </select>
                       </div>
-                      <Textarea rows={2} placeholder="Prep notes" value={iPrepNotes} onChange={(e) => setIPrepNotes(e.target.value)} />
-                      <Textarea rows={2} placeholder="Questions asked" value={iQuestions} onChange={(e) => setIQuestions(e.target.value)} />
-                      <Textarea rows={2} placeholder="Follow-up notes" value={iFollowUp} onChange={(e) => setIFollowUp(e.target.value)} />
+                      <Textarea aria-label="Prep notes" rows={2} placeholder="Prep notes" value={iPrepNotes} onChange={(e) => setIPrepNotes(e.target.value)} />
+                      <Textarea aria-label="Questions asked" rows={2} placeholder="Questions asked" value={iQuestions} onChange={(e) => setIQuestions(e.target.value)} />
+                      <Textarea aria-label="Follow-up notes" rows={2} placeholder="Follow-up notes" value={iFollowUp} onChange={(e) => setIFollowUp(e.target.value)} />
                       <div className="flex justify-end gap-2">
                         <Button type="button" variant="outline" size="sm" onClick={() => setInterviewFormOpen(false)}>
                           Cancel

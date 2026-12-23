@@ -250,10 +250,14 @@ export function StartScreen<T extends StartTemplate>({
         </div>
 
         <div className="flex items-center gap-2 lg:flex-col lg:items-stretch lg:gap-3 lg:border-t lg:border-[#ECE7E4] lg:pt-4">
-          <div className="hidden lg:block">
-</div>
-          <div className="lg:hidden">
-</div>
+          <Link
+            to="/jobs"
+            aria-label="Job Tracker"
+            className="flex h-9 items-center gap-1.5 rounded-[10px] border border-[#ECE7E4] bg-white px-3 text-xs font-semibold text-[#18152B] shadow-xs hover:bg-[#F3F2F7] transition-colors lg:hidden"
+          >
+            <Briefcase className="h-4 w-4 shrink-0 text-[#5B45FF]" />
+            <span className="hidden sm:inline">Job Tracker</span>
+          </Link>
           {account}
           {onClose && (
             <button

@@ -691,6 +691,7 @@ export function JobTrackerBoard() {
             </button>
             <button
               type="button"
+              aria-label="Resume Versions"
               onClick={() => setActiveTab("resumes")}
               className={`px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 ${
                 activeTab === "resumes"
@@ -708,6 +709,7 @@ export function JobTrackerBoard() {
               type="button"
               variant="outline"
               size="sm"
+              aria-label="Customize Stages"
               className="rounded-xl gap-1.5"
               onClick={() => {
                 if (!user) {
