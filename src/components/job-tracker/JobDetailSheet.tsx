@@ -42,7 +42,12 @@ import {
 } from "@/components/ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
-import { formatBytes, validateAttachmentUpload } from "@/lib/job-tracker/domain";
+import {
+  formatBytes,
+  localDateTimeInputToUtcIso,
+  utcIsoToLocalDateTimeInput,
+  validateAttachmentUpload,
+} from "@/lib/job-tracker/domain";
 import type { BoardResumeSummary } from "@/lib/job-tracker/jobs.functions";
 import {
   ATTACHMENT_ACCEPT,
@@ -334,7 +339,7 @@ export function JobDetailSheet({
   const openInterviewForm = (round?: JobInterviewRound) => {
     setEditingInterviewId(round?.id ?? null);
     setIRoundType(round?.round_type ?? "");
-    setIScheduledAt(round?.scheduled_at ? round.scheduled_at.slice(0, 16) : "");
+    setIScheduledAt(utcIsoToLocalDateTimeInput(round?.scheduled_at));
     setIInterviewer(round?.interviewer ?? "");
     setIFormatOrLink(round?.format_or_link ?? "");
     setIOutcome(round?.outcome ?? "pending");
@@ -352,7 +357,7 @@ export function JobDetailSheet({
         ...(editingInterviewId ? { id: editingInterviewId } : {}),
         job_id: bundle.job.id,
         round_type: iRoundType.trim(),
-        scheduled_at: iScheduledAt ? new Date(iScheduledAt).toISOString() : null,
+        scheduled_at: localDateTimeInputToUtcIso(iScheduledAt),
         interviewer: iInterviewer.trim(),
         format_or_link: iFormatOrLink.trim(),
         outcome: iOutcome,

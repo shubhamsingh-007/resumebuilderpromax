@@ -451,3 +451,38 @@ export function extractDomainName(url: string): string {
     return "";
   }
 }
+
+/**
+ * Formats a UTC ISO timestamp (e.g. "2026-12-23T09:30:00.000Z") into a local
+ * "YYYY-MM-DDTHH:mm" string suitable for DateTimePicker without dropping the timezone offset.
+ */
+export function utcIsoToLocalDateTimeInput(iso: string | null | undefined): string {
+  if (!iso || !iso.trim()) return "";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+/**
+ * Parses a local "YYYY-MM-DDTHH:mm" picker value into a canonical UTC ISO string.
+ */
+export function localDateTimeInputToUtcIso(localValue: string | null | undefined): string | null {
+  const trimmed = localValue?.trim() ?? "";
+  if (!trimmed) return null;
+  const match = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/);
+  if (match) {
+    const date = new Date(
+      Number(match[1]),
+      Number(match[2]) - 1,
+      Number(match[3]),
+      Number(match[4]),
+      Number(match[5]),
+      0,
+      0,
+    );
+    return Number.isNaN(date.getTime()) ? null : date.toISOString();
+  }
+  const fallback = new Date(trimmed);
+  return Number.isNaN(fallback.getTime()) ? null : fallback.toISOString();
+}

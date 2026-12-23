@@ -8,10 +8,12 @@ import {
   createImmutableResumeSnapshotPayload,
   detectDuplicateJobs,
   filterAndSortJobs,
+  localDateTimeInputToUtcIso,
   moveJobInBoard,
   normalizeJobUrl,
   planStageDeletion,
   STARTER_STAGES,
+  utcIsoToLocalDateTimeInput,
   validateAttachmentUpload,
   verifyAttachmentMagicBytes,
 } from "@/lib/job-tracker/domain";
@@ -565,6 +567,26 @@ describe("Job Tracker — Attachment Limits & SSRF-Safe URL Parsing", () => {
     expect(draft.job_type).toBe("full_time");
     expect(draft.date_posted).toBe("2026-11-15");
     expect(draft.description).toContain("Build fast tools");
+  });
+});
+
+describe("Job Tracker — Interview DateTime Timezone Round-Trip (F-07)", () => {
+  it("preserves the exact UTC instant across repeated edit/save cycles without timezone drift", () => {
+    const initialLocal = "2026-12-23T15:00";
+    const savedUtc1 = localDateTimeInputToUtcIso(initialLocal);
+    expect(savedUtc1).toBeTruthy();
+
+    // Opening edit form converts UTC back to the exact same local wall-clock time
+    const reopenedLocal1 = utcIsoToLocalDateTimeInput(savedUtc1);
+    expect(reopenedLocal1).toBe(initialLocal);
+
+    // Saving again produces the identical UTC timestamp (no offset shift)
+    const savedUtc2 = localDateTimeInputToUtcIso(reopenedLocal1);
+    expect(savedUtc2).toBe(savedUtc1);
+
+    expect(utcIsoToLocalDateTimeInput(null)).toBe("");
+    expect(utcIsoToLocalDateTimeInput("invalid-date")).toBe("");
+    expect(localDateTimeInputToUtcIso("")).toBeNull();
   });
 });
 
