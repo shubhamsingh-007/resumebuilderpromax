@@ -84,12 +84,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
       { title: "ResumeFlow Studio" },
       { name: "description", content: "Build, customize and export polished resumes, with AI help." },
-      { name: "author", content: "Lovable" },
+      { name: "author", content: "ResumeFlow Studio" },
       { property: "og:title", content: "ResumeFlow Studio" },
       { property: "og:description", content: "Build, customize and export polished resumes, with AI help." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:site", content: "@Lovable" },
     ],
     links: [
       {
