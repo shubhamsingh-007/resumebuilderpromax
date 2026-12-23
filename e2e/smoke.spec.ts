@@ -73,11 +73,9 @@ test.describe("ResumeFlow Studio — Live Browser E2E", () => {
 
     await page.goto("/", { waitUntil: "networkidle" });
 
-    // Start Screen appears on first visit with template choices
-    const firstTemplateBtn = page
-      .getByRole("button", { name: /Classic|Executive|Modern/i })
-      .first();
-    if (await firstTemplateBtn.isVisible({ timeout: 3000 }).catch(() => false)) {
+    // Start Screen appears on first visit with template choices ("Use the <NAME> template")
+    const firstTemplateBtn = page.getByRole("button", { name: /^Use the .+ template$/i }).first();
+    if (await firstTemplateBtn.isVisible({ timeout: 5000 }).catch(() => false)) {
       await firstTemplateBtn.click();
     }
 

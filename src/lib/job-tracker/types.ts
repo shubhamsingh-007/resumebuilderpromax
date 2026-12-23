@@ -1,5 +1,9 @@
 import { z } from "zod";
 
+// Disable Zod v4's `new Function()` JIT probe so strict CSPs (without 'unsafe-eval')
+// never log a `securitypolicyviolation` event when schemas initialize in the browser.
+z.config({ jitless: true });
+
 export type JsonValue =
   string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
 export type JsonObject = { [key: string]: JsonValue };
