@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import {
+  ATTACHMENT_MAX_BASE64_CHARS,
   computeResumeVersionOutcomes,
   createImmutableResumeSnapshotPayload,
   detectDuplicateJobs,
@@ -12,6 +13,7 @@ import {
   planStageDeletion,
   STARTER_STAGES,
   validateAttachmentUpload,
+  verifyAttachmentMagicBytes,
 } from "@/lib/job-tracker/domain";
 import {
   ATTACHMENT_MAX_FILE_BYTES,
@@ -119,6 +121,28 @@ describe("Job Tracker — Authorization & Data Isolation", () => {
     expect(serverFnSource).toContain('"Updated salary & offer details"');
     expect(serverFnSource).toContain('"Added a contact"');
     expect(serverFnSource).toContain('"Updated a contact"');
+  });
+
+  it("verifies parent job ownership on all child-table mutations and caps base64 uploads", () => {
+    const childFns = [
+      "upsertContact",
+      "deleteContact",
+      "upsertInterviewRound",
+      "deleteInterviewRound",
+      "upsertJobOffer",
+      "attachResumeSnapshot",
+      "uploadJobAttachment",
+      "deleteJobAttachment",
+    ];
+    for (const fnName of childFns) {
+      const idx = serverFnSource.indexOf(`export const ${fnName}`);
+      expect(idx).toBeGreaterThan(-1);
+      const nextIdx = serverFnSource.indexOf("export const ", idx + 1);
+      const slice = nextIdx === -1 ? serverFnSource.slice(idx) : serverFnSource.slice(idx, nextIdx);
+      expect(slice).toContain("assertJobOwnedByUser(");
+    }
+    expect(serverFnSource).toContain("ATTACHMENT_MAX_BASE64_CHARS");
+    expect(serverFnSource).toContain("verifyAttachmentMagicBytes(");
   });
 });
 
@@ -435,6 +459,21 @@ describe("Job Tracker — Attachment Limits & SSRF-Safe URL Parsing", () => {
       currentUserBytes: ATTACHMENT_MAX_USER_BYTES - 1024,
     });
     expect(overCap.ok).toBe(false);
+    expect(ATTACHMENT_MAX_BASE64_CHARS).toBeGreaterThan(ATTACHMENT_MAX_FILE_BYTES);
+  });
+
+  it("verifies attachment magic bytes and rejects disguised HTML/script payloads", () => {
+    const enc = new TextEncoder();
+    expect(verifyAttachmentMagicBytes("application/pdf", enc.encode("%PDF-1.7\n...")).ok).toBe(true);
+    expect(verifyAttachmentMagicBytes("image/png", new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])).ok).toBe(true);
+    expect(verifyAttachmentMagicBytes("image/jpeg", new Uint8Array([0xff, 0xd8, 0xff, 0xe0])).ok).toBe(true);
+    expect(verifyAttachmentMagicBytes("text/plain", enc.encode("Cover letter notes")).ok).toBe(true);
+
+    // Disguised HTML uploaded as PDF or plain text must be rejected
+    expect(verifyAttachmentMagicBytes("application/pdf", enc.encode("<html><script>alert(1)</script></html>")).ok).toBe(false);
+    expect(verifyAttachmentMagicBytes("image/png", enc.encode("<html>not a png</html>")).ok).toBe(false);
+    expect(verifyAttachmentMagicBytes("text/plain", enc.encode("<!doctype html><html></html>")).ok).toBe(false);
+    expect(verifyAttachmentMagicBytes("text/plain", new Uint8Array([0x41, 0x00, 0x42])).ok).toBe(false);
   });
 
   it("blocks private, loopback, link-local, and non-HTTP URLs for SSRF protection", () => {

@@ -343,6 +343,76 @@ export function filterAndSortJobs(jobs: readonly JobCard[], filters: BoardFilter
   });
 }
 
+export const ATTACHMENT_MAX_BASE64_CHARS = Math.ceil(ATTACHMENT_MAX_FILE_BYTES / 3) * 4;
+
+function startsWithBytes(bytes: Uint8Array, sig: readonly number[], offset = 0): boolean {
+  if (bytes.byteLength < offset + sig.length) return false;
+  for (let i = 0; i < sig.length; i += 1) {
+    if (bytes[offset + i] !== sig[i]) return false;
+  }
+  return true;
+}
+
+/**
+ * Verifies that uploaded file bytes match the claimed allowed MIME type
+ * so disguised HTML/script files cannot be uploaded under a safe MIME label.
+ */
+export function verifyAttachmentMagicBytes(
+  mimeType: string,
+  bytes: Uint8Array,
+): { ok: true } | { ok: false; error: string } {
+  if (bytes.byteLength === 0) {
+    return { ok: false, error: "File cannot be empty." };
+  }
+
+  switch (mimeType) {
+    case "application/pdf":
+      return startsWithBytes(bytes, [0x25, 0x50, 0x44, 0x46, 0x2d])
+        ? { ok: true }
+        : { ok: false, error: "File content does not match a valid PDF document." };
+    case "image/png":
+      return startsWithBytes(bytes, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+        ? { ok: true }
+        : { ok: false, error: "File content does not match a valid PNG image." };
+    case "image/jpeg":
+      return startsWithBytes(bytes, [0xff, 0xd8, 0xff])
+        ? { ok: true }
+        : { ok: false, error: "File content does not match a valid JPEG image." };
+    case "image/webp":
+      return startsWithBytes(bytes, [0x52, 0x49, 0x46, 0x46], 0) &&
+        startsWithBytes(bytes, [0x57, 0x45, 0x42, 0x50], 8)
+        ? { ok: true }
+        : { ok: false, error: "File content does not match a valid WebP image." };
+    case "application/vnd.openxmlformats-officedocument.wordprocessingml.document":
+      return startsWithBytes(bytes, [0x50, 0x4b, 0x03, 0x04]) ||
+        startsWithBytes(bytes, [0x50, 0x4b, 0x05, 0x06])
+        ? { ok: true }
+        : { ok: false, error: "File content does not match a valid DOCX document." };
+    case "application/msword":
+      return startsWithBytes(bytes, [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1])
+        ? { ok: true }
+        : { ok: false, error: "File content does not match a valid DOC document." };
+    case "text/plain": {
+      const sampleLen = Math.min(bytes.byteLength, 4096);
+      for (let i = 0; i < sampleLen; i += 1) {
+        if (bytes[i] === 0x00) {
+          return { ok: false, error: "Plain text files cannot contain binary data." };
+        }
+      }
+      const head = new TextDecoder("utf-8", { fatal: false }).decode(bytes.subarray(0, 512)).trimStart().toLowerCase();
+      if (/^<(?:!doctype\s+html|html|script|svg|iframe|object|embed)\b/.test(head)) {
+        return { ok: false, error: "HTML or script markup cannot be uploaded as a plain text file." };
+      }
+      return { ok: true };
+    }
+    default:
+      return {
+        ok: false,
+        error: "Unsupported file type. Allowed: PDF, Word (.doc/.docx), plain text, PNG, JPG, and WebP.",
+      };
+  }
+}
+
 export function validateAttachmentUpload(params: {
   fileName: string;
   mimeType: string;

@@ -3,11 +3,13 @@ import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import {
+  ATTACHMENT_MAX_BASE64_CHARS,
   extractDomainName,
   moveJobInBoard,
   planStageDeletion,
   STARTER_STAGES,
   validateAttachmentUpload,
+  verifyAttachmentMagicBytes,
 } from "./domain";
 import {
   ATTACHMENT_CATEGORIES,
@@ -73,6 +75,16 @@ async function logJobActivity(
     summary,
     metadata,
   });
+}
+
+async function assertJobOwnedByUser(db: UntypedDb, userId: string, jobId: string): Promise<void> {
+  const { data: job } = await db
+    .from("jobs")
+    .select("id")
+    .eq("id", jobId)
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (!job) throw new Error("Job not found.");
 }
 
 async function getUserStorageUsedBytes(db: UntypedDb, userId: string): Promise<number> {
@@ -610,6 +622,7 @@ export const upsertContact = createServerFn({ method: "POST" })
   .inputValidator((d) => upsertContactSchema.parse(d))
   .handler(async ({ context, data }): Promise<JobContact> => {
     const db = context.supabase as UntypedDb;
+    await assertJobOwnedByUser(db, context.userId, data.job_id);
     const now = new Date().toISOString();
     const { id, ...fields } = data;
     if (id) {
@@ -617,6 +630,7 @@ export const upsertContact = createServerFn({ method: "POST" })
         .from("job_contacts")
         .update({ ...fields, updated_at: now })
         .eq("id", id)
+        .eq("job_id", data.job_id)
         .eq("user_id", context.userId)
         .select("*")
         .single();
@@ -639,10 +653,12 @@ export const deleteContact = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ id: z.string().uuid(), jobId: z.string().uuid() }).parse(d))
   .handler(async ({ context, data }): Promise<{ ok: true }> => {
     const db = context.supabase as UntypedDb;
+    await assertJobOwnedByUser(db, context.userId, data.jobId);
     const { error } = await db
       .from("job_contacts")
       .delete()
       .eq("id", data.id)
+      .eq("job_id", data.jobId)
       .eq("user_id", context.userId);
     if (error) throw new Error(error.message);
     await logJobActivity(db, context.userId, data.jobId, "contact_removed", "Removed a contact");
@@ -654,6 +670,7 @@ export const upsertInterviewRound = createServerFn({ method: "POST" })
   .inputValidator((d) => upsertInterviewSchema.parse(d))
   .handler(async ({ context, data }): Promise<JobInterviewRound> => {
     const db = context.supabase as UntypedDb;
+    await assertJobOwnedByUser(db, context.userId, data.job_id);
     const now = new Date().toISOString();
     const { id, ...fields } = data;
     if (id) {
@@ -661,6 +678,7 @@ export const upsertInterviewRound = createServerFn({ method: "POST" })
         .from("job_interview_rounds")
         .update({ ...fields, updated_at: now })
         .eq("id", id)
+        .eq("job_id", data.job_id)
         .eq("user_id", context.userId)
         .select("*")
         .single();
@@ -683,10 +701,12 @@ export const deleteInterviewRound = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ id: z.string().uuid(), jobId: z.string().uuid() }).parse(d))
   .handler(async ({ context, data }): Promise<{ ok: true }> => {
     const db = context.supabase as UntypedDb;
+    await assertJobOwnedByUser(db, context.userId, data.jobId);
     const { error } = await db
       .from("job_interview_rounds")
       .delete()
       .eq("id", data.id)
+      .eq("job_id", data.jobId)
       .eq("user_id", context.userId);
     if (error) throw new Error(error.message);
     await logJobActivity(db, context.userId, data.jobId, "interview_removed", "Removed an interview round");
@@ -698,6 +718,7 @@ export const upsertJobOffer = createServerFn({ method: "POST" })
   .inputValidator((d) => upsertOfferSchema.parse(d))
   .handler(async ({ context, data }): Promise<JobOffer> => {
     const db = context.supabase as UntypedDb;
+    await assertJobOwnedByUser(db, context.userId, data.job_id);
     const now = new Date().toISOString();
     const { data: saved, error } = await db
       .from("job_offers")
@@ -718,14 +739,7 @@ export const attachResumeSnapshot = createServerFn({ method: "POST" })
   .inputValidator((d) => attachResumeSnapshotSchema.parse(d))
   .handler(async ({ context, data }): Promise<JobResumeSnapshot> => {
     const db = context.supabase as UntypedDb;
-    // Verify job belongs to user
-    const { data: job } = await db
-      .from("jobs")
-      .select("id")
-      .eq("id", data.job_id)
-      .eq("user_id", context.userId)
-      .maybeSingle();
-    if (!job) throw new Error("Job not found.");
+    await assertJobOwnedByUser(db, context.userId, data.job_id);
 
     const frozenCopy = JSON.parse(JSON.stringify(data.snapshot_data));
     const { data: created, error } = await db
@@ -759,7 +773,7 @@ const uploadAttachmentInput = z.object({
   fileName: z.string().trim().min(1).max(200),
   mimeType: z.string().trim().min(1).max(120),
   category: z.enum(ATTACHMENT_CATEGORIES).default("other"),
-  base64Content: z.string().min(1),
+  base64Content: z.string().min(1).max(ATTACHMENT_MAX_BASE64_CHARS, "File exceeds the 10 MB per-file limit."),
 });
 
 export const uploadJobAttachment = createServerFn({ method: "POST" })
@@ -767,15 +781,14 @@ export const uploadJobAttachment = createServerFn({ method: "POST" })
   .inputValidator((d) => uploadAttachmentInput.parse(d))
   .handler(async ({ context, data }): Promise<{ attachment: JobAttachment; userStorageUsedBytes: number }> => {
     const db = context.supabase as UntypedDb;
-    const { data: job } = await db
-      .from("jobs")
-      .select("id")
-      .eq("id", data.jobId)
-      .eq("user_id", context.userId)
-      .maybeSingle();
-    if (!job) throw new Error("Job not found.");
+    await assertJobOwnedByUser(db, context.userId, data.jobId);
 
-    const bytes = Uint8Array.from(atob(data.base64Content), (c) => c.charCodeAt(0));
+    let bytes: Uint8Array;
+    try {
+      bytes = Uint8Array.from(atob(data.base64Content), (c) => c.charCodeAt(0));
+    } catch {
+      throw new Error("Invalid file encoding.");
+    }
     const currentUsed = await getUserStorageUsedBytes(db, context.userId);
     const check = validateAttachmentUpload({
       fileName: data.fileName,
@@ -784,6 +797,8 @@ export const uploadJobAttachment = createServerFn({ method: "POST" })
       currentUserBytes: currentUsed,
     });
     if (!check.ok) throw new Error(check.error);
+    const magicCheck = verifyAttachmentMagicBytes(data.mimeType, bytes);
+    if (!magicCheck.ok) throw new Error(magicCheck.error);
 
     const safeName = data.fileName.replace(/[^a-zA-Z0-9._-]+/g, "_").slice(0, 120);
     const storagePath = `${context.userId}/${data.jobId}/${crypto.randomUUID()}-${safeName}`;
@@ -852,10 +867,12 @@ export const deleteJobAttachment = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ attachmentId: z.string().uuid(), jobId: z.string().uuid() }).parse(d))
   .handler(async ({ context, data }): Promise<{ ok: true; userStorageUsedBytes: number }> => {
     const db = context.supabase as UntypedDb;
+    await assertJobOwnedByUser(db, context.userId, data.jobId);
     const { data: row, error } = await db
       .from("job_attachments")
       .select("*")
       .eq("id", data.attachmentId)
+      .eq("job_id", data.jobId)
       .eq("user_id", context.userId)
       .single();
     if (error || !row) throw new Error("Attachment not found.");

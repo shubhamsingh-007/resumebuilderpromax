@@ -1267,7 +1267,13 @@ export function JobDetailSheet({
             {previewUrl?.mime.startsWith("image/") ? (
               <img src={previewUrl.url} alt={previewUrl.name} className="max-h-[68vh] object-contain" />
             ) : previewUrl ? (
-              <iframe src={previewUrl.url} title={previewUrl.name} className="w-full h-[68vh] rounded-xl" />
+              <iframe
+                src={previewUrl.url}
+                title={previewUrl.name}
+                sandbox=""
+                referrerPolicy="no-referrer"
+                className="w-full h-[68vh] rounded-xl"
+              />
             ) : null}
           </div>
         </DialogContent>
