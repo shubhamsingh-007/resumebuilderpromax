@@ -829,7 +829,8 @@ export function ResumePreview({ resume, zoom = 1, printable = true, onPageCountC
       gap: PAGE_GAP_PX,
       marginTop: Math.max(6, c.spacing.marginY) * MM_TO_PX,
       marginBottom: Math.max(hasFooter ? 14 : 6, c.spacing.marginY) * MM_TO_PX,
-    }
+    },
+    resume,
   );
   useEffect(() => {
     onPageCountChange?.(pageCount);

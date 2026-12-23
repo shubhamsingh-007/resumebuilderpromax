@@ -116,10 +116,15 @@ export function paginate(root: HTMLElement, g: PageGeometry): number {
   return countPages(contentBottom, g);
 }
 
-/** Keeps the sheet paginated after every render and after fonts or images load. */
+/**
+ * Keeps the sheet paginated when geometry or `layoutKey` changes and after fonts or images load.
+ * Pass the rendered content object (e.g. `resume`) as `layoutKey` so unrelated parent re-renders
+ * don't re-run full DOM pagination on every render.
+ */
 export function usePagedLayout(
   ref: RefObject<HTMLElement | null>,
   geometry: PageGeometry,
+  layoutKey?: unknown,
 ): number {
   const [pages, setPages] = useState(1);
   const run = () => {
@@ -131,9 +136,11 @@ export function usePagedLayout(
   const runRef = useRef(run);
   runRef.current = run;
 
+  const { pageHeight, gap, marginTop, marginBottom } = geometry;
+
   useLayoutEffect(() => {
     runRef.current();
-  });
+  }, [pageHeight, gap, marginTop, marginBottom, layoutKey]);
 
   // Fonts and images change block sizes without a render, so watch the blocks themselves.
   const observerRef = useRef<ResizeObserver | null>(null);
@@ -159,7 +166,7 @@ export function usePagedLayout(
       observedRef.current.add(el);
       observer.observe(el);
     });
-  });
+  }, [pageHeight, gap, marginTop, marginBottom, layoutKey]);
 
   return pages;
 }
