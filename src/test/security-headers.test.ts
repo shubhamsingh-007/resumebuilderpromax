@@ -27,14 +27,26 @@ describe("SSR HTTP Security Headers (F-04)", () => {
     expect(secured.headers.get("strict-transport-security")).toBe(
       "max-age=31536000; includeSubDomains",
     );
+    const csp = secured.headers.get("content-security-policy");
+    expect(csp).toBeTruthy();
+    expect(csp).toContain("default-src 'self'");
+    expect(csp).toContain("object-src 'none'");
+    expect(csp).toContain("base-uri 'self'");
+    expect(csp).toContain("frame-ancestors 'none'");
+    expect(csp).toContain("https://fonts.googleapis.com");
+    expect(csp).toContain("https://fonts.gstatic.com");
   });
 
   it("does not overwrite a security header already set by a route", () => {
     const original = new Response("ok", {
-      headers: { "x-frame-options": "SAMEORIGIN" },
+      headers: {
+        "x-frame-options": "SAMEORIGIN",
+        "content-security-policy": "default-src 'none'",
+      },
     });
 
     const secured = applySecurityHeaders(original);
     expect(secured.headers.get("x-frame-options")).toBe("SAMEORIGIN");
+    expect(secured.headers.get("content-security-policy")).toBe("default-src 'none'");
   });
 });
