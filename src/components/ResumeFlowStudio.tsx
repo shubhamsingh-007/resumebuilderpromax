@@ -12,12 +12,19 @@ import {
   processResumePhoto,
   ResumePhotoError,
   STORAGE_QUOTA_WARNING_MESSAGE,
+  sanitizeResumePhotoUrl,
 } from "@/lib/resume-photo";
 import { ResponsiveModal } from "@/components/ui/responsive-modal";
 import { useIsDesktopLayout, useVirtualKeyboardOpen } from "@/hooks/use-media-query";
 import { RichTextField } from "@/components/RichTextField";
 import { PillSlider } from "@/components/ui/pill-slider";
-import { parseInlineMarks, textParagraphs, runsToMarkdown, type TextRun } from "@/lib/rich-text";
+import {
+  parseInlineMarks,
+  textParagraphs,
+  runsToMarkdown,
+  toSafeContactHref,
+  type TextRun,
+} from "@/lib/rich-text";
 import {
   LayoutGrid,
   FileText,
@@ -1104,6 +1111,7 @@ export function deepMergeResume(
     personal: {
       ...base.personal,
       ...(rawObj.personal || {}),
+      photo: sanitizeResumePhotoUrl(rawObj.personal?.photo),
       contactOrder: Array.isArray(rawObj.personal?.contactOrder)
         ? rawObj.personal.contactOrder
         : base.personal.contactOrder,
@@ -1537,20 +1545,20 @@ export function ResumePreview({
       );
     });
 
+  const safePhoto = sanitizeResumePhotoUrl(personal.photo);
+
   const contactMeta = {
-    email: { value: personal.email, href: `mailto:${personal.email}`, icon: Mail },
-    phone: { value: personal.phone, href: `tel:${personal.phone}`, icon: Phone },
+    email: { value: personal.email, href: toSafeContactHref(personal.email, "email"), icon: Mail },
+    phone: { value: personal.phone, href: toSafeContactHref(personal.phone, "phone"), icon: Phone },
     location: { value: personal.location, href: "", icon: MapPin },
     linkedin: {
       value: cleanUrlDisplay(personal.linkedin, c.links.hideHttps),
-      href: personal.linkedin?.startsWith("http")
-        ? personal.linkedin
-        : `https://${personal.linkedin}`,
+      href: toSafeContactHref(personal.linkedin, "url"),
       icon: Linkedin,
     },
     website: {
       value: cleanUrlDisplay(personal.website, c.links.hideHttps),
-      href: personal.website?.startsWith("http") ? personal.website : `https://${personal.website}`,
+      href: toSafeContactHref(personal.website, "url"),
       icon: Globe,
     },
   };
@@ -2603,10 +2611,10 @@ export function ResumePreview({
           )}
         </div>
 
-        {personal.photo && (
+        {safePhoto && (
           <div className={horizontal ? "shrink-0" : "flex justify-center my-1"}>
             <img
-              src={personal.photo}
+              src={safePhoto}
               alt={personal.fullName}
               style={{
                 width: `${c.photo.size}px`,
@@ -2783,9 +2791,9 @@ export function ResumePreview({
   const headerLightText = !isSideHeader && isDarkBanner;
   const photoPos = headerCfg.photoPos || "right";
 
-  const photoEl = personal.photo ? (
+  const photoEl = safePhoto ? (
     <img
-      src={personal.photo}
+      src={safePhoto}
       alt={personal.fullName}
       style={{
         width: `${c.photo.size}px`,

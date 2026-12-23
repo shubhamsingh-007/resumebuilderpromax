@@ -22,6 +22,49 @@ export function safeLink(value: string): string | null {
   }
 }
 
+const HAS_SCHEME_RE = /^[a-z][a-z0-9+.-]*:/i;
+
+function hasControlChar(value: string): boolean {
+  for (let i = 0; i < value.length; i += 1) {
+    const code = value.charCodeAt(i);
+    if (code <= 0x1f || code === 0x7f) return true;
+  }
+  return false;
+}
+
+/**
+ * Normalizes and validates resume header contact links (LinkedIn, website, email, phone)
+ * so unsafe schemes (e.g. javascript:, data:, vbscript:) or malformed URLs never become
+ * clickable anchor hrefs.
+ */
+export function toSafeContactHref(
+  raw: string | null | undefined,
+  kind: "url" | "email" | "phone",
+): string {
+  if (!raw) return "";
+  const trimmed = raw.trim();
+  if (!trimmed || hasControlChar(trimmed)) return "";
+
+  if (kind === "email") {
+    if (/\s/.test(trimmed)) return "";
+    return safeLink(`mailto:${trimmed}`) ?? "";
+  }
+  if (kind === "phone") {
+    return safeLink(`tel:${trimmed}`) ?? "";
+  }
+
+  const candidate = HAS_SCHEME_RE.test(trimmed) ? trimmed : `https://${trimmed}`;
+  try {
+    const parsed = new URL(candidate);
+    if ((parsed.protocol !== "https:" && parsed.protocol !== "http:") || !parsed.hostname) {
+      return "";
+    }
+    return parsed.href;
+  } catch {
+    return "";
+  }
+}
+
 export function textParagraphs(runs: TextRun[]): { align: TextAlign; runs: TextRun[] }[] {
   const paragraphs: { align: TextAlign; runs: TextRun[] }[] = [{ align: "left", runs: [] }];
   for (const run of runs) {

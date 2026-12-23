@@ -6,6 +6,7 @@ import {
   runsToMarkdown,
   safeLink,
   textParagraphs,
+  toSafeContactHref,
 } from "@/lib/rich-text";
 
 const fromHtml = (html: string) => {
@@ -110,5 +111,21 @@ describe("resume text formatting", () => {
         { text: "findings", bold: true, italic: false },
       ]),
     ).toBe("**zero findings**");
+  });
+});
+
+describe("toSafeContactHref", () => {
+  it("normalizes safe web, email, and phone contact links", () => {
+    expect(toSafeContactHref("example.com", "url")).toBe("https://example.com/");
+    expect(toSafeContactHref("https://example.com", "url")).toBe("https://example.com/");
+    expect(toSafeContactHref("alex@example.com", "email")).toBe("mailto:alex@example.com");
+    expect(toSafeContactHref("+1 555-0100", "phone")).toBe("tel:+1 555-0100");
+  });
+
+  it("rejects javascript:, data:, and malformed contact links", () => {
+    expect(toSafeContactHref("javascript:alert(1)", "url")).toBe("");
+    expect(toSafeContactHref("data:text/html,<script>alert(1)</script>", "url")).toBe("");
+    expect(toSafeContactHref("http:javascript:alert(1)", "url")).toBe("");
+    expect(toSafeContactHref("alex@example.com\nBcc:evil@example.com", "email")).toBe("");
   });
 });

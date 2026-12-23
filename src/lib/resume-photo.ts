@@ -82,6 +82,20 @@ export function validatePhotoFile(
   return { ok: true };
 }
 
+const SAFE_RASTER_PHOTO_DATA_URL = /^data:image\/(?:jpeg|jpg|png|webp|gif);base64,[a-z0-9+/=\s]+$/i;
+
+/**
+ * Accepts only safe raster image data URLs (JPEG, PNG, WebP, GIF) so imported
+ * JSON backups or synced resumes cannot inject SVG payloads, javascript: URIs,
+ * or remote tracking pixels into profile photo <img> tags.
+ */
+export function sanitizeResumePhotoUrl(value: unknown): string {
+  if (typeof value !== "string") return "";
+  const trimmed = value.trim();
+  if (!trimmed) return "";
+  return SAFE_RASTER_PHOTO_DATA_URL.test(trimmed) ? trimmed : "";
+}
+
 /**
  * Scales dimensions down proportionally to fit within `maxDimension` on the
  * longest edge without ever upscaling smaller images.

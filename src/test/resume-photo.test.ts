@@ -8,6 +8,7 @@ import {
   persistResumesToStorage,
   processResumePhoto,
   validatePhotoFile,
+  sanitizeResumePhotoUrl,
 } from "@/lib/resume-photo";
 
 describe("validatePhotoFile", () => {
@@ -237,5 +238,23 @@ describe("persistResumesToStorage", () => {
     const res = persistResumesToStorage("test_key", [{ id: "1" }], { setItem });
     expect(res.ok).toBe(false);
     expect(res.quotaExceeded).toBe(false);
+  });
+});
+
+describe("sanitizeResumePhotoUrl", () => {
+  it("accepts safe raster base64 data URLs", () => {
+    const jpeg = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ==";
+    const webp = "data:image/webp;base64,UklGRh4AAABXRUJQVlA4";
+    const png = "data:image/png;base64,iVBORw0KGgo=";
+    expect(sanitizeResumePhotoUrl(jpeg)).toBe(jpeg);
+    expect(sanitizeResumePhotoUrl(webp)).toBe(webp);
+    expect(sanitizeResumePhotoUrl(png)).toBe(png);
+  });
+
+  it("rejects SVG data URLs, javascript URIs, and remote URLs", () => {
+    expect(sanitizeResumePhotoUrl("data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=")).toBe("");
+    expect(sanitizeResumePhotoUrl("javascript:alert(1)")).toBe("");
+    expect(sanitizeResumePhotoUrl("https://example.com")).toBe("");
+    expect(sanitizeResumePhotoUrl(null)).toBe("");
   });
 });
