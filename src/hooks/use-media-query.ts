@@ -29,9 +29,9 @@ export function useMediaQuery(query: string, serverFallback = false): boolean {
   return useSyncExternalStore(subscribe, getSnapshot, () => serverFallback);
 }
 
-/** True at >= 1024px (lg), where side-by-side editor + live preview fits. */
+/** True at >= 1024px (lg) or during print media so A4/Letter PDF export never unmounts #resume-print-area. */
 export function useIsDesktopLayout(): boolean {
-  return useMediaQuery("(min-width: 1024px)", true);
+  return useMediaQuery("(min-width: 1024px), print", true);
 }
 
 function isEditableElement(el: Element | null): boolean {
