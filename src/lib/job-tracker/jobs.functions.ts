@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import {
+  assertAllSupabaseResultsOk,
   ATTACHMENT_MAX_BASE64_CHARS,
   extractDomainName,
   moveJobInBoard,
@@ -233,7 +234,7 @@ export const reorderStages = createServerFn({ method: "POST" })
   .handler(async ({ context, data }): Promise<{ ok: true }> => {
     const db = context.supabase as UntypedDb;
     const now = new Date().toISOString();
-    await Promise.all(
+    const results = await Promise.all(
       data.orderedIds.map((id, idx) =>
         db
           .from("job_stages")
@@ -242,6 +243,7 @@ export const reorderStages = createServerFn({ method: "POST" })
           .eq("user_id", context.userId),
       ),
     );
+    assertAllSupabaseResultsOk(results, "Could not reorder stages.");
     return { ok: true };
   });
 
@@ -250,14 +252,15 @@ export const deleteStage = createServerFn({ method: "POST" })
   .inputValidator((d) => deleteStageSchema.parse(d))
   .handler(async ({ context, data }): Promise<{ ok: true }> => {
     const db = context.supabase as UntypedDb;
-    const [{ data: stages }, { data: jobs }] = await Promise.all([
+    const [stagesRes, jobsRes] = await Promise.all([
       db.from("job_stages").select("*").eq("user_id", context.userId),
       db.from("jobs").select("*").eq("user_id", context.userId),
     ]);
+    assertAllSupabaseResultsOk([stagesRes, jobsRes], "Could not load board before deleting stage.");
 
     const plan = planStageDeletion(
-      (stages ?? []) as JobStage[],
-      (jobs ?? []) as JobCard[],
+      (stagesRes.data ?? []) as JobStage[],
+      (jobsRes.data ?? []) as JobCard[],
       data.stageId,
       data.targetStageId,
     );
@@ -265,7 +268,7 @@ export const deleteStage = createServerFn({ method: "POST" })
 
     const now = new Date().toISOString();
     if (plan.migratedUpdates.length > 0) {
-      await Promise.all(
+      const migrateResults = await Promise.all(
         plan.migratedUpdates.map((u) =>
           db
             .from("jobs")
@@ -274,6 +277,7 @@ export const deleteStage = createServerFn({ method: "POST" })
             .eq("user_id", context.userId),
         ),
       );
+      assertAllSupabaseResultsOk(migrateResults, "Could not migrate jobs before deleting stage.");
     }
 
     const { error: delErr } = await db
@@ -283,7 +287,7 @@ export const deleteStage = createServerFn({ method: "POST" })
       .eq("user_id", context.userId);
     if (delErr) throw new Error(delErr.message);
 
-    await Promise.all(
+    const reindexResults = await Promise.all(
       plan.remainingStages.map((s) =>
         db
           .from("job_stages")
@@ -292,6 +296,7 @@ export const deleteStage = createServerFn({ method: "POST" })
           .eq("user_id", context.userId),
       ),
     );
+    assertAllSupabaseResultsOk(reindexResults, "Could not reindex remaining stages.");
 
     return { ok: true };
   });
@@ -413,7 +418,7 @@ export const moveJob = createServerFn({ method: "POST" })
   .inputValidator((d) => moveJobSchema.parse(d))
   .handler(async ({ context, data }): Promise<{ ok: true }> => {
     const db = context.supabase as UntypedDb;
-    const [{ data: jobs }, { data: targetStage }] = await Promise.all([
+    const [jobsRes, stageRes] = await Promise.all([
       db.from("jobs").select("*").eq("user_id", context.userId),
       db
         .from("job_stages")
@@ -422,6 +427,9 @@ export const moveJob = createServerFn({ method: "POST" })
         .eq("user_id", context.userId)
         .maybeSingle(),
     ]);
+    assertAllSupabaseResultsOk([jobsRes, stageRes], "Could not load board to move job.");
+    const jobs = jobsRes.data;
+    const targetStage = stageRes.data;
     if (!targetStage) throw new Error("Destination stage not found.");
 
     const { updates, movedFromStageId } = moveJobInBoard(
@@ -432,7 +440,7 @@ export const moveJob = createServerFn({ method: "POST" })
     );
     const now = new Date().toISOString();
 
-    await Promise.all(
+    const updateResults = await Promise.all(
       updates.map((u) => {
         const extra: Record<string, unknown> = {};
         if (u.id === data.jobId && targetStage.is_applied_stage) {
@@ -446,6 +454,7 @@ export const moveJob = createServerFn({ method: "POST" })
           .eq("user_id", context.userId);
       }),
     );
+    assertAllSupabaseResultsOk(updateResults, "Could not move job.");
 
     if (movedFromStageId && movedFromStageId !== data.targetStageId) {
       await logJobActivity(db, context.userId, data.jobId, "stage_changed", `Moved to ${targetStage.name}`, {
@@ -528,7 +537,7 @@ export const bulkMutateJobs = createServerFn({ method: "POST" })
         .limit(1);
       const basePos = existingInTarget?.[0] ? Number(existingInTarget[0].position) + 1 : 0;
 
-      await Promise.all(
+      const moveResults = await Promise.all(
         data.jobIds.map((id, idx) =>
           db
             .from("jobs")
@@ -537,6 +546,7 @@ export const bulkMutateJobs = createServerFn({ method: "POST" })
             .eq("user_id", context.userId),
         ),
       );
+      assertAllSupabaseResultsOk(moveResults, "Could not move selected jobs.");
       await Promise.all(
         data.jobIds.map((id) =>
           logJobActivity(db, context.userId, id, "stage_changed", `Moved to ${targetStage.name}`, {

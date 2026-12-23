@@ -486,3 +486,17 @@ export function localDateTimeInputToUtcIso(localValue: string | null | undefined
   const fallback = new Date(trimmed);
   return Number.isNaN(fallback.getTime()) ? null : fallback.toISOString();
 }
+
+/**
+ * Checks every result in a batch of Supabase queries and throws if any failed,
+ * preventing silent partial failures during multi-row mutations.
+ */
+export function assertAllSupabaseResultsOk(
+  results: ReadonlyArray<{ error?: { message?: string } | null }>,
+  fallbackMessage: string,
+): void {
+  const firstError = results.find((r) => Boolean(r?.error))?.error;
+  if (firstError) {
+    throw new Error(firstError.message || fallbackMessage);
+  }
+}

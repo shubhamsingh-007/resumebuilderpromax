@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import {
+  assertAllSupabaseResultsOk,
   ATTACHMENT_MAX_BASE64_CHARS,
   computeResumeVersionOutcomes,
   createImmutableResumeSnapshotPayload,
@@ -145,6 +146,22 @@ describe("Job Tracker — Authorization & Data Isolation", () => {
     }
     expect(serverFnSource).toContain("ATTACHMENT_MAX_BASE64_CHARS");
     expect(serverFnSource).toContain("verifyAttachmentMagicBytes(");
+  });
+
+  it("checks every batch Supabase result in multi-row mutations (F-10)", () => {
+    expect(() => assertAllSupabaseResultsOk([{ error: null }, { error: null }], "fallback")).not.toThrow();
+    expect(() =>
+      assertAllSupabaseResultsOk([{ error: null }, { error: { message: "row locked" } }], "fallback"),
+    ).toThrow("row locked");
+    expect(() => assertAllSupabaseResultsOk([{ error: {} }], "fallback message")).toThrow("fallback message");
+
+    for (const fnName of ["reorderStages", "deleteStage", "moveJob", "bulkMutateJobs"]) {
+      const idx = serverFnSource.indexOf(`export const ${fnName}`);
+      expect(idx).toBeGreaterThan(-1);
+      const nextIdx = serverFnSource.indexOf("export const ", idx + 1);
+      const slice = nextIdx === -1 ? serverFnSource.slice(idx) : serverFnSource.slice(idx, nextIdx);
+      expect(slice).toContain("assertAllSupabaseResultsOk(");
+    }
   });
 });
 
