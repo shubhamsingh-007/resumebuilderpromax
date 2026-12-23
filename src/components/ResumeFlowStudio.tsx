@@ -137,8 +137,6 @@ const MM_TO_PX = 96 / 25.4;
 // ============================================================================
 
 const STORAGE_KEY = 'resumeflow_studio_v1';
-const BYOK_KEY_STORAGE = 'resumeflow_byok_key_v1';
-const BYOK_MODEL_STORAGE = 'resumeflow_byok_model_v1';
 
 const PRESET_COLORS = [
   { name: 'Executive Navy', hex: '#1B365D' },
