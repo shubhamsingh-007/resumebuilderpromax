@@ -920,7 +920,14 @@ export const uploadJobAttachment = createServerFn({ method: "POST" })
 
 export const getAttachmentSignedUrl = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ attachmentId: z.string().uuid() }).parse(d))
+  .inputValidator((d) =>
+    z
+      .object({
+        attachmentId: z.string().uuid(),
+        download: z.boolean().optional().default(true),
+      })
+      .parse(d),
+  )
   .handler(
     async ({
       context,
@@ -937,7 +944,11 @@ export const getAttachmentSignedUrl = createServerFn({ method: "POST" })
 
       const { data: signed, error: signErr } = await context.supabase.storage
         .from(ATTACHMENT_BUCKET)
-        .createSignedUrl(row.storage_path, 120);
+        .createSignedUrl(
+          row.storage_path,
+          120,
+          data.download ? { download: row.file_name } : undefined,
+        );
       if (signErr || !signed?.signedUrl) throw new Error("Could not generate download link.");
 
       return {

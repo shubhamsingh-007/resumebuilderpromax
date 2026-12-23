@@ -103,6 +103,7 @@ interface JobDetailSheetProps {
   }) => Promise<void>;
   onGetSignedUrl: (
     attachmentId: string,
+    download?: boolean,
   ) => Promise<{ signedUrl: string; fileName: string; mimeType: string }>;
   onDeleteAttachment: (attachmentId: string, jobId: string) => Promise<void>;
   refreshToken: number;
@@ -508,7 +509,10 @@ export function JobDetailSheet({
 
   const handleDownloadOrPreview = async (attachmentId: string, mode: "preview" | "download") => {
     try {
-      const { signedUrl, fileName, mimeType } = await onGetSignedUrl(attachmentId);
+      const { signedUrl, fileName, mimeType } = await onGetSignedUrl(
+        attachmentId,
+        mode === "download",
+      );
       if (mode === "preview") {
         setPreviewUrl({ url: signedUrl, name: fileName, mime: mimeType });
       } else {

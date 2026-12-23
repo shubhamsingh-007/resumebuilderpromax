@@ -1345,7 +1345,9 @@ export function JobTrackerBoard() {
             await runUploadAttachment({ data: payload });
             showToast("File uploaded");
           }}
-          onGetSignedUrl={(attachmentId) => runGetSignedUrl({ data: { attachmentId } })}
+          onGetSignedUrl={(attachmentId, download = true) =>
+            runGetSignedUrl({ data: { attachmentId, download } })
+          }
           onDeleteAttachment={async (attachmentId, jobId) => {
             await runDeleteAttachment({ data: { attachmentId, jobId } });
             showToast("Attachment deleted");
