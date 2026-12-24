@@ -184,8 +184,10 @@ export function StartScreen<T extends StartTemplate>({
   userName,
   onLogin,
   onSignup,
+  onOpenSettings,
   onLogout,
   onClose,
+  onLogoClick,
 }: {
   templates: T[];
   renderPreview: (template: T) => ReactNode;
@@ -195,8 +197,10 @@ export function StartScreen<T extends StartTemplate>({
   userName: string | null;
   onLogin: () => void;
   onSignup: () => void;
+  onOpenSettings?: () => void;
   onLogout: () => void;
   onClose?: () => void;
+  onLogoClick?: () => void;
 }) {
   const [filter, setFilter] = useState("All Templates");
   const shown = templates.filter(
@@ -217,9 +221,14 @@ export function StartScreen<T extends StartTemplate>({
 
   const account = userName ? (
     <div className="flex items-center gap-2 lg:flex-col lg:items-stretch">
-      <p className="min-w-0 truncate text-xs text-slate-600 max-lg:hidden">
-        Signed in as {userName}
-      </p>
+      <button
+        type="button"
+        onClick={onOpenSettings}
+        className="h-9 rounded-[10px] border border-slate-200 bg-white px-3 text-left text-xs font-semibold text-[#18152B] shadow-xs hover:bg-[#F3F2F7] transition-colors cursor-pointer truncate"
+        title="Account settings"
+      >
+        {userName}
+      </button>
       <button
         type="button"
         onClick={onLogout}
@@ -254,12 +263,16 @@ export function StartScreen<T extends StartTemplate>({
     >
       <aside className="flex shrink-0 flex-row items-center justify-between gap-2 sm:gap-3 border-b border-[#E7E2DC] bg-[#EFECE7] px-3 sm:px-4 py-2.5 sm:py-3 pt-[calc(var(--safe-top)+0.625rem)] lg:sticky lg:top-0 lg:h-dvh lg:w-60 lg:flex-col lg:items-stretch lg:border-b-0 lg:border-r lg:px-4 lg:py-6">
         <div className="flex items-center gap-2 sm:gap-4 min-w-0 lg:flex-col lg:items-stretch lg:gap-6">
-          <div className="flex items-center gap-2.5 px-1 sm:px-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={onLogoClick}
+            className="flex items-center gap-2.5 px-1 sm:px-1.5 shrink-0 text-left cursor-pointer rounded-xl focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#BE185D]"
+          >
             <BrandMark className="h-9 w-9" />
             <span className="whitespace-nowrap text-[17px] font-bold tracking-tight text-[#18152B] font-display">
               Resume <span className="text-[#BE185D]">Typeset</span>
             </span>
-          </div>
+          </button>
           <nav
             aria-label="Main navigation"
             className="hidden lg:flex lg:flex-col lg:items-stretch lg:gap-1"

@@ -37,7 +37,6 @@ import {
   Edit3,
   Eye,
   EyeOff,
-  ChevronUp,
   ChevronDown,
   Check,
   Undo2,
@@ -84,7 +83,12 @@ import {
 import { Link } from "@tanstack/react-router";
 import { useModalHistory } from "@/hooks/use-modal-history";
 import { useResumeAccount } from "@/hooks/use-resume-account";
-import { AccountButton, AccountDialog, ACCOUNT_STATUS_TEXT } from "@/components/ResumeAccount";
+import {
+  AccountButton,
+  AccountDialog,
+  AccountSettingsDialog,
+  ACCOUNT_STATUS_TEXT,
+} from "@/components/ResumeAccount";
 import { ConflictDialog, ResumeSyncBadge, SyncStatus } from "@/components/ResumeSync";
 import { RESUME_AI_MAX_PROMPT_CHARS } from "@/lib/resume-ai";
 import {
@@ -107,6 +111,7 @@ import {
 } from "@/components/AiToolsHub";
 import { usePagedLayout } from "@/lib/resume-pagination";
 import { AppSidebar } from "@/components/AppSidebar";
+import { LandingHero } from "@/components/LandingHero";
 import { AddContentDialog, ScaledPage, SectionIcon, StartScreen } from "@/components/ResumeStart";
 import {
   blankPersonal,
@@ -160,6 +165,9 @@ import { NAME_FONTS, ensureFontLoaded, fontStack } from "@/lib/resume-fonts";
 import { normalizeHeadingStyle } from "@/lib/section-heading-styles";
 import { normalizeHeaderConfig } from "@/lib/header-style";
 import {
+  clearEnteredStudio,
+  hasEnteredStudio,
+  markEnteredStudio,
   readStudioNavState,
   readStudioNavStateFromUrl,
   writeStudioNavState,
@@ -167,6 +175,7 @@ import {
 } from "@/lib/studio-nav-state";
 import { DATE_FORMAT_OPTIONS, formatDateRange } from "@/lib/resume-dates";
 import { useClickOutside } from "@/hooks/use-click-outside";
+import { AppSelect } from "@/components/ui/select";
 import { FontPicker } from "@/components/FontPicker";
 import { SectionHeadingStylePicker } from "@/components/SectionHeadingStylePicker";
 import { ContactIconBadge, HeaderCustomizer } from "@/components/HeaderCustomizer";
@@ -187,7 +196,12 @@ import {
   type EntryLayoutConfig,
 } from "@/lib/entry-layout";
 import { DndContext, PointerSensor, closestCenter, useSensor, useSensors } from "@dnd-kit/core";
-import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import {
+  SortableContext,
+  arrayMove,
+  useSortable,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 
 const PAGE_GAP_PX = 32;
@@ -1288,6 +1302,74 @@ function SortableSubheadingRow({
       >
         {visible ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
       </button>
+    </div>
+  );
+}
+
+interface SortableContactFieldRowProps {
+  id: ContactFieldKey;
+  label: string;
+  value: string;
+  error?: string | undefined;
+  onChange: (value: string) => void;
+  onMove: (direction: -1 | 1) => void;
+}
+
+function SortableContactFieldRow({
+  id,
+  label,
+  value,
+  error,
+  onChange,
+  onMove,
+}: SortableContactFieldRowProps) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+    id,
+  });
+
+  return (
+    <div
+      ref={setNodeRef}
+      style={{ transform: CSS.Transform.toString(transform), transition }}
+      className={`rounded-xl ${
+        isDragging ? "z-10 relative bg-white ring-2 ring-[#BE185D] shadow-lg p-2 -m-2" : ""
+      }`}
+    >
+      <label className="block text-xs font-bold text-[#18152B] mb-1">{label}</label>
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          {...attributes}
+          {...listeners}
+          aria-label={`Reorder ${label}`}
+          aria-keyshortcuts="ArrowUp ArrowDown"
+          title="Hold and drag, or use arrow keys to reorder"
+          onKeyDown={(event) => {
+            if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+              event.preventDefault();
+              onMove(event.key === "ArrowUp" ? -1 : 1);
+            }
+          }}
+          className="p-1.5 -ml-1 text-slate-600 cursor-grab active:cursor-grabbing touch-none hover:text-[#BE185D] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#BE185D]"
+        >
+          <GripVertical className="w-4 h-4" />
+        </button>
+        <input
+          type="text"
+          value={value}
+          aria-invalid={error ? true : undefined}
+          placeholder={`Enter ${label.toLowerCase()}...`}
+          onChange={(e) => onChange(e.target.value)}
+          className={`flex-1 px-3.5 py-2.5 rounded-xl bg-[#F3F2F7] text-sm focus:outline-none focus:ring-2 ${
+            error ? "ring-1 ring-rose-300 focus:ring-rose-500" : "focus:ring-[#BE185D]"
+          }`}
+        />
+      </div>
+      {error && (
+        <p role="alert" className="mt-1 ml-7 text-[11px] font-medium text-rose-600">
+          {error}
+        </p>
+      )}
     </div>
   );
 }
@@ -3167,14 +3249,6 @@ function ResumeFlowStudio() {
   const previewButtonRef = useRef<HTMLButtonElement | null>(null);
   const keyboardOpen = useVirtualKeyboardOpen(!isDesktop && view !== "overview");
 
-  const handleDownloadPdf = useCallback(() => {
-    if (isDesktop || mobilePreviewOpen) {
-      window.print();
-      return;
-    }
-    setMobilePrintPending(true);
-  }, [isDesktop, mobilePreviewOpen]);
-
   useEffect(() => {
     if (!mobilePrintPending) return;
     let cancelled = false;
@@ -3334,7 +3408,45 @@ function ResumeFlowStudio() {
     return () => window.removeEventListener("storage", handleStorage);
   }, []);
 
+  // Account: while signed in, the resume list is saved to and loaded from the person's account.
+  const [accountOpen, setAccountOpen] = useState(false);
+  const [accountSettingsOpen, setAccountSettingsOpen] = useState(false);
+  const [accountMode, setAccountMode] = useState<"login" | "signup">("login");
+  const [accountPrompt, setAccountPrompt] = useState<string | undefined>(undefined);
+  const account = useResumeAccount({
+    resumes,
+    setResumes: setResumes as React.Dispatch<React.SetStateAction<StoredResume[]>>,
+    normalize: (r) => deepMergeResume(r),
+    isPristine: (r) => isUntouchedBlank(r as unknown as Parameters<typeof isUntouchedBlank>[0]),
+    isPlaceholder: (r) => isUntouchedBlank(r as unknown as Parameters<typeof isUntouchedBlank>[0]),
+    makeDefault: () => createBlankResume(),
+    onReplaced: () => {
+      setHistory({ past: [], future: [] });
+      setEditingSectionId(null);
+    },
+    notify: showToast,
+  });
+
+  const requireLoginForDownload = useCallback(() => {
+    if (account.user) return true;
+    setMobilePreviewOpen(false);
+    setAccountMode("login");
+    setAccountPrompt("Log in or create a free account to download your resume.");
+    setAccountOpen(true);
+    return false;
+  }, [account.user]);
+
+  const handleDownloadPdf = useCallback(() => {
+    if (!requireLoginForDownload()) return;
+    if (isDesktop || mobilePreviewOpen) {
+      window.print();
+      return;
+    }
+    setMobilePrintPending(true);
+  }, [requireLoginForDownload, isDesktop, mobilePreviewOpen]);
+
   const handleDownloadDocx = useCallback(() => {
+    if (!requireLoginForDownload()) return;
     try {
       const fileName = buildResumeFileName(
         activeResume?.personal?.fullName,
@@ -3352,27 +3464,19 @@ function ResumeFlowStudio() {
       console.error("DOCX export failed:", err);
       showToast("Could not generate Word file. Please try again.");
     }
-  }, [activeResume, showToast]);
+  }, [requireLoginForDownload, activeResume, showToast]);
 
-  // Account: while signed in, the resume list is saved to and loaded from the person's account.
-  const [accountOpen, setAccountOpen] = useState(false);
-  const account = useResumeAccount({
-    resumes,
-    setResumes: setResumes as React.Dispatch<React.SetStateAction<StoredResume[]>>,
-    normalize: (r) => deepMergeResume(r),
-    isPristine: (r) => isUntouchedBlank(r as unknown as Parameters<typeof isUntouchedBlank>[0]),
-    isPlaceholder: (r) => isUntouchedBlank(r as unknown as Parameters<typeof isUntouchedBlank>[0]),
-    makeDefault: () => createBlankResume(),
-    onReplaced: () => {
-      setHistory({ past: [], future: [] });
-      setEditingSectionId(null);
-    },
-    notify: showToast,
-  });
+  // Landing hero page: shown on a fresh visit to / until the visitor enters the studio.
+  const [showLanding, setShowLanding] = useState<boolean>(() => !hasEnteredStudio());
+  const handleOpenLanding = useCallback(() => {
+    clearEnteredStudio();
+    setStartOpen(false);
+    setEditingSectionId(null);
+    setShowLanding(true);
+  }, []);
 
   // Start screen: shown until a first-time visitor has a resume of their own, and when making a new one.
   const [startOpen, setStartOpen] = useState(false);
-  const [accountMode, setAccountMode] = useState<"login" | "signup">("login");
   const [importing, setImporting] = useState(false);
   const importInputRef = useRef<HTMLInputElement | null>(null);
   const importIntoActiveRef = useRef(false);
@@ -4384,11 +4488,7 @@ function ResumeFlowStudio() {
     () => setAiHubScreen("home"),
     "studio-ai-tool",
   );
-  useModalHistory(
-    startOpen && !onlyPlaceholder,
-    () => setStartOpen(false),
-    "studio-start-screen",
-  );
+  useModalHistory(startOpen && !onlyPlaceholder, () => setStartOpen(false), "studio-start-screen");
   useModalHistory(
     isDesktop && desktopLightboxOpen,
     () => setDesktopLightboxOpen(false),
@@ -4422,6 +4522,64 @@ function ResumeFlowStudio() {
       window.removeEventListener("keydown", onKeyDown);
     };
   }, [desktopLightboxOpen, c.document.pageFormat]);
+
+  if (showLanding) {
+    return (
+      <>
+        <input
+          ref={importInputRef}
+          type="file"
+          accept={IMPORT_ACCEPT}
+          onChange={handleImportResume}
+          className="hidden"
+          data-testid="import-resume-input"
+        />
+        <LandingHero
+          templates={DESIGN_TEMPLATES}
+          renderPreview={(tpl) => <ResumePreview resume={templateSample(tpl)} printable={false} />}
+          onStartResume={() => {
+            markEnteredStudio();
+            setShowLanding(false);
+          }}
+          onBrowseTemplates={() => {
+            markEnteredStudio();
+            setShowLanding(false);
+            setStartOpen(true);
+          }}
+          onPickTemplate={(tpl) => {
+            markEnteredStudio();
+            setShowLanding(false);
+            startFromTemplate(tpl);
+          }}
+          onImportResume={() => {
+            pickImportFile(false);
+            markEnteredStudio();
+            setShowLanding(false);
+          }}
+          importing={importing}
+          userName={account.user ? account.user.name || account.user.email : null}
+          hasExistingResumes={!onlyPlaceholder}
+          onLogin={() => {
+            setAccountMode("login");
+            setAccountOpen(true);
+          }}
+          onSignup={() => {
+            setAccountMode("signup");
+            setAccountOpen(true);
+          }}
+        />
+        <AccountDialog
+          open={accountOpen}
+          onOpenChange={(open) => {
+            setAccountOpen(open);
+            if (!open) setAccountPrompt(undefined);
+          }}
+          initialMode={accountMode}
+          prompt={accountPrompt}
+        />
+      </>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#FBF8F6] text-[#18152B] flex flex-col font-sans">
@@ -4529,7 +4687,9 @@ function ResumeFlowStudio() {
             setAccountMode("signup");
             setAccountOpen(true);
           }}
+          onOpenSettings={() => setAccountSettingsOpen(true)}
           onLogout={account.signOut}
+          onLogoClick={handleOpenLanding}
           {...(!onlyPlaceholder ? { onClose: () => setStartOpen(false) } : {})}
         />
       )}
@@ -4568,6 +4728,7 @@ function ResumeFlowStudio() {
             setAccountMode("login");
             setAccountOpen(true);
           }}
+          onOpenSettings={() => setAccountSettingsOpen(true)}
           onLogout={account.signOut}
         />
       )}
@@ -4753,12 +4914,30 @@ function ResumeFlowStudio() {
                 setAccountMode("login");
                 setAccountOpen(true);
               }}
+              onOpenSettings={() => setAccountSettingsOpen(true)}
               onLogout={account.signOut}
             />
           </div>
         </header>
       )}
-      <AccountDialog open={accountOpen} onOpenChange={setAccountOpen} initialMode={accountMode} />
+      <AccountDialog
+        open={accountOpen}
+        onOpenChange={(open) => {
+          setAccountOpen(open);
+          if (!open) setAccountPrompt(undefined);
+        }}
+        initialMode={accountMode}
+        prompt={accountPrompt}
+      />
+      <AccountSettingsDialog
+        open={accountSettingsOpen}
+        onOpenChange={setAccountSettingsOpen}
+        user={account.user}
+        status={account.status}
+        onUpdateName={account.updateDisplayName}
+        onLogout={account.signOut}
+        onAccountDeleted={account.completeAccountDeletion}
+      />
       <ConflictDialog
         open={conflictOpen}
         onOpenChange={setConflictOpen}
@@ -4781,11 +4960,13 @@ function ResumeFlowStudio() {
               setAccountMode("login");
               setAccountOpen(true);
             }}
+            onOpenSettings={() => setAccountSettingsOpen(true)}
             onLogout={account.signOut}
             onSelectResume={() => {
               setView("overview");
               setEditingSectionId(null);
             }}
+            onLogoClick={handleOpenLanding}
           />
 
           <main className="flex-1 min-w-0 px-6 sm:px-10 lg:px-14 py-8 lg:py-12">
@@ -5193,84 +5374,99 @@ function ResumeFlowStudio() {
                     </div>
                   </div>
 
-                  <div className="space-y-3 pt-2">
-                    {(
-                      activeResume.personal.contactOrder || [
-                        "email",
-                        "phone",
-                        "location",
-                        "linkedin",
-                        "website",
-                      ]
-                    ).map((fieldKey, idx, arr) => {
-                      const labels = {
-                        email: "Email",
-                        phone: "Phone",
-                        location: "Location",
-                        linkedin: "LinkedIn",
-                        website: "Website",
-                      };
-                      return (
-                        <div key={fieldKey}>
-                          <label className="block text-xs font-bold text-[#18152B] mb-1">
-                            {labels[fieldKey]}
-                          </label>
-                          <div className="flex items-center gap-2">
-                            <input
-                              type="text"
-                              value={activeResume.personal[fieldKey] || ""}
-                              placeholder={`Enter ${labels[fieldKey].toLowerCase()}...`}
-                              onChange={(e) =>
-                                updateActiveResume((r) => ({
-                                  ...r,
-                                  personal: { ...r.personal, [fieldKey]: e.target.value },
-                                }))
-                              }
-                              className="flex-1 px-3.5 py-2.5 rounded-xl bg-[#F3F2F7] text-sm focus:outline-none focus:ring-2 focus:ring-[#BE185D]"
-                            />
-                            <div className="flex flex-col">
-                              <button
-                                disabled={idx === 0}
-                                onClick={() =>
-                                  updateActiveResume((r) => {
-                                    const ord = [...r.personal.contactOrder];
-                                    const prev = ord[idx - 1];
-                                    const curr = ord[idx];
-                                    if (prev && curr) {
-                                      ord[idx - 1] = curr;
-                                      ord[idx] = prev;
-                                    }
-                                    return { ...r, personal: { ...r.personal, contactOrder: ord } };
-                                  })
-                                }
-                                className="p-0.5 text-slate-600 hover:text-[#BE185D] disabled:opacity-25"
-                              >
-                                <ChevronUp className="w-3.5 h-3.5" />
-                              </button>
-                              <button
-                                disabled={idx === arr.length - 1}
-                                onClick={() =>
-                                  updateActiveResume((r) => {
-                                    const ord = [...r.personal.contactOrder];
-                                    const next = ord[idx + 1];
-                                    const curr = ord[idx];
-                                    if (next && curr) {
-                                      ord[idx + 1] = curr;
-                                      ord[idx] = next;
-                                    }
-                                    return { ...r, personal: { ...r.personal, contactOrder: ord } };
-                                  })
-                                }
-                                className="p-0.5 text-slate-600 hover:text-[#BE185D] disabled:opacity-25"
-                              >
-                                <ChevronDown className="w-3.5 h-3.5" />
-                              </button>
-                            </div>
+                  {(() => {
+                    const defaultContactOrder: ContactFieldKey[] = [
+                      "email",
+                      "phone",
+                      "location",
+                      "linkedin",
+                      "website",
+                    ];
+                    const contactOrder = activeResume.personal.contactOrder?.length
+                      ? activeResume.personal.contactOrder
+                      : defaultContactOrder;
+                    const labels: Record<ContactFieldKey, string> = {
+                      email: "Email",
+                      phone: "Phone",
+                      location: "Location",
+                      linkedin: "LinkedIn",
+                      website: "Website",
+                    };
+                    const moveContactField = (fieldKey: ContactFieldKey, direction: -1 | 1) => {
+                      updateActiveResume((r) => {
+                        const ord = r.personal.contactOrder?.length
+                          ? [...r.personal.contactOrder]
+                          : [...defaultContactOrder];
+                        const idx = ord.indexOf(fieldKey);
+                        const nextIdx = idx + direction;
+                        if (idx < 0 || nextIdx < 0 || nextIdx >= ord.length) return r;
+                        return {
+                          ...r,
+                          personal: {
+                            ...r.personal,
+                            contactOrder: arrayMove(ord, idx, nextIdx),
+                          },
+                        };
+                      });
+                    };
+                    return (
+                      <DndContext
+                        sensors={subheadingSensors}
+                        collisionDetection={closestCenter}
+                        onDragEnd={({ active, over }) => {
+                          if (!over || active.id === over.id) return;
+                          updateActiveResume((r) => {
+                            const ord = r.personal.contactOrder?.length
+                              ? [...r.personal.contactOrder]
+                              : [...defaultContactOrder];
+                            const oldIndex = ord.indexOf(active.id as ContactFieldKey);
+                            const newIndex = ord.indexOf(over.id as ContactFieldKey);
+                            if (oldIndex < 0 || newIndex < 0) return r;
+                            return {
+                              ...r,
+                              personal: {
+                                ...r.personal,
+                                contactOrder: arrayMove(ord, oldIndex, newIndex),
+                              },
+                            };
+                          });
+                        }}
+                      >
+                        <SortableContext
+                          items={contactOrder}
+                          strategy={verticalListSortingStrategy}
+                        >
+                          <div className="space-y-3 pt-2">
+                            {contactOrder.map((fieldKey) => {
+                              const rawValue = activeResume.personal[fieldKey] || "";
+                              const fieldError =
+                                fieldKey === "email" &&
+                                rawValue.trim().length > 0 &&
+                                !/^[^\s@]+@[^\s@.]+\.[^\s@]{2,}$/.test(rawValue.trim())
+                                  ? "Please enter a valid email address (e.g. name@example.com)"
+                                  : undefined;
+                              return (
+                                <SortableContactFieldRow
+                                  key={fieldKey}
+                                  id={fieldKey}
+                                  label={labels[fieldKey]}
+                                  value={rawValue}
+                                  error={fieldError}
+                                  onChange={(val) =>
+                                    updateActiveResume((r) => ({
+                                      ...r,
+                                      personal: { ...r.personal, [fieldKey]: val },
+                                    }))
+                                  }
+                                  onMove={(direction) => moveContactField(fieldKey, direction)}
+                                />
+                              );
+                            })}
                           </div>
-                        </div>
-                      );
-                    })}
-                  </div>
+                        </SortableContext>
+                      </DndContext>
+                    );
+                  })()}
                 </div>
               ) : (
                 (() => {
@@ -6060,18 +6256,19 @@ function ResumeFlowStudio() {
                       >
                         Language
                       </label>
-                      <select
+                      <AppSelect
                         id="cust-doc-language"
+                        ariaLabel="Language"
                         value={c.document.language}
-                        onChange={(e) => patchCustomize("document", { language: e.target.value })}
-                        className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:border-[#BE185D]"
-                      >
-                        <option>English (UK)</option>
-                        <option>English (US)</option>
-                        <option>German</option>
-                        <option>French</option>
-                        <option>Spanish</option>
-                      </select>
+                        onValueChange={(next) => patchCustomize("document", { language: next })}
+                        options={[
+                          { value: "English (UK)", label: "English (UK)" },
+                          { value: "English (US)", label: "English (US)" },
+                          { value: "German", label: "German" },
+                          { value: "French", label: "French" },
+                          { value: "Spanish", label: "Spanish" },
+                        ]}
+                      />
                     </div>
                     <div>
                       <label
@@ -6080,18 +6277,16 @@ function ResumeFlowStudio() {
                       >
                         Date Format
                       </label>
-                      <select
+                      <AppSelect
                         id="cust-doc-date-format"
+                        ariaLabel="Date Format"
                         value={c.document.dateFormat}
-                        onChange={(e) => patchCustomize("document", { dateFormat: e.target.value })}
-                        className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:border-[#BE185D]"
-                      >
-                        {DATE_FORMAT_OPTIONS.map((option) => (
-                          <option key={option.value} value={option.value}>
-                            {option.label}
-                          </option>
-                        ))}
-                      </select>
+                        onValueChange={(next) => patchCustomize("document", { dateFormat: next })}
+                        options={DATE_FORMAT_OPTIONS.map((option) => ({
+                          value: option.value,
+                          label: option.label,
+                        }))}
+                      />
                     </div>
                     <div>
                       <label
@@ -6100,15 +6295,16 @@ function ResumeFlowStudio() {
                       >
                         Page Format
                       </label>
-                      <select
+                      <AppSelect
                         id="cust-doc-page-format"
+                        ariaLabel="Page Format"
                         value={c.document.pageFormat}
-                        onChange={(e) => patchCustomize("document", { pageFormat: e.target.value })}
-                        className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:border-[#BE185D]"
-                      >
-                        <option value="A4">A4 (210 × 297 mm)</option>
-                        <option value="Letter">US Letter (8.5 × 11 in)</option>
-                      </select>
+                        onValueChange={(next) => patchCustomize("document", { pageFormat: next })}
+                        options={[
+                          { value: "A4", label: "A4 (210 × 297 mm)" },
+                          { value: "Letter", label: "US Letter (8.5 × 11 in)" },
+                        ]}
+                      />
                     </div>
                   </div>
                 </div>
@@ -7013,40 +7209,45 @@ function ResumeFlowStudio() {
                               <label className="block text-xs font-bold text-[#18152B] mb-1">
                                 Select Experience Entry
                               </label>
-                              <select
+                              <AppSelect
+                                ariaLabel="Select Experience Entry"
                                 value={selectedEntryKey}
-                                onChange={(e) => {
-                                  setSelectedEntryKey(e.target.value);
+                                onValueChange={(next) => {
+                                  setSelectedEntryKey(next);
                                   setBulletResult("");
                                   setBulletUndoSnapshot(null);
                                 }}
-                                className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-xs font-medium focus:outline-none focus:border-[#BE185D]"
-                              >
-                                {experienceEntries.length === 0 && (
-                                  <option value="">No experience entries found</option>
-                                )}
-                                {experienceEntries.map((e) => (
-                                  <option key={e.key} value={e.key}>
-                                    {e.label}
-                                  </option>
-                                ))}
-                              </select>
+                                className="py-2.5 pl-3.5 pr-4 text-xs font-medium"
+                                itemClassName="text-xs"
+                                options={[
+                                  ...(experienceEntries.length === 0
+                                    ? [{ value: "", label: "No experience entries found" }]
+                                    : []),
+                                  ...experienceEntries.map((e) => ({
+                                    value: e.key,
+                                    label: e.label,
+                                  })),
+                                ]}
+                              />
                             </div>
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                               <div>
                                 <label className="block text-xs font-bold text-[#18152B] mb-1">
                                   Tone
                                 </label>
-                                <select
+                                <AppSelect
+                                  ariaLabel="Tone"
                                   value={bulletTone}
-                                  onChange={(e) => setBulletTone(e.target.value)}
-                                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs focus:outline-none focus:border-[#BE185D]"
-                                >
-                                  <option>Impact & Metrics</option>
-                                  <option>Concise Executive</option>
-                                  <option>ATS Keyword Rich</option>
-                                  <option>Action-Oriented</option>
-                                </select>
+                                  onValueChange={setBulletTone}
+                                  className="py-2 pl-3 pr-3.5 text-xs"
+                                  itemClassName="text-xs"
+                                  options={[
+                                    { value: "Impact & Metrics", label: "Impact & Metrics" },
+                                    { value: "Concise Executive", label: "Concise Executive" },
+                                    { value: "ATS Keyword Rich", label: "ATS Keyword Rich" },
+                                    { value: "Action-Oriented", label: "Action-Oriented" },
+                                  ]}
+                                />
                               </div>
                               <div>
                                 <label className="block text-xs font-bold text-[#18152B] mb-1">

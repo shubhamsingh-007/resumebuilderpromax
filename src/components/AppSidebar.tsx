@@ -3,7 +3,7 @@ import { Briefcase, FileText } from "lucide-react";
 
 import BrandMark from "@/components/BrandMark";
 import { DarkAccountIcon, DarkLogOutIcon } from "@/components/DarkSectionIcon";
-import { resetStudioNavToOverview } from "@/lib/studio-nav-state";
+import { clearEnteredStudio, resetStudioNavToOverview } from "@/lib/studio-nav-state";
 
 export interface SidebarUser {
   id: string;
@@ -16,13 +16,17 @@ export function AppSidebar({
   user,
   onLogin,
   onLogout,
+  onOpenSettings,
   onSelectResume,
+  onLogoClick,
 }: {
   active: "resume" | "jobs";
   user: SidebarUser | null;
   onLogin: () => void;
   onLogout: () => void;
+  onOpenSettings?: () => void;
   onSelectResume?: () => void;
+  onLogoClick?: () => void;
 }) {
   const navItemClass = (isActive: boolean) =>
     `touch-target flex items-center justify-center lg:justify-start gap-2 rounded-xl px-3 sm:px-4 py-2.5 text-xs sm:text-sm transition cursor-pointer whitespace-nowrap ${
@@ -42,7 +46,10 @@ export function AppSidebar({
         {/* Brand */}
         <Link
           to="/"
-          onClick={handleGoToOverview}
+          onClick={() => {
+            clearEnteredStudio();
+            onLogoClick?.();
+          }}
           className="flex items-center gap-2.5 px-1 sm:px-1.5 shrink-0"
         >
           <BrandMark className="h-9 w-9" />
@@ -87,8 +94,14 @@ export function AppSidebar({
       {/* Bottom account section */}
       <div className="flex items-center gap-1.5 shrink-0 lg:flex-col lg:items-stretch lg:border-t lg:border-[#E2DDD6] lg:pt-4">
         {user ? (
-          <div className="flex items-center justify-between gap-2 rounded-xl px-2 sm:px-3 py-1.5">
-            <div className="flex min-w-0 items-center gap-2.5">
+          <div className="flex items-center justify-between gap-1 rounded-xl px-1.5 sm:px-2 py-1">
+            <button
+              type="button"
+              onClick={onOpenSettings}
+              title="Account settings"
+              aria-label="Account settings"
+              className="touch-target flex min-w-0 flex-1 items-center gap-2.5 rounded-lg px-1.5 py-1 text-left transition hover:bg-white/70 cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#BE185D]"
+            >
               <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[7px] bg-[#18152B] text-xs font-bold uppercase text-white">
                 {(user.name || user.email).charAt(0) || <DarkAccountIcon className="h-3.5 w-3.5" />}
               </span>
@@ -100,13 +113,13 @@ export function AppSidebar({
                   <div className="truncate text-[11px] text-slate-500">{user.email}</div>
                 )}
               </div>
-            </div>
+            </button>
             <button
               type="button"
               onClick={onLogout}
               title="Log out"
               aria-label="Log out"
-              className="touch-target inline-flex h-10 w-10 lg:h-8 lg:w-8 items-center justify-center rounded-lg text-[#18152B] transition hover:bg-white hover:text-rose-600 cursor-pointer"
+              className="touch-target inline-flex h-10 w-10 lg:h-8 lg:w-8 shrink-0 items-center justify-center rounded-lg text-[#18152B] transition hover:bg-white hover:text-rose-600 cursor-pointer"
             >
               <DarkLogOutIcon className="h-4 w-4" />
             </button>

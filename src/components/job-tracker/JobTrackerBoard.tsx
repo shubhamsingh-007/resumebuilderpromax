@@ -40,9 +40,10 @@ import {
 } from "lucide-react";
 
 import { AppSidebar } from "@/components/AppSidebar";
-import { AccountDialog } from "@/components/ResumeAccount";
+import { AccountDialog, AccountSettingsDialog } from "@/components/ResumeAccount";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { AppSelect } from "@/components/ui/select";
 import { DatePicker } from "@/components/ui/date-pickers";
 import {
   Dialog,
@@ -53,7 +54,36 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { accountUserFromSupabase, type AccountUser } from "@/hooks/use-resume-account";
 import { supabase } from "@/integrations/supabase/client";
+import {
+  clearDevTestAccountData,
+  DEV_AUTH_EVENT,
+  getDevTestUser,
+  isDevTestUserId,
+  signOutDevTestUser,
+  updateDevTestUserName,
+} from "@/lib/dev-test-auth";
+import {
+  devAttachSnapshot,
+  devBulkMutateJobs,
+  devCreateJob,
+  devCreateStage,
+  devDeleteContact,
+  devDeleteInterview,
+  devDeleteStage,
+  devGetJobDetail,
+  devMoveJob,
+  devReorderStages,
+  devUpdateJob,
+  devUpdateStage,
+  devUpsertContact,
+  devUpsertInterview,
+  devUpsertOffer,
+  loadDevBoardState,
+  loadLocalResumesForDevBoard,
+  type DevJobBoardState,
+} from "@/lib/job-tracker/dev-local-board";
 import {
   createImmutableResumeSnapshotPayload,
   filterAndSortJobs,
@@ -112,12 +142,6 @@ const PRIORITY_STYLES: Record<JobPriority, string> = {
   medium: "bg-amber-50 text-amber-700 border-amber-200",
   low: "bg-slate-100 text-slate-600 border-slate-200",
 };
-
-interface SessionUser {
-  id: string;
-  email: string;
-  name: string;
-}
 
 function JobCardTile({
   job,
@@ -243,18 +267,15 @@ function JobCardTile({
         </div>
 
         {/* Non-drag stage selector (essential for mobile & quick keyboard switching) */}
-        <select
-          aria-label={`Change stage for ${job.title}`}
+        <AppSelect
+          ariaLabel={`Change stage for ${job.title}`}
           value={job.stage_id}
-          onChange={(e) => onQuickStageChange(job.id, e.target.value)}
-          className="h-10 sm:h-7 max-w-[140px] sm:max-w-[118px] rounded-lg border border-[#ECE7E4] bg-[#FBF8F6] px-2 sm:px-1.5 text-xs sm:text-[11px] font-medium text-[#18152B] focus:outline-none focus:border-[#BE185D]"
-        >
-          {stages.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name}
-            </option>
-          ))}
-        </select>
+          onValueChange={(next) => onQuickStageChange(job.id, next)}
+          className="h-10 sm:h-7 w-auto max-w-[146px] sm:max-w-[126px] rounded-lg border-[#ECE7E4] bg-[#FBF8F6] py-0 pl-2.5 pr-2.5 gap-1.5 text-xs sm:text-[11px] font-medium"
+          itemClassName="text-xs"
+          iconClassName="h-3.5 w-3.5"
+          options={stages.map((s) => ({ value: s.id, label: s.name }))}
+        />
       </div>
     </div>
   );
@@ -368,8 +389,11 @@ export function JobTrackerBoard() {
 
   // Auth state
   const [authReady, setAuthReady] = useState(false);
-  const [user, setUser] = useState<SessionUser | null>(null);
+  const [user, setUser] = useState<AccountUser | null>(() => getDevTestUser());
+  const devBoardRef = useRef<DevJobBoardState | null>(null);
+  const isDevUser = isDevTestUserId(user?.id);
   const [accountOpen, setAccountOpen] = useState(false);
+  const [accountSettingsOpen, setAccountSettingsOpen] = useState(false);
   const [accountMode, setAccountMode] = useState<"login" | "signup">("login");
 
   // Board data
@@ -427,20 +451,28 @@ export function JobTrackerBoard() {
     setTimeout(() => setToast((prev) => (prev === msg ? null : prev)), 3200);
   }, []);
 
-  // Subscribe to Supabase auth session
+  // Subscribe to Supabase auth session + dev-only quick test login
   useEffect(() => {
-    const applyUser = (
-      raw: { id: string; email?: string | null; user_metadata?: Record<string, unknown> } | null,
-    ) => {
-      if (!raw) {
-        setUser(null);
+    const applyUser = (raw: Parameters<typeof accountUserFromSupabase>[0] | null) => {
+      if (raw) {
+        signOutDevTestUser();
+        setUser((prev) =>
+          accountUserFromSupabase(raw, prev?.id === raw.id ? prev.name : undefined),
+        );
       } else {
-        setUser({
-          id: raw.id,
-          email: raw.email ?? "",
-          name: String(raw.user_metadata?.["display_name"] ?? raw.email ?? ""),
+        setUser((prev) => {
+          if (prev && isDevTestUserId(prev.id)) return prev;
+          return getDevTestUser();
         });
       }
+      setAuthReady(true);
+    };
+
+    const onDevAuthChange = () => {
+      setUser((prev) => {
+        if (prev && !isDevTestUserId(prev.id)) return prev;
+        return getDevTestUser();
+      });
       setAuthReady(true);
     };
 
@@ -448,10 +480,35 @@ export function JobTrackerBoard() {
     const { data: sub } = supabase.auth.onAuthStateChange((_ev, session) => {
       applyUser(session?.user ?? null);
     });
-    return () => sub.subscription.unsubscribe();
+    window.addEventListener(DEV_AUTH_EVENT, onDevAuthChange);
+    return () => {
+      sub.subscription.unsubscribe();
+      window.removeEventListener(DEV_AUTH_EVENT, onDevAuthChange);
+    };
+  }, []);
+
+  const applyDevBoardState = useCallback((next: DevJobBoardState) => {
+    devBoardRef.current = next;
+    setStages(next.stages);
+    setJobs(next.jobs);
+    const firstStage = next.stages[0];
+    if (firstStage) {
+      setAddDefaultStageId((prev) =>
+        next.stages.some((s) => s.id === prev) ? prev : firstStage.id,
+      );
+      setBulkMoveStageId((prev) => (next.stages.some((s) => s.id === prev) ? prev : firstStage.id));
+    }
   }, []);
 
   const loadBoard = useCallback(async () => {
+    if (isDevUser) {
+      setError(null);
+      const devState = loadDevBoardState();
+      applyDevBoardState(devState);
+      setResumes(loadLocalResumesForDevBoard());
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
@@ -473,7 +530,7 @@ export function JobTrackerBoard() {
     } finally {
       setLoading(false);
     }
-  }, [runFetchBoard]);
+  }, [applyDevBoardState, isDevUser, runFetchBoard]);
 
   const promptSignIn = useCallback(
     (message: string, mode: "login" | "signup" = "login") => {
@@ -486,10 +543,12 @@ export function JobTrackerBoard() {
 
   useEffect(() => {
     if (authReady && user) {
-      setStages([]);
-      setJobs([]);
-      setAddDefaultStageId("");
-      setBulkMoveStageId("");
+      if (!isDevTestUserId(user.id)) {
+        setStages([]);
+        setJobs([]);
+        setAddDefaultStageId("");
+        setBulkMoveStageId("");
+      }
       void loadBoard();
     } else if (authReady && !user) {
       setStages(GUEST_PREVIEW_STAGES);
@@ -501,12 +560,85 @@ export function JobTrackerBoard() {
     }
   }, [authReady, user, loadBoard]);
 
+  // Keep display name in sync with profiles table for signed-in Supabase users
+  useEffect(() => {
+    if (!user?.id || isDevTestUserId(user.id)) return;
+    let active = true;
+    void supabase
+      .from("profiles")
+      .select("display_name")
+      .eq("id", user.id)
+      .maybeSingle()
+      .then(({ data }) => {
+        const profileName = data?.display_name?.trim();
+        if (active && profileName) {
+          setUser((prev) => (prev && prev.id === user.id ? { ...prev, name: profileName } : prev));
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [user?.id]);
+
+  const handleUpdateName = useCallback(
+    async (nextName: string) => {
+      const trimmed = nextName.trim();
+      if (!trimmed) throw new Error("Please enter a name.");
+      if (!user) throw new Error("You are not signed in.");
+      if (isDevTestUserId(user.id)) {
+        const updated = updateDevTestUserName(trimmed);
+        setUser((prev) => (prev ? { ...prev, name: updated } : prev));
+        showToast("Account name updated");
+        return;
+      }
+      const { error: profileError } = await supabase
+        .from("profiles")
+        .upsert({ id: user.id, display_name: trimmed }, { onConflict: "id" });
+      if (profileError) throw new Error(profileError.message);
+      const { error: authError } = await supabase.auth.updateUser({
+        data: { display_name: trimmed },
+      });
+      if (authError) throw new Error(authError.message);
+      setUser((prev) => (prev ? { ...prev, name: trimmed } : prev));
+      showToast("Account name updated");
+    },
+    [showToast, user],
+  );
+
   const handleSignOut = async () => {
+    if (isDevTestUserId(user?.id)) {
+      signOutDevTestUser();
+      setUser(null);
+      setStages(GUEST_PREVIEW_STAGES);
+      setJobs(GUEST_PREVIEW_JOBS);
+      setResumes([]);
+      showToast("Logged out");
+      return;
+    }
     await supabase.auth.signOut();
     setStages(GUEST_PREVIEW_STAGES);
     setJobs(GUEST_PREVIEW_JOBS);
     setResumes([]);
   };
+
+  const handleAccountDeleted = useCallback(async () => {
+    if (isDevTestUserId(user?.id)) {
+      clearDevTestAccountData();
+      devBoardRef.current = null;
+      setUser(null);
+      setStages(GUEST_PREVIEW_STAGES);
+      setJobs(GUEST_PREVIEW_JOBS);
+      setResumes([]);
+      showToast("Dev test account and local board cleared.");
+      return;
+    }
+    await supabase.auth.signOut().catch(() => {});
+    setUser(null);
+    setStages(GUEST_PREVIEW_STAGES);
+    setJobs(GUEST_PREVIEW_JOBS);
+    setResumes([]);
+    showToast("Your account has been deleted.");
+  }, [showToast, user?.id]);
 
   // Drag-and-drop sensors (pointer + keyboard accessibility)
   const sensors = useSensors(
@@ -574,6 +706,21 @@ export function JobTrackerBoard() {
       return;
     }
 
+    if (isDevUser) {
+      const current = devBoardRef.current ?? loadDevBoardState();
+      const nextState = devMoveJob(current, jobId, targetStageId, targetIndex);
+      applyDevBoardState(nextState);
+      if (
+        targetStage?.is_applied_stage &&
+        movingJob.stage_id !== targetStageId &&
+        !movingJob.latest_snapshot
+      ) {
+        const updated = nextState.jobs.find((j) => j.id === jobId) ?? movingJob;
+        setResumePickerJob(updated);
+      }
+      return;
+    }
+
     try {
       await runMoveJob({ data: { jobId, targetStageId, targetIndex } });
       // Prompt to attach a resume snapshot when entering an Applied stage without one
@@ -633,6 +780,17 @@ export function JobTrackerBoard() {
   };
 
   const handleCreateJob = async (payload: NewJobPayload) => {
+    if (isDevUser) {
+      const current = devBoardRef.current ?? loadDevBoardState();
+      const { nextState, created } = devCreateJob(current, payload);
+      applyDevBoardState(nextState);
+      showToast(`Added "${created.title}" at ${created.company}`);
+      const stage = nextState.stages.find((s) => s.id === created.stage_id);
+      if (stage?.is_applied_stage) {
+        setResumePickerJob(created);
+      }
+      return;
+    }
     const created = await runCreateJob({ data: payload });
     setJobs((prev) => [...prev, created]);
     showToast(`Added "${created.title}" at ${created.company}`);
@@ -650,6 +808,17 @@ export function JobTrackerBoard() {
       revision: resume.revision,
       ...resume.data,
     });
+    if (isDevUser) {
+      const current = devBoardRef.current ?? loadDevBoardState();
+      const { nextState, snapshot } = devAttachSnapshot(current, {
+        job_id: resumePickerJob.id,
+        ...snapPayload,
+      });
+      applyDevBoardState(nextState);
+      setDetailRefreshToken((n) => n + 1);
+      showToast(`Froze snapshot of "${snapshot.resume_name}"`);
+      return;
+    }
     const savedSnap = await runAttachSnapshot({
       data: { job_id: resumePickerJob.id, ...snapPayload },
     });
@@ -668,16 +837,29 @@ export function JobTrackerBoard() {
     const ids = [...selectedIds];
     if (ids.length === 0) return;
     try {
-      await runBulkMutate({
-        data: {
-          jobIds: ids,
+      if (isDevUser) {
+        const current = devBoardRef.current ?? loadDevBoardState();
+        const nextState = devBulkMutateJobs(
+          current,
+          ids,
           action,
-          targetStageId: action === "move" ? bulkMoveStageId : undefined,
-        },
-      });
-      setSelectedIds(new Set());
-      setBulkDeleteConfirm(false);
-      await loadBoard();
+          action === "move" ? bulkMoveStageId : undefined,
+        );
+        applyDevBoardState(nextState);
+        setSelectedIds(new Set());
+        setBulkDeleteConfirm(false);
+      } else {
+        await runBulkMutate({
+          data: {
+            jobIds: ids,
+            action,
+            targetStageId: action === "move" ? bulkMoveStageId : undefined,
+          },
+        });
+        setSelectedIds(new Set());
+        setBulkDeleteConfirm(false);
+        await loadBoard();
+      }
       showToast(
         action === "move"
           ? `Moved ${ids.length} job${ids.length === 1 ? "" : "s"}`
@@ -713,6 +895,7 @@ export function JobTrackerBoard() {
           setAccountMode("login");
           setAccountOpen(true);
         }}
+        onOpenSettings={() => setAccountSettingsOpen(true)}
         onLogout={handleSignOut}
       />
 
@@ -786,6 +969,14 @@ export function JobTrackerBoard() {
         </header>
 
         <AccountDialog open={accountOpen} onOpenChange={setAccountOpen} initialMode={accountMode} />
+        <AccountSettingsDialog
+          open={accountSettingsOpen}
+          onOpenChange={setAccountSettingsOpen}
+          user={user}
+          onUpdateName={handleUpdateName}
+          onLogout={handleSignOut}
+          onAccountDeleted={handleAccountDeleted}
+        />
 
         {/* MAIN CONTENT */}
         {!authReady ? (
@@ -899,84 +1090,83 @@ export function JobTrackerBoard() {
                     <div
                       className={`${mobileFiltersOpen ? "flex" : "hidden"} md:flex flex-wrap items-center gap-2 w-full md:w-auto`}
                     >
-                      <select
-                        aria-label="Filter by stage"
+                      <AppSelect
+                        ariaLabel="Filter by stage"
                         value={filters.stageId}
-                        onChange={(e) => setFilters((f) => ({ ...f, stageId: e.target.value }))}
-                        className="h-9 rounded-xl border border-input bg-white px-2.5 text-xs font-medium"
-                      >
-                        <option value="all">All stages</option>
-                        {orderedStages.map((s) => (
-                          <option key={s.id} value={s.id}>
-                            {s.name}
-                          </option>
-                        ))}
-                      </select>
+                        onValueChange={(next) => setFilters((f) => ({ ...f, stageId: next }))}
+                        className="h-9 w-auto py-0 pl-3 pr-3.5 text-xs font-medium"
+                        itemClassName="text-xs"
+                        iconClassName="h-3.5 w-3.5"
+                        options={[
+                          { value: "all", label: "All stages" },
+                          ...orderedStages.map((s) => ({ value: s.id, label: s.name })),
+                        ]}
+                      />
 
-                      <select
-                        aria-label="Filter by company"
+                      <AppSelect
+                        ariaLabel="Filter by company"
                         value={filters.company}
-                        onChange={(e) => setFilters((f) => ({ ...f, company: e.target.value }))}
-                        className="h-9 rounded-xl border border-input bg-white px-2.5 text-xs font-medium max-w-[160px]"
-                      >
-                        <option value="all">All companies</option>
-                        {uniqueCompanies.map((co) => (
-                          <option key={co} value={co}>
-                            {co}
-                          </option>
-                        ))}
-                      </select>
+                        onValueChange={(next) => setFilters((f) => ({ ...f, company: next }))}
+                        className="h-9 w-auto max-w-[170px] py-0 pl-3 pr-3.5 text-xs font-medium"
+                        itemClassName="text-xs"
+                        iconClassName="h-3.5 w-3.5"
+                        options={[
+                          { value: "all", label: "All companies" },
+                          ...uniqueCompanies.map((co) => ({ value: co, label: co })),
+                        ]}
+                      />
 
-                      <select
-                        aria-label="Filter by resume version"
+                      <AppSelect
+                        ariaLabel="Filter by resume version"
                         value={filters.resumeId}
-                        onChange={(e) => setFilters((f) => ({ ...f, resumeId: e.target.value }))}
-                        className="h-9 rounded-xl border border-input bg-white px-2.5 text-xs font-medium max-w-[180px]"
-                      >
-                        <option value="all">All resumes</option>
-                        {resumeFilterOptions.map((r) => (
-                          <option key={r.id} value={r.id}>
-                            {r.name}
-                          </option>
-                        ))}
-                      </select>
+                        onValueChange={(next) => setFilters((f) => ({ ...f, resumeId: next }))}
+                        className="h-9 w-auto max-w-[190px] py-0 pl-3 pr-3.5 text-xs font-medium"
+                        itemClassName="text-xs"
+                        iconClassName="h-3.5 w-3.5"
+                        options={[
+                          { value: "all", label: "All resumes" },
+                          ...resumeFilterOptions.map((r) => ({ value: r.id, label: r.name })),
+                        ]}
+                      />
 
-                      <select
-                        aria-label="Filter by priority"
+                      <AppSelect
+                        ariaLabel="Filter by priority"
                         value={filters.priority}
-                        onChange={(e) =>
+                        onValueChange={(next) =>
                           setFilters((f) => ({
                             ...f,
-                            priority: e.target.value as BoardFilters["priority"],
+                            priority: next as BoardFilters["priority"],
                           }))
                         }
-                        className="h-9 rounded-xl border border-input bg-white px-2.5 text-xs font-medium"
-                      >
-                        <option value="all">All priorities</option>
-                        {PRIORITIES.map((p) => (
-                          <option key={p} value={p}>
-                            {PRIORITY_LABELS[p]}
-                          </option>
-                        ))}
-                      </select>
+                        className="h-9 w-auto py-0 pl-3 pr-3.5 text-xs font-medium"
+                        itemClassName="text-xs"
+                        iconClassName="h-3.5 w-3.5"
+                        options={[
+                          { value: "all", label: "All priorities" },
+                          ...PRIORITIES.map((p) => ({ value: p, label: PRIORITY_LABELS[p] })),
+                        ]}
+                      />
 
-                      <select
-                        aria-label="Sort jobs"
+                      <AppSelect
+                        ariaLabel="Sort jobs"
                         value={filters.sortBy}
-                        onChange={(e) =>
+                        onValueChange={(next) =>
                           setFilters((f) => ({
                             ...f,
-                            sortBy: e.target.value as BoardFilters["sortBy"],
+                            sortBy: next as BoardFilters["sortBy"],
                           }))
                         }
-                        className="h-9 rounded-xl border border-input bg-white px-2.5 text-xs font-medium"
-                      >
-                        <option value="position">Sort: Manual order</option>
-                        <option value="updated_desc">Sort: Recently updated</option>
-                        <option value="applied_desc">Sort: Date applied</option>
-                        <option value="priority_desc">Sort: Priority</option>
-                        <option value="company_asc">Sort: Company A–Z</option>
-                      </select>
+                        className="h-9 w-auto py-0 pl-3 pr-3.5 text-xs font-medium"
+                        itemClassName="text-xs"
+                        iconClassName="h-3.5 w-3.5"
+                        options={[
+                          { value: "position", label: "Sort: Manual order" },
+                          { value: "updated_desc", label: "Sort: Recently updated" },
+                          { value: "applied_desc", label: "Sort: Date applied" },
+                          { value: "priority_desc", label: "Sort: Priority" },
+                          { value: "company_asc", label: "Sort: Company A–Z" },
+                        ]}
+                      />
                     </div>
                   </div>
 
@@ -1064,18 +1254,15 @@ export function JobTrackerBoard() {
                     <div className="flex flex-wrap items-center gap-2">
                       {!filters.showArchived && (
                         <div className="flex items-center gap-1.5">
-                          <select
-                            aria-label="Bulk move destination stage"
+                          <AppSelect
+                            ariaLabel="Bulk move destination stage"
                             value={bulkMoveStageId}
-                            onChange={(e) => setBulkMoveStageId(e.target.value)}
-                            className="h-8 rounded-lg bg-white/10 border border-white/20 px-2 text-xs text-white"
-                          >
-                            {orderedStages.map((s) => (
-                              <option key={s.id} value={s.id} className="text-[#18152B]">
-                                {s.name}
-                              </option>
-                            ))}
-                          </select>
+                            onValueChange={setBulkMoveStageId}
+                            className="h-8 w-auto min-w-[120px] rounded-lg bg-white/10 border-white/20 hover:border-white/40 py-0 pl-2.5 pr-3 text-xs text-white"
+                            itemClassName="text-xs"
+                            iconClassName="h-3.5 w-3.5 text-white/80"
+                            options={orderedStages.map((s) => ({ value: s.id, label: s.name }))}
+                          />
                           <Button
                             type="button"
                             size="sm"
@@ -1177,6 +1364,12 @@ export function JobTrackerBoard() {
                             size="sm"
                             className="h-7 text-xs gap-1 shrink-0"
                             onClick={async () => {
+                              if (isDevUser) {
+                                const current = devBoardRef.current ?? loadDevBoardState();
+                                applyDevBoardState(devBulkMutateJobs(current, [job.id], "restore"));
+                                showToast(`Restored "${job.title}"`);
+                                return;
+                              }
                               await runBulkMutate({
                                 data: { jobIds: [job.id], action: "restore" },
                               });
@@ -1299,7 +1492,25 @@ export function JobTrackerBoard() {
           defaultStageId={addDefaultStageId || orderedStages[0]?.id || ""}
           existingJobs={jobs}
           onCreate={handleCreateJob}
-          onScrapeUrl={(url) => runScrapeJobUrl({ data: { url } })}
+          onScrapeUrl={async (url) => {
+            if (isDevUser) {
+              return {
+                source_url: url,
+                source_name: "",
+                title: "",
+                company: "",
+                location: "",
+                work_mode: "unspecified",
+                job_type: "full_time",
+                description: "",
+                date_posted: null,
+                fallbackToManual: true,
+                notice:
+                  "URL auto-fill requires a real Supabase login. Enter details manually in Dev Test Mode.",
+              };
+            }
+            return runScrapeJobUrl({ data: { url } });
+          }}
         />
 
         <StageManagerDialog
@@ -1308,19 +1519,43 @@ export function JobTrackerBoard() {
           stages={orderedStages}
           jobs={jobs}
           onCreateStage={async (input) => {
+            if (isDevUser) {
+              const current = devBoardRef.current ?? loadDevBoardState();
+              const { nextState, created } = devCreateStage(current, input);
+              applyDevBoardState(nextState);
+              showToast(`Added stage "${created.name}"`);
+              return;
+            }
             const created = await runCreateStage({ data: input });
             setStages((prev) => [...prev, created]);
             showToast(`Added stage "${created.name}"`);
           }}
           onUpdateStage={async (input) => {
+            if (isDevUser) {
+              const current = devBoardRef.current ?? loadDevBoardState();
+              const { nextState } = devUpdateStage(current, input);
+              applyDevBoardState(nextState);
+              return;
+            }
             const updated = await runUpdateStage({ data: input });
             setStages((prev) => prev.map((s) => (s.id === updated.id ? updated : s)));
           }}
           onReorderStages={async (orderedIds) => {
+            if (isDevUser) {
+              const current = devBoardRef.current ?? loadDevBoardState();
+              applyDevBoardState(devReorderStages(current, orderedIds));
+              return;
+            }
             setStages((prev) => prev.map((s) => ({ ...s, position: orderedIds.indexOf(s.id) })));
             await runReorderStages({ data: { orderedIds } });
           }}
           onDeleteStage={async (stageId, targetStageId) => {
+            if (isDevUser) {
+              const current = devBoardRef.current ?? loadDevBoardState();
+              applyDevBoardState(devDeleteStage(current, stageId, targetStageId));
+              showToast("Stage deleted");
+              return;
+            }
             await runDeleteStage({ data: { stageId, targetStageId } });
             await loadBoard();
             showToast("Stage deleted");
@@ -1334,8 +1569,21 @@ export function JobTrackerBoard() {
           stages={orderedStages}
           resumes={resumes}
           refreshToken={detailRefreshToken}
-          loadDetail={(jobId) => runFetchDetail({ data: { jobId } })}
+          loadDetail={async (jobId) => {
+            if (isDevUser) {
+              const current = devBoardRef.current ?? loadDevBoardState();
+              return devGetJobDetail(current, jobId);
+            }
+            return runFetchDetail({ data: { jobId } });
+          }}
           onUpdateJob={async (patch) => {
+            if (isDevUser) {
+              const current = devBoardRef.current ?? loadDevBoardState();
+              const { nextState, updated } = devUpdateJob(current, patch as never);
+              applyDevBoardState(nextState);
+              showToast("Job saved");
+              return updated;
+            }
             const updated = await runUpdateJob({ data: patch as never });
             setJobs((prev) =>
               prev.map((j) =>
@@ -1349,38 +1597,84 @@ export function JobTrackerBoard() {
           }}
           onArchiveToggle={async (job) => {
             const action = job.archived_at ? "restore" : "archive";
+            if (isDevUser) {
+              const current = devBoardRef.current ?? loadDevBoardState();
+              applyDevBoardState(devBulkMutateJobs(current, [job.id], action));
+              showToast(action === "archive" ? "Job archived" : "Job restored");
+              return;
+            }
             await runBulkMutate({ data: { jobIds: [job.id], action } });
             await loadBoard();
             showToast(action === "archive" ? "Job archived" : "Job restored");
           }}
           onPermanentDelete={async (job) => {
+            if (isDevUser) {
+              const current = devBoardRef.current ?? loadDevBoardState();
+              applyDevBoardState(devBulkMutateJobs(current, [job.id], "delete"));
+              showToast("Job permanently deleted");
+              return;
+            }
             await runBulkMutate({ data: { jobIds: [job.id], action: "delete" } });
             await loadBoard();
             showToast("Job permanently deleted");
           }}
           onUpsertContact={async (payload) => {
+            if (isDevUser) {
+              const current = devBoardRef.current ?? loadDevBoardState();
+              applyDevBoardState(devUpsertContact(current, payload as never));
+              showToast("Contact saved");
+              return;
+            }
             await runUpsertContact({ data: payload as never });
             showToast("Contact saved");
           }}
           onDeleteContact={async (id, jobId) => {
+            if (isDevUser) {
+              const current = devBoardRef.current ?? loadDevBoardState();
+              applyDevBoardState(devDeleteContact(current, id, jobId));
+              showToast("Contact removed");
+              return;
+            }
             await runDeleteContact({ data: { id, jobId } });
             showToast("Contact removed");
           }}
           onUpsertInterview={async (payload) => {
+            if (isDevUser) {
+              const current = devBoardRef.current ?? loadDevBoardState();
+              applyDevBoardState(devUpsertInterview(current, payload as never));
+              showToast("Interview round saved");
+              return;
+            }
             await runUpsertInterview({ data: payload as never });
             showToast("Interview round saved");
           }}
           onDeleteInterview={async (id, jobId) => {
+            if (isDevUser) {
+              const current = devBoardRef.current ?? loadDevBoardState();
+              applyDevBoardState(devDeleteInterview(current, id, jobId));
+              showToast("Interview round removed");
+              return;
+            }
             await runDeleteInterview({ data: { id, jobId } });
             showToast("Interview round removed");
           }}
           onUpsertOffer={async (payload) => {
+            if (isDevUser) {
+              const current = devBoardRef.current ?? loadDevBoardState();
+              applyDevBoardState(devUpsertOffer(current, payload as never));
+              showToast("Salary & offer saved");
+              return;
+            }
             await runUpsertOffer({ data: payload as never });
             showToast("Salary & offer saved");
           }}
           onAttachSnapshot={(job) => setResumePickerJob(job)}
           onOpenSnapshot={(snap) => setViewingSnapshot(snap)}
           onUploadAttachment={async (payload) => {
+            if (isDevUser) {
+              showToast("File uploads require a real Supabase account.");
+              return;
+            }
             await runUploadAttachment({ data: payload });
             showToast("File uploaded");
           }}
@@ -1388,6 +1682,7 @@ export function JobTrackerBoard() {
             runGetSignedUrl({ data: { attachmentId, download } })
           }
           onDeleteAttachment={async (attachmentId, jobId) => {
+            if (isDevUser) return;
             await runDeleteAttachment({ data: { attachmentId, jobId } });
             showToast("Attachment deleted");
           }}

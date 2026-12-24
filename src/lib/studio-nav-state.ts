@@ -8,6 +8,40 @@ export const VALID_STUDIO_VIEWS: readonly StudioView[] = [
 ] as const;
 
 export const STUDIO_NAV_STORAGE_KEY = "resumeflow_studio_nav_v1";
+export const STUDIO_ENTERED_STORAGE_KEY = "resumeflow_entered_studio_v1";
+
+export function hasEnteredStudio(): boolean {
+  try {
+    if (typeof window === "undefined") return false;
+    if (window.location?.search) {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("view") || params.get("resume")) return true;
+    }
+    return window.sessionStorage?.getItem(STUDIO_ENTERED_STORAGE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function markEnteredStudio(): void {
+  try {
+    if (typeof window !== "undefined" && window.sessionStorage) {
+      window.sessionStorage.setItem(STUDIO_ENTERED_STORAGE_KEY, "1");
+    }
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function clearEnteredStudio(): void {
+  try {
+    if (typeof window !== "undefined" && window.sessionStorage) {
+      window.sessionStorage.removeItem(STUDIO_ENTERED_STORAGE_KEY);
+    }
+  } catch {
+    // Ignore storage errors
+  }
+}
 
 export interface StudioNavState {
   view: StudioView;
@@ -185,6 +219,7 @@ export function writeStudioNavState(
  * on the Resume Overview list.
  */
 export function resetStudioNavToOverview(): void {
+  markEnteredStudio();
   try {
     if (typeof window === "undefined" || !window.sessionStorage) return;
     const raw = window.sessionStorage.getItem(STUDIO_NAV_STORAGE_KEY);

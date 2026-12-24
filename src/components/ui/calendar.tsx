@@ -2,10 +2,11 @@
 
 import * as React from "react";
 import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
-import { DayButton, DayPicker, getDefaultClassNames } from "react-day-picker";
+import { DayButton, DayPicker, getDefaultClassNames, type DropdownProps } from "react-day-picker";
 
 import { cn } from "@/lib/utils";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { AppSelect } from "@/components/ui/select";
 
 function Calendar({
   className,
@@ -119,6 +120,31 @@ function Calendar({
 
           return <ChevronDownIcon className={cn("size-4", className)} {...props} />;
         },
+        Dropdown: ({
+          options = [],
+          value,
+          onChange,
+          disabled,
+          "aria-label": ariaLabel,
+        }: DropdownProps) => (
+          <AppSelect
+            ariaLabel={ariaLabel}
+            disabled={disabled}
+            value={String(value ?? "")}
+            onValueChange={(next) => {
+              onChange?.({ target: { value: next } } as React.ChangeEvent<HTMLSelectElement>);
+            }}
+            className="h-8 w-auto min-w-[74px] rounded-[9px] bg-white py-0 pl-2.5 pr-3 gap-1 text-xs font-semibold"
+            contentClassName="min-w-[92px]"
+            itemClassName="text-xs"
+            iconClassName="h-3.5 w-3.5"
+            options={options.map((opt) => ({
+              value: String(opt.value),
+              label: opt.label,
+              disabled: opt.disabled,
+            }))}
+          />
+        ),
         DayButton: CalendarDayButton,
         WeekNumber: ({ children, ...props }) => {
           return (

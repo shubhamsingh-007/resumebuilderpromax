@@ -9,6 +9,7 @@ import {
   Sparkles,
 } from "lucide-react";
 
+import { AppSelect } from "@/components/ui/select";
 import {
   BYOK_PROVIDERS,
   clearByokConfig,
@@ -66,18 +67,18 @@ export function ByokSettingsCard({
       {/* Provider */}
       <div>
         <label className="block text-[11px] font-bold text-[#18152B] mb-1">AI Provider</label>
-        <select
+        <AppSelect
           value={config.provider}
-          onChange={(e) => handleProviderChange(e.target.value as ByokProvider)}
-          data-testid="byok-provider-select"
-          className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-medium text-[#18152B] focus:outline-hidden focus:border-[#BE185D]"
-        >
-          {BYOK_PROVIDERS.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.id === "gemini" ? "Google Gemini (Free tier)" : p.label}
-            </option>
-          ))}
-        </select>
+          onValueChange={(next) => handleProviderChange(next as ByokProvider)}
+          dataTestId="byok-provider-select"
+          ariaLabel="AI Provider"
+          className="py-2 pl-3 pr-3.5 text-xs font-medium"
+          itemClassName="text-xs"
+          options={BYOK_PROVIDERS.map((p) => ({
+            value: p.id,
+            label: p.id === "gemini" ? "Google Gemini (Free tier)" : p.label,
+          }))}
+        />
         <p className="mt-1 text-[10px] text-slate-600">{preset.helpText}</p>
       </div>
 
@@ -150,23 +151,22 @@ export function ByokSettingsCard({
         {/* Model preset */}
         <div>
           <label className="block text-[11px] font-bold text-[#18152B] mb-1">Model</label>
-          <select
+          <AppSelect
             value={presetHasModel ? config.model : "__custom__"}
-            onChange={(e) => {
-              if (e.target.value !== "__custom__") {
-                onChange({ ...config, model: e.target.value });
+            onValueChange={(next) => {
+              if (next !== "__custom__") {
+                onChange({ ...config, model: next });
               }
             }}
-            data-testid="byok-model-select"
-            className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs focus:outline-hidden focus:border-[#BE185D]"
-          >
-            {preset.models.map((m) => (
-              <option key={m.value} value={m.value}>
-                {m.label}
-              </option>
-            ))}
-            <option value="__custom__">Custom model ID…</option>
-          </select>
+            dataTestId="byok-model-select"
+            ariaLabel="Model"
+            className="py-2 pl-3 pr-3.5 text-xs"
+            itemClassName="text-xs"
+            options={[
+              ...preset.models.map((m) => ({ value: m.value, label: m.label })),
+              { value: "__custom__", label: "Custom model ID…" },
+            ]}
+          />
         </div>
       </div>
 

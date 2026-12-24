@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { AppSelect } from "@/components/ui/select";
 import { useModalHistory } from "@/hooks/use-modal-history";
 import { STAGE_COLORS, type JobCard, type JobStage } from "@/lib/job-tracker/types";
 
@@ -163,20 +164,15 @@ export function StageManagerDialog({
                   {countForStage(deletingStage.id) === 1 ? "" : "s"} (including any archived).
                   Choose where to move them before deleting:
                 </p>
-                <select
-                  aria-label="Move existing jobs to stage"
+                <AppSelect
+                  ariaLabel="Move existing jobs to stage"
                   value={migrationTargetId}
-                  onChange={(e) => setMigrationTargetId(e.target.value)}
-                  className="w-full h-9 rounded-md border border-input bg-white px-3 text-sm"
-                >
-                  {ordered
+                  onValueChange={setMigrationTargetId}
+                  className="h-9 py-0 text-sm"
+                  options={ordered
                     .filter((s) => s.id !== deletingStage.id)
-                    .map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.name}
-                      </option>
-                    ))}
-                </select>
+                    .map((s) => ({ value: s.id, label: s.name }))}
+                />
               </div>
             ) : (
               <p className="text-xs text-slate-600">

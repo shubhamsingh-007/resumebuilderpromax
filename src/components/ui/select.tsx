@@ -14,19 +14,26 @@ const SelectValue = SelectPrimitive.Value;
 
 const SelectTrigger = React.forwardRef<
   React.ElementRef<typeof SelectPrimitive.Trigger>,
-  React.ComponentPropsWithoutRef<typeof SelectPrimitive.Trigger>
->(({ className, children, ...props }, ref) => (
+  React.ComponentPropsWithoutRef<typeof SelectPrimitive.Trigger> & {
+    iconClassName?: string | undefined;
+  }
+>(({ className, iconClassName, children, ...props }, ref) => (
   <SelectPrimitive.Trigger
     ref={ref}
     className={cn(
-      "flex h-9 w-full items-center justify-between whitespace-nowrap rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm ring-offset-background cursor-pointer data-[placeholder]:text-muted-foreground focus:outline-hidden focus:ring-1 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-50 [&>span]:line-clamp-1",
+      "flex w-full items-center justify-between gap-2 whitespace-nowrap rounded-xl border border-slate-200 bg-white pl-3.5 pr-4 py-2.5 text-sm text-[#18152B] transition-colors cursor-pointer data-[placeholder]:text-slate-500 hover:border-slate-300 focus:outline-hidden focus:border-[#BE185D] focus:ring-2 focus:ring-[#BE185D]/15 data-[state=open]:border-[#BE185D] data-[state=open]:ring-2 data-[state=open]:ring-[#BE185D]/15 disabled:cursor-not-allowed disabled:opacity-50 [&>span]:truncate [&>span]:text-left [&[data-state=open]>svg]:rotate-180",
       className,
     )}
     {...props}
   >
     {children}
     <SelectPrimitive.Icon asChild>
-      <ChevronDown className="h-4 w-4 opacity-50" />
+      <ChevronDown
+        className={cn(
+          "h-4 w-4 shrink-0 text-slate-500 transition-transform duration-150",
+          iconClassName,
+        )}
+      />
     </SelectPrimitive.Icon>
   </SelectPrimitive.Trigger>
 ));
@@ -38,7 +45,7 @@ const SelectScrollUpButton = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <SelectPrimitive.ScrollUpButton
     ref={ref}
-    className={cn("flex cursor-default items-center justify-center py-1", className)}
+    className={cn("flex cursor-default items-center justify-center py-1 text-slate-500", className)}
     {...props}
   >
     <ChevronUp className="h-4 w-4" />
@@ -52,7 +59,7 @@ const SelectScrollDownButton = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <SelectPrimitive.ScrollDownButton
     ref={ref}
-    className={cn("flex cursor-default items-center justify-center py-1", className)}
+    className={cn("flex cursor-default items-center justify-center py-1 text-slate-500", className)}
     {...props}
   >
     <ChevronDown className="h-4 w-4" />
@@ -68,9 +75,9 @@ const SelectContent = React.forwardRef<
     <SelectPrimitive.Content
       ref={ref}
       className={cn(
-        "relative z-50 max-h-(--radix-select-content-available-height) min-w-[8rem] overflow-y-auto overflow-x-hidden rounded-md border bg-popover text-popover-foreground shadow-md data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 origin-(--radix-select-content-transform-origin)",
+        "relative z-[90] max-h-64 min-w-[8rem] overflow-y-auto overflow-x-hidden rounded-xl border border-slate-200 bg-white text-[#18152B] shadow-lg data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 origin-(--radix-select-content-transform-origin)",
         position === "popper" &&
-          "data-[side=bottom]:translate-y-1 data-[side=left]:-translate-x-1 data-[side=right]:translate-x-1 data-[side=top]:-translate-y-1",
+          "data-[side=bottom]:translate-y-1.5 data-[side=left]:-translate-x-1.5 data-[side=right]:translate-x-1.5 data-[side=top]:-translate-y-1.5",
         className,
       )}
       position={position}
@@ -79,9 +86,8 @@ const SelectContent = React.forwardRef<
       <SelectScrollUpButton />
       <SelectPrimitive.Viewport
         className={cn(
-          "p-1",
-          position === "popper" &&
-            "h-[var(--radix-select-trigger-height)] w-full min-w-[var(--radix-select-trigger-width)]",
+          "p-1.5",
+          position === "popper" && "w-full min-w-[var(--radix-select-trigger-width)]",
         )}
       >
         {children}
@@ -98,7 +104,10 @@ const SelectLabel = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <SelectPrimitive.Label
     ref={ref}
-    className={cn("px-2 py-1.5 text-sm font-semibold", className)}
+    className={cn(
+      "px-3 pt-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500",
+      className,
+    )}
     {...props}
   />
 ));
@@ -111,14 +120,14 @@ const SelectItem = React.forwardRef<
   <SelectPrimitive.Item
     ref={ref}
     className={cn(
-      "relative flex w-full cursor-default select-none items-center rounded-sm py-1.5 pl-2 pr-8 text-sm focus:outline-hidden focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
+      "relative flex w-full cursor-pointer select-none items-center rounded-lg py-2 pl-3 pr-8 text-sm text-[#18152B] transition-colors focus:outline-hidden focus:bg-slate-50 focus:text-[#18152B] data-[state=checked]:bg-[#FDF2F8] data-[state=checked]:text-[#BE185D] data-[state=checked]:font-semibold data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
       className,
     )}
     {...props}
   >
-    <span className="absolute right-2 flex h-3.5 w-3.5 items-center justify-center">
+    <span className="absolute right-2.5 flex h-4 w-4 items-center justify-center">
       <SelectPrimitive.ItemIndicator>
-        <Check className="h-4 w-4" />
+        <Check className="h-4 w-4 text-[#BE185D]" />
       </SelectPrimitive.ItemIndicator>
     </span>
     <SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>
@@ -132,13 +141,90 @@ const SelectSeparator = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <SelectPrimitive.Separator
     ref={ref}
-    className={cn("-mx-1 my-1 h-px bg-muted", className)}
+    className={cn("-mx-1 my-1 h-px bg-slate-100", className)}
     {...props}
   />
 ));
 SelectSeparator.displayName = SelectPrimitive.Separator.displayName;
 
+const EMPTY_VALUE_SENTINEL = "__app_select_empty__";
+
+export interface AppSelectOption {
+  value: string;
+  label: string;
+  disabled?: boolean | undefined;
+}
+
+export interface AppSelectProps {
+  value: string;
+  onValueChange: (value: string) => void;
+  options: AppSelectOption[];
+  placeholder?: string | undefined;
+  id?: string | undefined;
+  ariaLabel?: string | undefined;
+  dataTestId?: string | undefined;
+  disabled?: boolean | undefined;
+  className?: string | undefined;
+  contentClassName?: string | undefined;
+  itemClassName?: string | undefined;
+  iconClassName?: string | undefined;
+}
+
+function AppSelect({
+  value,
+  onValueChange,
+  options,
+  placeholder,
+  id,
+  ariaLabel,
+  dataTestId,
+  disabled,
+  className,
+  contentClassName,
+  itemClassName,
+  iconClassName,
+}: AppSelectProps) {
+  const encodedValue = value === "" ? EMPTY_VALUE_SENTINEL : value;
+  const hasMatch = options.some(
+    (opt) => (opt.value === "" ? EMPTY_VALUE_SENTINEL : opt.value) === encodedValue,
+  );
+
+  return (
+    <Select
+      value={hasMatch ? encodedValue : undefined}
+      onValueChange={(next) => onValueChange(next === EMPTY_VALUE_SENTINEL ? "" : next)}
+      disabled={disabled}
+    >
+      <SelectTrigger
+        id={id}
+        aria-label={ariaLabel}
+        data-testid={dataTestId}
+        className={className}
+        iconClassName={iconClassName}
+      >
+        <SelectValue placeholder={placeholder} />
+      </SelectTrigger>
+      <SelectContent className={contentClassName}>
+        {options.map((opt) => {
+          const itemValue = opt.value === "" ? EMPTY_VALUE_SENTINEL : opt.value;
+          return (
+            <SelectItem
+              key={itemValue}
+              value={itemValue}
+              disabled={opt.disabled}
+              className={itemClassName}
+            >
+              {opt.label}
+            </SelectItem>
+          );
+        })}
+      </SelectContent>
+    </Select>
+  );
+}
+
 export {
+  AppSelect,
   Select,
   SelectGroup,
   SelectValue,

@@ -78,8 +78,8 @@ describe("AddJobDialog (F-12)", () => {
       />,
     );
 
-    const select = screen.getByLabelText("Stage") as HTMLSelectElement;
-    expect(select.value).toBe("stage-applied");
+    const select = screen.getByLabelText("Stage");
+    expect(select).toHaveTextContent("Applied");
 
     rerender(
       <AddJobDialog
@@ -105,8 +105,8 @@ describe("AddJobDialog (F-12)", () => {
       />,
     );
 
-    const reopenedSelect = screen.getByLabelText("Stage") as HTMLSelectElement;
-    expect(reopenedSelect.value).toBe("stage-interview");
+    const reopenedSelect = screen.getByLabelText("Stage");
+    expect(reopenedSelect).toHaveTextContent("Interview");
   });
 });
 

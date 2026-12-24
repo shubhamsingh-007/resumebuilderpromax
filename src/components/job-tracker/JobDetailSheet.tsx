@@ -33,6 +33,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { AppSelect } from "@/components/ui/select";
 import {
   Sheet,
   SheetContent,
@@ -312,12 +313,12 @@ export function JobDetailSheet({
     }
     return Boolean(
       cName.trim() ||
-        cRole.trim() ||
-        cEmail.trim() ||
-        cPhone.trim() ||
-        cLinkedin.trim() ||
-        cLastContacted ||
-        cNotes.trim(),
+      cRole.trim() ||
+      cEmail.trim() ||
+      cPhone.trim() ||
+      cLinkedin.trim() ||
+      cLastContacted ||
+      cNotes.trim(),
     );
   };
 
@@ -339,13 +340,13 @@ export function JobDetailSheet({
     }
     return Boolean(
       iRoundType.trim() ||
-        iScheduledAt ||
-        iInterviewer.trim() ||
-        iFormatOrLink.trim() ||
-        iOutcome !== "pending" ||
-        iPrepNotes.trim() ||
-        iQuestions.trim() ||
-        iFollowUp.trim(),
+      iScheduledAt ||
+      iInterviewer.trim() ||
+      iFormatOrLink.trim() ||
+      iOutcome !== "pending" ||
+      iPrepNotes.trim() ||
+      iQuestions.trim() ||
+      iFollowUp.trim(),
     );
   };
 
@@ -978,33 +979,25 @@ export function JobDetailSheet({
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div className="space-y-1">
                         <Label htmlFor="detail-stage">Stage</Label>
-                        <select
+                        <AppSelect
                           id="detail-stage"
+                          ariaLabel="Stage"
                           value={stageId}
-                          onChange={(e) => setStageId(e.target.value)}
-                          className="w-full h-9 rounded-md border border-input bg-background px-3 text-sm"
-                        >
-                          {stages.map((s) => (
-                            <option key={s.id} value={s.id}>
-                              {s.name}
-                            </option>
-                          ))}
-                        </select>
+                          onValueChange={setStageId}
+                          className="h-9 py-0 text-sm"
+                          options={stages.map((s) => ({ value: s.id, label: s.name }))}
+                        />
                       </div>
                       <div className="space-y-1">
                         <Label htmlFor="detail-priority">Priority</Label>
-                        <select
+                        <AppSelect
                           id="detail-priority"
+                          ariaLabel="Priority"
                           value={priority}
-                          onChange={(e) => setPriority(e.target.value as JobPriority)}
-                          className="w-full h-9 rounded-md border border-input bg-background px-3 text-sm"
-                        >
-                          {PRIORITIES.map((p) => (
-                            <option key={p} value={p}>
-                              {PRIORITY_LABELS[p]}
-                            </option>
-                          ))}
-                        </select>
+                          onValueChange={(next) => setPriority(next as JobPriority)}
+                          className="h-9 py-0 text-sm"
+                          options={PRIORITIES.map((p) => ({ value: p, label: PRIORITY_LABELS[p] }))}
+                        />
                       </div>
                     </div>
 
@@ -1019,33 +1012,28 @@ export function JobDetailSheet({
                       </div>
                       <div className="space-y-1">
                         <Label htmlFor="detail-workmode">Work Mode</Label>
-                        <select
+                        <AppSelect
                           id="detail-workmode"
+                          ariaLabel="Work Mode"
                           value={workMode}
-                          onChange={(e) => setWorkMode(e.target.value as WorkMode)}
-                          className="w-full h-9 rounded-md border border-input bg-background px-3 text-sm"
-                        >
-                          {WORK_MODES.map((m) => (
-                            <option key={m} value={m}>
-                              {WORK_MODE_LABELS[m]}
-                            </option>
-                          ))}
-                        </select>
+                          onValueChange={(next) => setWorkMode(next as WorkMode)}
+                          className="h-9 py-0 text-sm"
+                          options={WORK_MODES.map((m) => ({
+                            value: m,
+                            label: WORK_MODE_LABELS[m],
+                          }))}
+                        />
                       </div>
                       <div className="space-y-1">
                         <Label htmlFor="detail-jobtype">Job Type</Label>
-                        <select
+                        <AppSelect
                           id="detail-jobtype"
+                          ariaLabel="Job Type"
                           value={jobType}
-                          onChange={(e) => setJobType(e.target.value as JobType)}
-                          className="w-full h-9 rounded-md border border-input bg-background px-3 text-sm"
-                        >
-                          {JOB_TYPES.map((t) => (
-                            <option key={t} value={t}>
-                              {JOB_TYPE_LABELS[t]}
-                            </option>
-                          ))}
-                        </select>
+                          onValueChange={(next) => setJobType(next as JobType)}
+                          className="h-9 py-0 text-sm"
+                          options={JOB_TYPES.map((t) => ({ value: t, label: JOB_TYPE_LABELS[t] }))}
+                        />
                       </div>
                     </div>
 
@@ -1363,18 +1351,17 @@ export function JobDetailSheet({
                         <Label htmlFor="interview-outcome" className="text-xs">
                           Outcome
                         </Label>
-                        <select
+                        <AppSelect
                           id="interview-outcome"
+                          ariaLabel="Outcome"
                           value={iOutcome}
-                          onChange={(e) => setIOutcome(e.target.value as InterviewOutcome)}
-                          className="w-full h-9 rounded-md border border-input bg-background px-3 text-sm"
-                        >
-                          {INTERVIEW_OUTCOMES.map((o) => (
-                            <option key={o} value={o}>
-                              {INTERVIEW_OUTCOME_LABELS[o]}
-                            </option>
-                          ))}
-                        </select>
+                          onValueChange={(next) => setIOutcome(next as InterviewOutcome)}
+                          className="h-9 py-0 text-sm"
+                          options={INTERVIEW_OUTCOMES.map((o) => ({
+                            value: o,
+                            label: INTERVIEW_OUTCOME_LABELS[o],
+                          }))}
+                        />
                       </div>
                       <Textarea
                         aria-label="Prep notes"
@@ -1661,18 +1648,18 @@ export function JobDetailSheet({
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
-                      <select
-                        aria-label="Attachment category"
+                      <AppSelect
+                        ariaLabel="Attachment category"
                         value={attCategory}
-                        onChange={(e) => setAttCategory(e.target.value as AttachmentCategory)}
-                        className="h-9 rounded-md border border-input bg-background px-3 text-xs"
-                      >
-                        {ATTACHMENT_CATEGORIES.map((c) => (
-                          <option key={c} value={c}>
-                            {ATTACHMENT_CATEGORY_LABELS[c]}
-                          </option>
-                        ))}
-                      </select>
+                        onValueChange={(next) => setAttCategory(next as AttachmentCategory)}
+                        className="h-9 w-auto py-0 pl-3 pr-3.5 text-xs"
+                        itemClassName="text-xs"
+                        iconClassName="h-3.5 w-3.5"
+                        options={ATTACHMENT_CATEGORIES.map((c) => ({
+                          value: c,
+                          label: ATTACHMENT_CATEGORY_LABELS[c],
+                        }))}
+                      />
                       <input
                         ref={fileInputRef}
                         type="file"

@@ -3,6 +3,7 @@ import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, Clock, X } from "l
 
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { AppSelect } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 
 const MONTHS_SHORT = [
@@ -170,18 +171,15 @@ export function MonthPicker({
           >
             <ChevronLeft className="w-4 h-4" />
           </button>
-          <select
-            aria-label="Select year"
-            value={viewYear}
-            onChange={(e) => setViewYear(Number(e.target.value))}
-            className="h-8 rounded-[9px] border border-slate-200 bg-[#F3F2F7] px-2.5 text-sm font-semibold text-[#18152B] focus:outline-hidden focus:border-[#BE185D] cursor-pointer tabular-nums"
-          >
-            {years.map((y) => (
-              <option key={y} value={y}>
-                {y}
-              </option>
-            ))}
-          </select>
+          <AppSelect
+            ariaLabel="Select year"
+            value={String(viewYear)}
+            onValueChange={(next) => setViewYear(Number(next))}
+            className="h-8 w-auto min-w-[92px] rounded-[9px] bg-[#F3F2F7] py-0 pl-2.5 pr-3 text-sm font-semibold tabular-nums"
+            itemClassName="text-xs tabular-nums"
+            iconClassName="h-3.5 w-3.5"
+            options={years.map((y) => ({ value: String(y), label: String(y) }))}
+          />
           <button
             type="button"
             aria-label="Next year"
@@ -456,32 +454,36 @@ export function DateTimePicker({
             <span>Time</span>
           </div>
           <div className="flex items-center gap-1">
-            <select
-              aria-label="Hour"
-              value={hour12}
-              onChange={(e) => handleTimeChange(Number(e.target.value), minute, isPM)}
-              className="h-8 rounded-[8px] border border-slate-200 bg-[#F3F2F7] px-1.5 text-xs font-semibold text-[#18152B] focus:outline-hidden focus:border-[#BE185D] tabular-nums"
-            >
-              {[12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((h) => (
-                <option key={h} value={h}>
-                  {pad2(h)}
-                </option>
-              ))}
-            </select>
+            <AppSelect
+              ariaLabel="Hour"
+              value={String(hour12)}
+              onValueChange={(next) => handleTimeChange(Number(next), minute, isPM)}
+              className="h-8 w-auto min-w-[60px] rounded-[8px] bg-[#F3F2F7] py-0 pl-2 pr-2.5 gap-1 text-xs font-semibold tabular-nums"
+              contentClassName="min-w-[68px]"
+              itemClassName="text-xs tabular-nums"
+              iconClassName="h-3.5 w-3.5"
+              options={[12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((h) => ({
+                value: String(h),
+                label: pad2(h),
+              }))}
+            />
             <span className="text-xs font-bold text-slate-600">:</span>
-            <select
-              aria-label="Minute"
-              value={minute}
-              onChange={(e) => handleTimeChange(hour12, Number(e.target.value), isPM)}
-              className="h-8 rounded-[8px] border border-slate-200 bg-[#F3F2F7] px-1.5 text-xs font-semibold text-[#18152B] focus:outline-hidden focus:border-[#BE185D] tabular-nums"
-            >
-              {[0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55].map((m) => (
-                <option key={m} value={m}>
-                  {pad2(m)}
-                </option>
-              ))}
-              {minute % 5 !== 0 && <option value={minute}>{pad2(minute)}</option>}
-            </select>
+            <AppSelect
+              ariaLabel="Minute"
+              value={String(minute)}
+              onValueChange={(next) => handleTimeChange(hour12, Number(next), isPM)}
+              className="h-8 w-auto min-w-[60px] rounded-[8px] bg-[#F3F2F7] py-0 pl-2 pr-2.5 gap-1 text-xs font-semibold tabular-nums"
+              contentClassName="min-w-[68px]"
+              itemClassName="text-xs tabular-nums"
+              iconClassName="h-3.5 w-3.5"
+              options={[
+                ...[0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55].map((m) => ({
+                  value: String(m),
+                  label: pad2(m),
+                })),
+                ...(minute % 5 !== 0 ? [{ value: String(minute), label: pad2(minute) }] : []),
+              ]}
+            />
             <div className="inline-flex rounded-[8px] border border-[#ECE7E4] bg-[#F3F2F7] p-0.5">
               {(["AM", "PM"] as const).map((period) => {
                 const active = (period === "PM") === isPM;

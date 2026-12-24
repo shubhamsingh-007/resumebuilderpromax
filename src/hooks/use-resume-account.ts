@@ -1,6 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { User } from "@supabase/supabase-js";
 
 import { supabase } from "@/integrations/supabase/client";
+import {
+  clearDevTestAccountData,
+  DEV_AUTH_EVENT,
+  getDevTestUser,
+  isDevTestUserId,
+  signOutDevTestUser,
+  updateDevTestUserName,
+} from "@/lib/dev-test-auth";
 import {
   fetchAccountResume,
   fetchAccountResumes,
@@ -27,7 +36,48 @@ const SAVE_DELAY_MS = 800;
 const RETRY_DELAY_MS = 15_000;
 const REFRESH_GAP_MS = 5_000;
 
-export type AccountUser = { id: string; email: string; name: string };
+export type AccountUser = {
+  id: string;
+  email: string;
+  name: string;
+  provider?: string;
+  providers?: string[];
+  createdAt?: string;
+  isDevTest?: boolean;
+};
+
+export function accountUserFromSupabase(raw: User, existingName = ""): AccountUser {
+  const appMeta = (raw.app_metadata ?? {}) as Record<string, unknown>;
+  const userMeta = (raw.user_metadata ?? {}) as Record<string, unknown>;
+  const rawProviders = Array.isArray(appMeta["providers"])
+    ? appMeta["providers"].filter((p): p is string => typeof p === "string")
+    : [];
+  const identityProviders = Array.isArray(raw.identities)
+    ? raw.identities
+        .map((identity) => identity.provider)
+        .filter((p): p is string => typeof p === "string")
+    : [];
+  const providers = [...new Set([...rawProviders, ...identityProviders])];
+  const provider =
+    typeof appMeta["provider"] === "string" ? appMeta["provider"] : (providers[0] ?? "email");
+
+  const metaName =
+    (typeof userMeta["display_name"] === "string" && userMeta["display_name"].trim()) ||
+    (typeof userMeta["full_name"] === "string" && userMeta["full_name"].trim()) ||
+    (typeof userMeta["name"] === "string" && userMeta["name"].trim()) ||
+    "";
+
+  return {
+    id: raw.id,
+    email: raw.email ?? "",
+    name: existingName || metaName,
+    provider,
+    providers: providers.length > 0 ? providers : [provider],
+    createdAt: raw.created_at,
+    isDevTest: false,
+  };
+}
+
 export type AccountStatus =
   "guest" | "loading" | "pending" | "saving" | "saved" | "offline" | "error" | "conflict";
 
@@ -64,7 +114,7 @@ function readKnown(): Record<string, KnownEntry> {
 
 /** Signs people in and keeps the resume list saved to their account while they are signed in. */
 export function useResumeAccount(options: Options) {
-  const [user, setUser] = useState<AccountUser | null>(null);
+  const [user, setUser] = useState<AccountUser | null>(() => getDevTestUser());
   const [ready, setReady] = useState(false);
   const [loading, setLoading] = useState(false);
   const [phase, setPhase] = useState<"idle" | "saving" | "error">("idle");
@@ -147,17 +197,32 @@ export function useResumeAccount(options: Options) {
   useEffect(() => {
     const { data } = supabase.auth.onAuthStateChange((_event, session) => {
       const next = session?.user;
+      if (next) {
+        signOutDevTestUser();
+        setUser((prev) => accountUserFromSupabase(next, prev?.id === next.id ? prev.name : ""));
+        return;
+      }
       setUser((prev) => {
-        if ((prev?.id ?? null) === (next?.id ?? null)) return prev;
-        return next ? { id: next.id, email: next.email ?? "", name: "" } : null;
+        if (prev && isDevTestUserId(prev.id)) return prev;
+        return getDevTestUser();
       });
     });
-    return () => data.subscription.unsubscribe();
+    const onDevAuthChange = () => {
+      setUser((prev) => {
+        if (prev && !isDevTestUserId(prev.id)) return prev;
+        return getDevTestUser();
+      });
+    };
+    window.addEventListener(DEV_AUTH_EVENT, onDevAuthChange);
+    return () => {
+      data.subscription.unsubscribe();
+      window.removeEventListener(DEV_AUTH_EVENT, onDevAuthChange);
+    };
   }, []);
 
   useEffect(() => {
     const previous = userIdRef.current;
-    if (!userId && previous) {
+    if (!userId && previous && !isDevTestUserId(previous)) {
       // Signed out from another tab or by an expired session.
       const plan = currentPlan();
       const clean = plan.upserts.length === 0 && plan.deletes.length === 0;
@@ -166,8 +231,11 @@ export function useResumeAccount(options: Options) {
     userIdRef.current = userId;
     readyRef.current = false;
     setReady(false);
-    if (!userId) {
+    if (!userId || isDevTestUserId(userId)) {
       setLoading(false);
+      setPhase("idle");
+      setPendingIds([]);
+      writeConflicts([]);
       return;
     }
     let cancelled = false;
@@ -426,8 +494,43 @@ export function useResumeAccount(options: Options) {
     }
   }, []);
 
+  const updateDisplayName = useCallback(async (nextName: string) => {
+    const trimmed = nextName.trim();
+    if (!trimmed) throw new Error("Please enter a name.");
+    const id = userIdRef.current;
+    if (!id) throw new Error("You are not signed in.");
+
+    if (isDevTestUserId(id)) {
+      const saved = updateDevTestUserName(trimmed);
+      setUser((prev) => (prev ? { ...prev, name: saved } : prev));
+      optionsRef.current.notify("Account name updated");
+      return;
+    }
+
+    const { error: profileError } = await supabase
+      .from("profiles")
+      .upsert({ id, display_name: trimmed }, { onConflict: "id" });
+    if (profileError) throw new Error(profileError.message);
+
+    const { error: authError } = await supabase.auth.updateUser({
+      data: { display_name: trimmed },
+    });
+    if (authError) throw new Error(authError.message);
+
+    setUser((prev) => (prev && prev.id === id ? { ...prev, name: trimmed } : prev));
+    optionsRef.current.notify("Account name updated");
+  }, []);
+
   const signOut = useCallback(async () => {
     const ownerId = userIdRef.current;
+    if (isDevTestUserId(ownerId)) {
+      userIdRef.current = null;
+      readyRef.current = false;
+      signOutDevTestUser();
+      setUser(null);
+      optionsRef.current.notify("Logged out");
+      return;
+    }
     const everythingSaved = (await flush()) && conflictsRef.current.length === 0;
     // Stop saving before the list is emptied, so the account's resumes are never removed.
     userIdRef.current = null;
@@ -438,6 +541,30 @@ export function useResumeAccount(options: Options) {
     if (ownerId) release(ownerId, everythingSaved);
     if (everythingSaved) optionsRef.current.notify("Logged out");
   }, [flush]);
+
+  const completeAccountDeletion = useCallback(async () => {
+    const ownerId = userIdRef.current;
+    userIdRef.current = null;
+    readyRef.current = false;
+    if (isDevTestUserId(ownerId)) {
+      clearDevTestAccountData();
+      setUser(null);
+      optionsRef.current.notify("Dev test account data cleared");
+      return;
+    }
+    writeConflicts([]);
+    setPendingIds([]);
+    setPhase("idle");
+    localStorage.removeItem(OWNER_KEY);
+    localStorage.removeItem(SYNCED_KEY);
+    synced.current = new Map();
+    await supabase.auth.signOut().catch(() => {});
+    setUser(null);
+    const current = optionsRef.current;
+    current.setResumes([current.makeDefault()]);
+    current.onReplaced();
+    current.notify("Your account has been deleted.");
+  }, []);
 
   const status: AccountStatus = !user
     ? "guest"
@@ -457,5 +584,14 @@ export function useResumeAccount(options: Options) {
 
   const waitingIds = useMemo(() => new Set(pendingIds), [pendingIds]);
 
-  return { user, status, signOut, conflicts, resolveConflict: resolve, waitingIds };
+  return {
+    user,
+    status,
+    signOut,
+    updateDisplayName,
+    completeAccountDeletion,
+    conflicts,
+    resolveConflict: resolve,
+    waitingIds,
+  };
 }

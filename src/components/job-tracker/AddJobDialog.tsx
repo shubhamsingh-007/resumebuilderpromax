@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { AppSelect } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useModalHistory } from "@/hooks/use-modal-history";
@@ -353,33 +354,25 @@ export function AddJobDialog({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <Label htmlFor="job-stage">Stage</Label>
-                  <select
+                  <AppSelect
                     id="job-stage"
+                    ariaLabel="Stage"
                     value={effectiveStageId}
-                    onChange={(e) => setStageId(e.target.value)}
-                    className="w-full h-9 rounded-md border border-input bg-background px-3 text-sm"
-                  >
-                    {stages.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.name}
-                      </option>
-                    ))}
-                  </select>
+                    onValueChange={setStageId}
+                    className="h-9 py-0 text-sm"
+                    options={stages.map((s) => ({ value: s.id, label: s.name }))}
+                  />
                 </div>
                 <div className="space-y-1">
                   <Label htmlFor="job-priority">Priority</Label>
-                  <select
+                  <AppSelect
                     id="job-priority"
+                    ariaLabel="Priority"
                     value={priority}
-                    onChange={(e) => setPriority(e.target.value as JobPriority)}
-                    className="w-full h-9 rounded-md border border-input bg-background px-3 text-sm"
-                  >
-                    {PRIORITIES.map((p) => (
-                      <option key={p} value={p}>
-                        {PRIORITY_LABELS[p]}
-                      </option>
-                    ))}
-                  </select>
+                    onValueChange={(next) => setPriority(next as JobPriority)}
+                    className="h-9 py-0 text-sm"
+                    options={PRIORITIES.map((p) => ({ value: p, label: PRIORITY_LABELS[p] }))}
+                  />
                 </div>
               </div>
 
@@ -395,33 +388,25 @@ export function AddJobDialog({
                 </div>
                 <div className="space-y-1">
                   <Label htmlFor="job-work-mode">Work Mode</Label>
-                  <select
+                  <AppSelect
                     id="job-work-mode"
+                    ariaLabel="Work Mode"
                     value={workMode}
-                    onChange={(e) => setWorkMode(e.target.value as WorkMode)}
-                    className="w-full h-9 rounded-md border border-input bg-background px-3 text-sm"
-                  >
-                    {WORK_MODES.map((m) => (
-                      <option key={m} value={m}>
-                        {WORK_MODE_LABELS[m]}
-                      </option>
-                    ))}
-                  </select>
+                    onValueChange={(next) => setWorkMode(next as WorkMode)}
+                    className="h-9 py-0 text-sm"
+                    options={WORK_MODES.map((m) => ({ value: m, label: WORK_MODE_LABELS[m] }))}
+                  />
                 </div>
                 <div className="space-y-1">
                   <Label htmlFor="job-type">Job Type</Label>
-                  <select
+                  <AppSelect
                     id="job-type"
+                    ariaLabel="Job Type"
                     value={jobType}
-                    onChange={(e) => setJobType(e.target.value as JobType)}
-                    className="w-full h-9 rounded-md border border-input bg-background px-3 text-sm"
-                  >
-                    {JOB_TYPES.map((t) => (
-                      <option key={t} value={t}>
-                        {JOB_TYPE_LABELS[t]}
-                      </option>
-                    ))}
-                  </select>
+                    onValueChange={(next) => setJobType(next as JobType)}
+                    className="h-9 py-0 text-sm"
+                    options={JOB_TYPES.map((t) => ({ value: t, label: JOB_TYPE_LABELS[t] }))}
+                  />
                 </div>
               </div>
 

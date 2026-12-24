@@ -14,6 +14,7 @@ import {
   Plus,
   Redo2,
   RotateCcw,
+  Settings,
   Sliders,
   Undo2,
   Upload,
@@ -52,6 +53,7 @@ export interface MobileEditorBarsProps {
   keyboardOpen: boolean;
   userLabel: string | null;
   onOpenAccount: () => void;
+  onOpenSettings?: () => void;
   onLogout: () => void;
 }
 
@@ -82,6 +84,7 @@ export function MobileEditorBars({
   keyboardOpen,
   userLabel,
   onOpenAccount,
+  onOpenSettings,
   onLogout,
 }: MobileEditorBarsProps) {
   const [resumeSheetOpen, setResumeSheetOpen] = React.useState(false);
@@ -321,20 +324,33 @@ export function MobileEditorBars({
         <div className="my-1.5 border-t border-border" />
 
         {userLabel ? (
-          <button
-            type="button"
-            onClick={() => {
-              setMoreSheetOpen(false);
-              onLogout();
-            }}
-            className="touch-target w-full flex items-center justify-between gap-3 px-3.5 py-3 rounded-xl text-sm font-medium text-foreground hover:bg-muted transition cursor-pointer"
-          >
-            <span className="flex items-center gap-3 min-w-0">
-              <DarkAccountIcon className="w-4 h-4 text-[#18152B] dark:text-foreground shrink-0" />
-              <span className="truncate">{userLabel}</span>
-            </span>
-            <span className="text-xs font-semibold text-rose-600 shrink-0">Log out</span>
-          </button>
+          <>
+            <button
+              type="button"
+              onClick={() => {
+                setMoreSheetOpen(false);
+                onOpenSettings?.();
+              }}
+              className="touch-target w-full flex items-center justify-between gap-3 px-3.5 py-3 rounded-xl text-sm font-medium text-foreground hover:bg-muted transition cursor-pointer"
+            >
+              <span className="flex items-center gap-3 min-w-0">
+                <Settings className="w-4 h-4 text-[#18152B] dark:text-foreground shrink-0" />
+                <span className="truncate">Account settings</span>
+              </span>
+              <span className="text-xs text-slate-500 truncate max-w-[130px]">{userLabel}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMoreSheetOpen(false);
+                onLogout();
+              }}
+              className="touch-target w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-semibold text-rose-600 hover:bg-rose-50 transition cursor-pointer"
+            >
+              <DarkAccountIcon className="w-4 h-4 text-rose-600 shrink-0" />
+              <span>Log out</span>
+            </button>
+          </>
         ) : (
           <button
             type="button"
