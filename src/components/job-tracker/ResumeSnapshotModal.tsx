@@ -11,6 +11,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { useModalHistory } from "@/hooks/use-modal-history";
 import { ensureFontLoaded } from "@/lib/resume-fonts";
 import type { JobResumeSnapshot } from "@/lib/job-tracker/types";
 
@@ -25,6 +26,7 @@ export function ResumeSnapshotModal({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  useModalHistory(open && Boolean(snapshot), () => onOpenChange(false), "resume-snapshot-modal");
   const scrollRef = useRef<HTMLDivElement>(null);
   const [fitZoom, setFitZoom] = useState(0.78);
   const [zoom, setZoom] = useState(0.78);
@@ -133,7 +135,7 @@ export function ResumeSnapshotModal({
         <DialogHeader className="no-print px-4 sm:px-6 py-3.5 pt-[calc(var(--safe-top)+0.875rem)] sm:pt-4 bg-white border-b border-[#ECE7E4] shrink-0">
           <div className="flex flex-wrap items-center justify-between gap-2 pr-8">
             <div className="flex items-center gap-2 min-w-0">
-              <FileText className="w-4 h-4 text-[#5B45FF] shrink-0" />
+              <FileText className="w-4 h-4 text-[#BE185D] shrink-0" />
               <DialogTitle className="text-base font-bold text-[#18152B] truncate">
                 {snapshot.resume_name}
               </DialogTitle>

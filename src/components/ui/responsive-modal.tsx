@@ -103,7 +103,7 @@ export function ResponsiveModal({
                 {!hideDefaultClose && (
                   <DialogPrimitive.Close
                     aria-label="Close"
-                    className="touch-target inline-flex h-10 w-10 items-center justify-center rounded-xl text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#5B45FF]"
+                    className="touch-target inline-flex h-10 w-10 items-center justify-center rounded-xl text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#BE185D]"
                   >
                     <X className="h-5 w-5" />
                   </DialogPrimitive.Close>

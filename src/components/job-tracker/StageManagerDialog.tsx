@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useModalHistory } from "@/hooks/use-modal-history";
 import { STAGE_COLORS, type JobCard, type JobStage } from "@/lib/job-tracker/types";
 
 export function StageManagerDialog({
@@ -41,6 +42,7 @@ export function StageManagerDialog({
   onReorderStages: (orderedIds: string[]) => Promise<void>;
   onDeleteStage: (stageId: string, targetStageId?: string) => Promise<void>;
 }) {
+  useModalHistory(open, () => onOpenChange(false), "stage-manager-dialog");
   const [newName, setNewName] = useState("");
   const [newColor, setNewColor] = useState<string>(STAGE_COLORS[1].hex);
   const [newIsApplied, setNewIsApplied] = useState(false);
@@ -237,11 +239,11 @@ export function StageManagerDialog({
                       onChange={(e) =>
                         void handleUpdateStage({ id: stage.id, is_applied_stage: e.target.checked })
                       }
-                      className="accent-[#5B45FF]"
+                      className="accent-[#BE185D]"
                     />
                     Applied
                   </label>
-                  <span className="text-[11px] text-slate-400 tabular-nums w-8 text-right">
+                  <span className="text-[11px] text-slate-600 tabular-nums w-8 text-right">
                     {countForStage(stage.id)}
                   </span>
                   <div className="flex items-center gap-0.5">
@@ -310,7 +312,7 @@ export function StageManagerDialog({
                       aria-label={c.name}
                       onClick={() => setNewColor(c.hex)}
                       className={`w-6 h-6 rounded-full transition ${
-                        newColor === c.hex ? "ring-2 ring-offset-2 ring-[#5B45FF]" : ""
+                        newColor === c.hex ? "ring-2 ring-offset-2 ring-[#BE185D]" : ""
                       }`}
                       style={{ backgroundColor: c.hex }}
                     />
@@ -321,7 +323,7 @@ export function StageManagerDialog({
                     type="checkbox"
                     checked={newIsApplied}
                     onChange={(e) => setNewIsApplied(e.target.checked)}
-                    className="accent-[#5B45FF]"
+                    className="accent-[#BE185D]"
                   />
                   Prompt for resume when moved here
                 </label>

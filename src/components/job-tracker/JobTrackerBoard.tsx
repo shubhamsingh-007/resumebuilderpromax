@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import {
   DndContext,
@@ -84,6 +84,10 @@ import {
 } from "@/lib/job-tracker/jobs.functions";
 import { GUEST_PREVIEW_JOBS, GUEST_PREVIEW_STAGES } from "@/lib/job-tracker/guest-preview";
 import {
+  readJobTrackerNavStateFromUrl,
+  writeJobTrackerNavState,
+} from "@/lib/job-tracker/nav-state";
+import {
   DEFAULT_BOARD_FILTERS,
   PRIORITIES,
   PRIORITY_LABELS,
@@ -143,9 +147,9 @@ function JobCardTile({
       style={{ transform: CSS.Transform.toString(transform), transition }}
       className={`group rounded-2xl border bg-white p-3.5 shadow-xs transition ${
         isDragging
-          ? "opacity-40 border-[#5B45FF] shadow-lg"
+          ? "opacity-40 border-[#BE185D] shadow-lg"
           : selected
-            ? "border-[#5B45FF] ring-2 ring-[#5B45FF]/15"
+            ? "border-[#BE185D] ring-2 ring-[#BE185D]/15"
             : "border-[#ECE7E4] hover:border-slate-300 hover:shadow-sm"
       }`}
     >
@@ -155,13 +159,13 @@ function JobCardTile({
           aria-label={`Select ${job.title} at ${job.company}`}
           checked={selected}
           onChange={() => onToggleSelect(job.id)}
-          className="mt-0.5 w-5 h-5 sm:w-4 sm:h-4 accent-[#5B45FF] cursor-pointer shrink-0"
+          className="mt-0.5 w-5 h-5 sm:w-4 sm:h-4 accent-[#BE185D] cursor-pointer shrink-0"
         />
 
         <button
           type="button"
           onClick={() => onOpenDetail(job.id)}
-          className="flex-1 min-w-0 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#5B45FF] rounded"
+          className="flex-1 min-w-0 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#BE185D] rounded"
         >
           <div className="text-sm font-bold text-[#18152B] leading-snug line-clamp-2">
             {job.title}
@@ -175,7 +179,7 @@ function JobCardTile({
           {...listeners}
           aria-label={`Drag ${job.title} to reorder or move stage`}
           title="Drag to move (or press Space then Arrow keys)"
-          className="p-2 sm:p-1 -mr-1 text-slate-300 hover:text-[#5B45FF] cursor-grab active:cursor-grabbing touch-none shrink-0 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-[#5B45FF]"
+          className="p-2 sm:p-1 -mr-1 text-slate-300 hover:text-[#BE185D] cursor-grab active:cursor-grabbing touch-none shrink-0 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-[#BE185D]"
         >
           <GripVertical className="w-4 h-4" />
         </button>
@@ -203,7 +207,7 @@ function JobCardTile({
         <button
           type="button"
           onClick={() => onOpenSnapshot(job.latest_snapshot!)}
-          className="mt-2.5 w-full flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#F3F0FF] hover:bg-[#EAE4FF] text-[#4330D4] text-[11px] font-semibold transition text-left"
+          className="mt-2.5 w-full flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#FDF2F8] hover:bg-[#EAE4FF] text-[#4330D4] text-[11px] font-semibold transition text-left"
           title="Open exact read-only resume snapshot sent for this job"
         >
           <FileText className="w-3.5 h-3.5 shrink-0" />
@@ -214,7 +218,7 @@ function JobCardTile({
       )}
 
       <div className="mt-2.5 pt-2 border-t border-[#ECE7E4] flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 text-[11px] text-slate-400 min-w-0">
+        <div className="flex items-center gap-2 text-[11px] text-slate-600 min-w-0">
           {job.date_applied ? (
             <span className="truncate">Applied {job.date_applied}</span>
           ) : job.date_posted ? (
@@ -230,7 +234,7 @@ function JobCardTile({
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label={`Open job posting for ${job.title}`}
-                className="text-slate-400 hover:text-[#5B45FF]"
+                className="text-slate-600 hover:text-[#BE185D]"
               >
                 <ExternalLink className="w-3 h-3" />
               </a>
@@ -243,7 +247,7 @@ function JobCardTile({
           aria-label={`Change stage for ${job.title}`}
           value={job.stage_id}
           onChange={(e) => onQuickStageChange(job.id, e.target.value)}
-          className="h-10 sm:h-7 max-w-[140px] sm:max-w-[118px] rounded-lg border border-[#ECE7E4] bg-[#FBF8F6] px-2 sm:px-1.5 text-xs sm:text-[11px] font-medium text-[#18152B] focus:outline-none focus:border-[#5B45FF]"
+          className="h-10 sm:h-7 max-w-[140px] sm:max-w-[118px] rounded-lg border border-[#ECE7E4] bg-[#FBF8F6] px-2 sm:px-1.5 text-xs sm:text-[11px] font-medium text-[#18152B] focus:outline-none focus:border-[#BE185D]"
         >
           {stages.map((s) => (
             <option key={s.id} value={s.id}>
@@ -288,7 +292,7 @@ function StageColumn({
       ref={setNodeRef}
       aria-label={`${stage.name} stage`}
       className={`snap-start w-[85vw] max-w-[320px] sm:w-[316px] shrink-0 flex flex-col rounded-2xl border transition ${
-        isOver ? "bg-[#F3F0FF]/70 border-[#5B45FF]/50" : "bg-[#F4F1EE]/80 border-[#ECE7E4]"
+        isOver ? "bg-[#FDF2F8]/70 border-[#BE185D]/50" : "bg-[#F4F1EE]/80 border-[#ECE7E4]"
       }`}
     >
       <div className="px-3.5 py-3 flex items-center justify-between gap-2 border-b border-[#ECE7E4]/80">
@@ -307,7 +311,7 @@ function StageColumn({
           onClick={() => onAddInStage(stage.id)}
           aria-label={`Add job to ${stage.name}`}
           title={`Add job to ${stage.name}`}
-          className="touch-target p-2 sm:p-1 rounded-lg text-slate-600 hover:bg-white hover:text-[#5B45FF] transition"
+          className="touch-target p-2 sm:p-1 rounded-lg text-slate-600 hover:bg-white hover:text-[#BE185D] transition"
         >
           <Plus className="w-4 h-4" />
         </button>
@@ -316,7 +320,7 @@ function StageColumn({
       <div className="p-2.5 space-y-2.5 flex-1 min-h-[140px]">
         <SortableContext items={jobs.map((j) => j.id)} strategy={verticalListSortingStrategy}>
           {jobs.length === 0 ? (
-            <div className="h-24 rounded-xl border border-dashed border-slate-300/80 flex items-center justify-center text-xs text-slate-400">
+            <div className="h-24 rounded-xl border border-dashed border-slate-300/80 flex items-center justify-center text-xs text-slate-600">
               Drop a job here
             </div>
           ) : (
@@ -376,9 +380,35 @@ export function JobTrackerBoard() {
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
-  // View & UI state
-  const [activeTab, setActiveTab] = useState<"board" | "resumes">("board");
-  const [filters, setFilters] = useState<BoardFilters>(DEFAULT_BOARD_FILTERS);
+  // View & UI state (synced with URL so refresh and Browser Back work cleanly)
+  const initialTrackerNav = useMemo(() => readJobTrackerNavStateFromUrl(), []);
+  const [activeTab, setActiveTab] = useState<"board" | "resumes">(initialTrackerNav.tab);
+  const [filters, setFilters] = useState<BoardFilters>(initialTrackerNav.filters);
+  const prevTabRef = useRef<"board" | "resumes">(activeTab);
+  const prevArchivedRef = useRef<boolean>(filters.showArchived);
+  const fromPopStateRef = useRef(false);
+
+  useEffect(() => {
+    const viewChanged =
+      prevTabRef.current !== activeTab || prevArchivedRef.current !== filters.showArchived;
+    const shouldPush = viewChanged && !fromPopStateRef.current;
+    fromPopStateRef.current = false;
+    prevTabRef.current = activeTab;
+    prevArchivedRef.current = filters.showArchived;
+    writeJobTrackerNavState({ tab: activeTab, filters }, { push: shouldPush });
+  }, [activeTab, filters]);
+
+  useEffect(() => {
+    const handlePopState = () => {
+      if (typeof window === "undefined" || window.location.pathname !== "/jobs") return;
+      const next = readJobTrackerNavStateFromUrl();
+      fromPopStateRef.current = true;
+      setActiveTab(next.tab);
+      setFilters(next.filters);
+    };
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, []);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [activeDragId, setActiveDragId] = useState<string | null>(null);
@@ -695,7 +725,7 @@ export function JobTrackerBoard() {
               onClick={() => setActiveTab("board")}
               className={`px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 ${
                 activeTab === "board"
-                  ? "bg-[#FFF0F5] text-[#F43F7A]"
+                  ? "bg-[#FDF2F8] text-[#BE185D]"
                   : "text-slate-600 hover:text-[#18152B] hover:bg-slate-50/70"
               }`}
             >
@@ -708,7 +738,7 @@ export function JobTrackerBoard() {
               onClick={() => setActiveTab("resumes")}
               className={`px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 ${
                 activeTab === "resumes"
-                  ? "bg-[#FFF0F5] text-[#F43F7A]"
+                  ? "bg-[#FDF2F8] text-[#BE185D]"
                   : "text-slate-600 hover:text-[#18152B] hover:bg-slate-50/70"
               }`}
             >
@@ -739,7 +769,7 @@ export function JobTrackerBoard() {
               type="button"
               size="sm"
               disabled={Boolean(user && (loading || orderedStages.length === 0))}
-              className="rounded-xl bg-[#F43F7A] hover:bg-[#e12e68] text-white gap-1.5"
+              className="rounded-xl bg-[#292524] hover:bg-[#1C1917] text-white gap-1.5"
               onClick={() => {
                 if (!user) {
                   promptSignIn("Sign in to add jobs and save your board.");
@@ -769,10 +799,10 @@ export function JobTrackerBoard() {
             {!user && (
               <div
                 data-testid="job-tracker-signin-banner"
-                className="bg-white rounded-2xl border border-[#F43F7A]/25 bg-linear-to-r from-[#FFF0F5]/80 to-white px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-xs"
+                className="bg-white rounded-2xl border border-[#BE185D]/25 bg-linear-to-r from-[#FDF2F8]/80 to-white px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-xs"
               >
                 <div className="flex items-center gap-3 min-w-0">
-                  <span className="w-9 h-9 rounded-xl bg-[#FFF0F5] text-[#F43F7A] flex items-center justify-center shrink-0">
+                  <span className="w-9 h-9 rounded-xl bg-[#FDF2F8] text-[#BE185D] flex items-center justify-center shrink-0">
                     <Briefcase className="w-4 h-4" />
                   </span>
                   <div className="min-w-0">
@@ -789,7 +819,7 @@ export function JobTrackerBoard() {
                   <Button
                     type="button"
                     size="sm"
-                    className="rounded-xl bg-[#F43F7A] hover:bg-[#e12e68] text-white px-4 text-xs"
+                    className="rounded-xl bg-[#292524] hover:bg-[#1C1917] text-white px-4 text-xs"
                     onClick={() => {
                       setAccountMode("login");
                       setAccountOpen(true);
@@ -842,7 +872,7 @@ export function JobTrackerBoard() {
                 <div className="bg-white rounded-2xl border border-[#ECE7E4] p-3 sm:p-3.5 space-y-2.5 shadow-xs">
                   <div className="flex flex-wrap items-center gap-2">
                     <div className="relative flex-1 min-w-[160px]">
-                      <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                      <Search className="w-4 h-4 text-slate-600 absolute left-3 top-1/2 -translate-y-1/2" />
                       <Input
                         aria-label="Search jobs"
                         placeholder="Search title, company, location, notes…"
@@ -858,7 +888,7 @@ export function JobTrackerBoard() {
                       onClick={() => setMobileFiltersOpen((v) => !v)}
                       className={`md:hidden touch-target inline-flex items-center gap-1.5 h-10 px-3 rounded-xl border text-xs font-semibold transition ${
                         mobileFiltersOpen || hasActiveFilters
-                          ? "bg-[#F3F0FF] text-[#5B45FF] border-[#5B45FF]/40"
+                          ? "bg-[#FDF2F8] text-[#BE185D] border-[#BE185D]/40"
                           : "bg-white text-[#18152B] border-input"
                       }`}
                     >
@@ -1122,7 +1152,7 @@ export function JobTrackerBoard() {
                               type="checkbox"
                               checked={selectedIds.has(job.id)}
                               onChange={() => toggleSelect(job.id)}
-                              className="mt-1 accent-[#5B45FF]"
+                              className="mt-1 accent-[#BE185D]"
                             />
                             <button
                               type="button"
@@ -1133,7 +1163,7 @@ export function JobTrackerBoard() {
                                 {job.title}
                               </div>
                               <div className="text-xs text-slate-600 truncate">{job.company}</div>
-                              <div className="text-[11px] text-slate-400 mt-1">
+                              <div className="text-[11px] text-slate-600 mt-1">
                                 Archived{" "}
                                 {job.archived_at
                                   ? new Date(job.archived_at).toLocaleDateString()
@@ -1177,14 +1207,14 @@ export function JobTrackerBoard() {
                                   block: "nearest",
                                 });
                               }}
-                              className="shrink-0 inline-flex items-center gap-1.5 h-9 px-3 rounded-full bg-white border border-[#ECE7E4] text-xs font-semibold text-[#18152B] active:bg-[#F3F0FF]"
+                              className="shrink-0 inline-flex items-center gap-1.5 h-9 px-3 rounded-full bg-white border border-[#ECE7E4] text-xs font-semibold text-[#18152B] active:bg-[#FDF2F8]"
                             >
                               <span
                                 className="w-2 h-2 rounded-full shrink-0"
                                 style={{ backgroundColor: stage.color }}
                               />
                               <span>{stage.name}</span>
-                              <span className="text-[11px] text-slate-500 tabular-nums">
+                              <span className="text-[11px] text-slate-600 tabular-nums">
                                 {count}
                               </span>
                             </button>
@@ -1243,7 +1273,7 @@ export function JobTrackerBoard() {
 
                       <DragOverlay>
                         {activeDragJob ? (
-                          <div className="w-[300px] rounded-2xl border-2 border-[#5B45FF] bg-white p-3.5 shadow-xl rotate-1">
+                          <div className="w-[300px] rounded-2xl border-2 border-[#BE185D] bg-white p-3.5 shadow-xl rotate-1">
                             <div className="text-sm font-bold text-[#18152B]">
                               {activeDragJob.title}
                             </div>

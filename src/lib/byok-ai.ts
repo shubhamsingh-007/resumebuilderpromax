@@ -516,7 +516,7 @@ export async function callByokAI({
   } else if (config.provider === "openrouter") {
     endpoint = "https://openrouter.ai/api/v1/chat/completions";
     headers["Authorization"] = `Bearer ${apiKey}`;
-    headers["X-Title"] = "ResumeFlow";
+    headers["X-Title"] = "Resume Typeset";
   } else if (config.provider === "cloudflare") {
     if (config.baseUrl.trim()) {
       endpoint = buildChatCompletionsUrl(config.baseUrl.trim());

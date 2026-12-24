@@ -27,7 +27,7 @@ export function DownloadMenu({ onDownloadPdf, onDownloadDocx }: DownloadMenuProp
           onDownloadPdf();
         }}
         data-testid="download-pdf-primary"
-        className="pl-4 pr-3 py-2 rounded-l-xl bg-[#18152B] hover:bg-[#272245] text-white text-sm font-semibold flex items-center gap-2 shadow-sm transition cursor-pointer"
+        className="pl-4 pr-3 py-2 rounded-l-xl bg-[#292524] hover:bg-[#1C1917] text-white text-sm font-semibold flex items-center gap-2 shadow-sm transition cursor-pointer"
       >
         <span className="hidden lg:inline">Download</span>
         <Download className="w-4 h-4" />
@@ -40,7 +40,7 @@ export function DownloadMenu({ onDownloadPdf, onDownloadDocx }: DownloadMenuProp
         aria-label="More download formats"
         data-testid="download-menu-chevron"
         onClick={() => setOpen((o) => !o)}
-        className="px-2 py-2 rounded-r-xl bg-[#18152B] hover:bg-[#272245] border-l border-white/15 text-white flex items-center justify-center shadow-sm transition cursor-pointer"
+        className="px-2 py-2 rounded-r-xl bg-[#292524] hover:bg-[#1C1917] border-l border-white/15 text-white flex items-center justify-center shadow-sm transition cursor-pointer"
       >
         <ChevronDown className={`w-3.5 h-3.5 transition-transform ${open ? "rotate-180" : ""}`} />
       </button>
@@ -59,12 +59,12 @@ export function DownloadMenu({ onDownloadPdf, onDownloadDocx }: DownloadMenuProp
               onDownloadPdf();
             }}
             data-testid="download-opt-pdf"
-            className="w-full text-left px-3 py-2.5 rounded-xl hover:bg-[#F3F0FF] flex items-start gap-2.5 transition cursor-pointer"
+            className="w-full text-left px-3 py-2.5 rounded-xl hover:bg-[#FDF2F8] flex items-start gap-2.5 transition cursor-pointer"
           >
-            <Download className="w-4 h-4 text-[#5B45FF] shrink-0 mt-0.5" />
+            <Download className="w-4 h-4 text-[#BE185D] shrink-0 mt-0.5" />
             <div>
               <div className="text-xs font-bold text-[#18152B]">Download as PDF</div>
-              <div className="text-[11px] text-slate-500">Save as PDF via print dialog</div>
+              <div className="text-[11px] text-slate-600">Save as PDF via print dialog</div>
             </div>
           </button>
 
@@ -76,12 +76,12 @@ export function DownloadMenu({ onDownloadPdf, onDownloadDocx }: DownloadMenuProp
               onDownloadDocx();
             }}
             data-testid="download-opt-docx"
-            className="w-full text-left px-3 py-2.5 rounded-xl hover:bg-[#F3F0FF] flex items-start gap-2.5 transition cursor-pointer"
+            className="w-full text-left px-3 py-2.5 rounded-xl hover:bg-[#FDF2F8] flex items-start gap-2.5 transition cursor-pointer"
           >
             <FileText className="w-4 h-4 text-[#2563EB] shrink-0 mt-0.5" />
             <div>
               <div className="text-xs font-bold text-[#18152B]">Download as Word (.docx)</div>
-              <div className="text-[11px] text-slate-500">Editable, ATS-safe Word file</div>
+              <div className="text-[11px] text-slate-600">Editable, ATS-safe Word file</div>
             </div>
           </button>
         </div>

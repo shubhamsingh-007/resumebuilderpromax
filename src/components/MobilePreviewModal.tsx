@@ -232,7 +232,7 @@ export function MobilePreviewModal({
               }}
               aria-label="Switch template"
               title="Switch template"
-              className="touch-target inline-flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-card text-foreground hover:bg-muted transition-colors cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#5B45FF]"
+              className="touch-target inline-flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-card text-foreground hover:bg-muted transition-colors cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#BE185D]"
             >
               <Palette className="h-4 w-4" />
             </button>
@@ -241,7 +241,7 @@ export function MobilePreviewModal({
           <button
             type="button"
             onClick={onDownload}
-            className="touch-target inline-flex h-11 items-center justify-center gap-1.5 rounded-xl bg-[#18152B] dark:bg-primary px-3.5 text-xs font-semibold text-white dark:text-primary-foreground hover:opacity-95 transition cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#5B45FF]"
+            className="touch-target inline-flex h-11 items-center justify-center gap-1.5 rounded-xl bg-[#18152B] dark:bg-primary px-3.5 text-xs font-semibold text-white dark:text-primary-foreground hover:opacity-95 transition cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#BE185D]"
           >
             <Download className="h-4 w-4" />
             <span>Download</span>
@@ -251,7 +251,7 @@ export function MobilePreviewModal({
             type="button"
             onClick={() => onOpenChange(false)}
             aria-label="Close preview"
-            className="touch-target inline-flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-card text-foreground hover:bg-muted transition-colors cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#5B45FF]"
+            className="touch-target inline-flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-card text-foreground hover:bg-muted transition-colors cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#BE185D]"
           >
             <X className="h-5 w-5" />
           </button>

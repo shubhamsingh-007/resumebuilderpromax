@@ -66,7 +66,7 @@ interface LayoutEditorProps<T extends LayoutEditorSection> {
 // ---------------------------------------------------------------------------
 
 function ColumnsTileGraphic({ mode, active }: { mode: ColumnMode; active: boolean }) {
-  const fill = active ? "bg-[#5B45FF]" : "bg-[#C2C0CC]";
+  const fill = active ? "bg-[#BE185D]" : "bg-[#C2C0CC]";
   if (mode === "one") {
     return (
       <div className="w-10 h-6 flex flex-col justify-between py-0.5">
@@ -116,7 +116,7 @@ function HeaderPositionTile({
   active: boolean;
   onClick: () => void;
 }) {
-  const fill = active ? "bg-[#5B45FF]" : "bg-[#C2C0CC]";
+  const fill = active ? "bg-[#BE185D]" : "bg-[#C2C0CC]";
   const label = position === "top" ? "Top" : position === "left" ? "Left" : "Right";
   return (
     <button
@@ -131,7 +131,7 @@ function HeaderPositionTile({
           position === "top" ? "flex-col" : position === "right" ? "flex-row-reverse" : "flex-row"
         } ${
           active
-            ? "border-[#5B45FF] ring-2 ring-[#5B45FF]/15"
+            ? "border-[#BE185D] ring-2 ring-[#BE185D]/15"
             : "border-slate-200 group-hover:border-slate-300"
         }`}
       >
@@ -186,7 +186,7 @@ function PillContent<T extends LayoutEditorSection>({
           {...dragHandleProps}
           aria-label="Reorder page break"
           title="Drag to move page break"
-          className="p-1 text-slate-400 cursor-grab active:cursor-grabbing touch-none hover:text-[#5B45FF] rounded-md focus:outline-hidden focus:ring-2 focus:ring-[#5B45FF]"
+          className="p-1 text-slate-600 cursor-grab active:cursor-grabbing touch-none hover:text-[#BE185D] rounded-md focus:outline-hidden focus:ring-2 focus:ring-[#BE185D]"
         >
           <GripVertical className="w-3.5 h-3.5" />
         </button>
@@ -202,7 +202,7 @@ function PillContent<T extends LayoutEditorSection>({
           }}
           aria-label={`Remove page break under ${section.title}`}
           title="Remove page break"
-          className="p-1 shrink-0 rounded-md text-slate-400 hover:bg-white hover:text-[#18152B]"
+          className="p-1 shrink-0 rounded-md text-slate-600 hover:bg-white hover:text-[#18152B]"
         >
           <X className="w-3.5 h-3.5" />
         </button>
@@ -218,7 +218,7 @@ function PillContent<T extends LayoutEditorSection>({
         {...dragHandleProps}
         aria-label={`Reorder ${section.title}`}
         title="Hold and drag, or press Space and use arrow keys"
-        className="p-1 text-slate-400 cursor-grab active:cursor-grabbing touch-none hover:text-[#5B45FF] rounded-md focus:outline-hidden focus:ring-2 focus:ring-[#5B45FF]"
+        className="p-1 text-slate-600 cursor-grab active:cursor-grabbing touch-none hover:text-[#BE185D] rounded-md focus:outline-hidden focus:ring-2 focus:ring-[#BE185D]"
       >
         <GripVertical className="w-3.5 h-3.5" />
       </button>
@@ -260,7 +260,7 @@ function SortablePill<T extends LayoutEditorSection>({
         isBreak
           ? "border border-dashed border-slate-300 bg-white"
           : "bg-[#F3F2F7] hover:bg-[#ECEAF3]"
-      } ${isDragging ? "opacity-35 ring-1 ring-[#5B45FF]" : ""}`}
+      } ${isDragging ? "opacity-35 ring-1 ring-[#BE185D]" : ""}`}
     >
       <PillContent
         row={row}
@@ -289,12 +289,12 @@ function DroppableColumnContainer({
       ref={setNodeRef}
       data-testid={`drop-${id}`}
       className={`space-y-1.5 min-h-[60px] rounded-xl transition ${
-        isOver ? "bg-[#F3F0FF]/70 ring-2 ring-[#5B45FF]/40 p-1 -m-1" : ""
+        isOver ? "bg-[#FDF2F8]/70 ring-2 ring-[#BE185D]/40 p-1 -m-1" : ""
       }`}
     >
       {children}
       {isEmpty && (
-        <div className="h-9 rounded-xl border border-dashed border-slate-300 bg-white/60 flex items-center justify-center text-[11px] text-slate-400">
+        <div className="h-9 rounded-xl border border-dashed border-slate-300 bg-white/60 flex items-center justify-center text-[11px] text-slate-600">
           Drop here
         </div>
       )}
@@ -318,7 +318,7 @@ function MixEmptyDropSlot({
       data-testid={`mix-slot-${id}`}
       className={`${fullWidth ? "col-span-2 h-6" : "h-9"} rounded-xl border border-dashed transition flex items-center justify-center text-[10px] font-medium ${
         isOver
-          ? "border-[#5B45FF] bg-[#F3F0FF] text-[#5B45FF]"
+          ? "border-[#BE185D] bg-[#FDF2F8] text-[#BE185D]"
           : "border-slate-300/90 bg-white/70 text-transparent hover:border-slate-400"
       }`}
     >
@@ -503,7 +503,7 @@ export function LayoutEditor<T extends LayoutEditorSection>({
                 <div
                   className={`w-full py-3 rounded-xl border-2 flex items-center justify-center transition ${
                     active
-                      ? "border-[#5B45FF] bg-[#F3F0FF]"
+                      ? "border-[#BE185D] bg-[#FDF2F8]"
                       : "border-slate-200 bg-white group-hover:border-slate-300"
                   }`}
                 >
@@ -790,7 +790,7 @@ export function LayoutEditor<T extends LayoutEditorSection>({
             ? createPortal(
                 <DragOverlay zIndex={1000}>
                   {activeRow && activeSection ? (
-                    <div className="flex items-center gap-1 pl-1.5 pr-2.5 py-2 rounded-xl text-xs bg-white shadow-lg ring-2 ring-[#5B45FF] cursor-grabbing">
+                    <div className="flex items-center gap-1 pl-1.5 pr-2.5 py-2 rounded-xl text-xs bg-white shadow-lg ring-2 ring-[#BE185D] cursor-grabbing">
                       <PillContent
                         row={activeRow}
                         section={activeSection}
@@ -809,7 +809,7 @@ export function LayoutEditor<T extends LayoutEditorSection>({
         <button
           type="button"
           onClick={onAddBreak}
-          className="w-full mt-2.5 py-2 rounded-xl border border-dashed border-slate-300 text-xs font-semibold text-slate-600 hover:border-[#5B45FF] hover:text-[#5B45FF] flex items-center justify-center gap-1.5 transition"
+          className="w-full mt-2.5 py-2 rounded-xl border border-dashed border-slate-300 text-xs font-semibold text-slate-600 hover:border-[#BE185D] hover:text-[#BE185D] flex items-center justify-center gap-1.5 transition"
         >
           <Plus className="w-3.5 h-3.5" />
           Add page break
@@ -826,7 +826,7 @@ export function LayoutEditor<T extends LayoutEditorSection>({
               onClick={() => onChangeLeftWidth(DEFAULT_LEFT_WIDTH)}
               disabled={layout.leftWidth === DEFAULT_LEFT_WIDTH}
               data-testid="reset-column-width"
-              className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500 hover:text-[#5B45FF] disabled:opacity-40 disabled:hover:text-slate-500 transition"
+              className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-600 hover:text-[#BE185D] disabled:opacity-40 disabled:hover:text-slate-600 transition"
               title="Reset columns to 50% / 50%"
             >
               <RotateCcw className="w-3 h-3" />
@@ -847,7 +847,7 @@ export function LayoutEditor<T extends LayoutEditorSection>({
                 disabled={layout.leftWidth >= MAX_LEFT_WIDTH}
                 aria-label="Increase left column width by 1%"
                 data-testid="inc-left-width"
-                className="w-full py-2 rounded-xl border border-slate-300 bg-white hover:border-[#5B45FF] hover:bg-[#F3F0FF]/50 disabled:opacity-40 disabled:hover:border-slate-300 disabled:hover:bg-white text-[#18152B] flex items-center justify-center transition"
+                className="w-full py-2 rounded-xl border border-slate-300 bg-white hover:border-[#BE185D] hover:bg-[#FDF2F8]/50 disabled:opacity-40 disabled:hover:border-slate-300 disabled:hover:bg-white text-[#18152B] flex items-center justify-center transition"
               >
                 <Plus className="w-4 h-4" />
               </button>
@@ -865,7 +865,7 @@ export function LayoutEditor<T extends LayoutEditorSection>({
                 disabled={layout.leftWidth <= MIN_LEFT_WIDTH}
                 aria-label="Increase right column width by 1%"
                 data-testid="inc-right-width"
-                className="w-full py-2 rounded-xl border border-slate-300 bg-white hover:border-[#5B45FF] hover:bg-[#F3F0FF]/50 disabled:opacity-40 disabled:hover:border-slate-300 disabled:hover:bg-white text-[#18152B] flex items-center justify-center transition"
+                className="w-full py-2 rounded-xl border border-slate-300 bg-white hover:border-[#BE185D] hover:bg-[#FDF2F8]/50 disabled:opacity-40 disabled:hover:border-slate-300 disabled:hover:bg-white text-[#18152B] flex items-center justify-center transition"
               >
                 <Plus className="w-4 h-4" />
               </button>

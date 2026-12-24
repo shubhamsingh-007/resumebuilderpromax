@@ -82,11 +82,13 @@ import {
   ArrowDown,
 } from "lucide-react";
 import { Link } from "@tanstack/react-router";
+import { useModalHistory } from "@/hooks/use-modal-history";
 import { useResumeAccount } from "@/hooks/use-resume-account";
 import { AccountButton, AccountDialog, ACCOUNT_STATUS_TEXT } from "@/components/ResumeAccount";
 import { ConflictDialog, ResumeSyncBadge, SyncStatus } from "@/components/ResumeSync";
 import { RESUME_AI_MAX_PROMPT_CHARS } from "@/lib/resume-ai";
 import {
+  BYOK_STORAGE_KEY,
   IMPORT_RESUME_AI_SYSTEM_PROMPT,
   callByokAI,
   defaultByokConfig,
@@ -157,7 +159,12 @@ import { MonthPicker } from "@/components/ui/date-pickers";
 import { NAME_FONTS, ensureFontLoaded, fontStack } from "@/lib/resume-fonts";
 import { normalizeHeadingStyle } from "@/lib/section-heading-styles";
 import { normalizeHeaderConfig } from "@/lib/header-style";
-import { readStudioNavState, writeStudioNavState, type StudioView } from "@/lib/studio-nav-state";
+import {
+  readStudioNavState,
+  readStudioNavStateFromUrl,
+  writeStudioNavState,
+  type StudioView,
+} from "@/lib/studio-nav-state";
 import { DATE_FORMAT_OPTIONS, formatDateRange } from "@/lib/resume-dates";
 import { useClickOutside } from "@/hooks/use-click-outside";
 import { FontPicker } from "@/components/FontPicker";
@@ -1232,7 +1239,7 @@ function SortableSubheadingRow({
       style={{ transform: CSS.Transform.toString(transform), transition }}
       className={`grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 px-3 py-3 rounded-xl border bg-white ${
         isDragging
-          ? "z-10 relative border-[#5B45FF] shadow-lg"
+          ? "z-10 relative border-[#BE185D] shadow-lg"
           : visible
             ? "border-slate-200/80"
             : "border-slate-200/80 opacity-60"
@@ -1255,7 +1262,7 @@ function SortableSubheadingRow({
             onMove(event.key === "ArrowUp" ? -1 : 1);
           }
         }}
-        className="p-1.5 -ml-1 text-slate-400 cursor-grab active:cursor-grabbing touch-none hover:text-[#5B45FF] disabled:cursor-default disabled:opacity-40"
+        className="p-1.5 -ml-1 text-slate-600 cursor-grab active:cursor-grabbing touch-none hover:text-[#BE185D] disabled:cursor-default disabled:opacity-40"
       >
         <GripVertical className="w-4 h-4" />
       </button>
@@ -1263,11 +1270,11 @@ function SortableSubheadingRow({
         type="button"
         onClick={onOpen}
         aria-label={`Edit ${label}`}
-        className="min-w-0 text-left py-1 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-[#5B45FF]"
+        className="min-w-0 text-left py-1 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-[#BE185D]"
       >
         <span className="block text-sm font-semibold text-[#18152B] wrap-break-word">{label}</span>
         {description && (
-          <span className="text-xs text-slate-500 mt-1 line-clamp-2 wrap-break-word">
+          <span className="text-xs text-slate-600 mt-1 line-clamp-2 wrap-break-word">
             {description}
           </span>
         )}
@@ -1277,7 +1284,7 @@ function SortableSubheadingRow({
         onClick={onToggle}
         aria-label={visibilityLabel}
         title={visibilityLabel}
-        className="p-2 rounded-lg text-slate-500 hover:bg-[#F3F0FF] hover:text-[#5B45FF]"
+        className="p-2 rounded-lg text-slate-600 hover:bg-[#FDF2F8] hover:text-[#BE185D]"
       >
         {visible ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
       </button>
@@ -1391,7 +1398,7 @@ class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoundarySta
             </div>
             <h1 className="text-xl font-extrabold text-[#18152B]">Something went wrong</h1>
             <p className="text-xs text-slate-600 leading-relaxed">
-              ResumeFlow encountered an unexpected error. You can reset your saved local data to
+              Resume Typeset encountered an unexpected error. You can reset your saved local data to
               recover immediately.
             </p>
             <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-left text-[11px] font-mono text-rose-700 break-words">
@@ -1399,7 +1406,7 @@ class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoundarySta
             </div>
             <button
               onClick={this.handleReset}
-              className="w-full py-2.5 rounded-xl bg-[#F43F7A] hover:bg-[#e12e68] text-white text-sm font-bold shadow-sm transition"
+              className="w-full py-2.5 rounded-xl bg-[#292524] hover:bg-[#1C1917] text-white text-sm font-bold shadow-sm transition"
             >
               Reset Saved Data & Reload
             </button>
@@ -2292,7 +2299,7 @@ export function ResumePreview({
                       <span className={soft}>{name}</span>
                       {level && (
                         <span
-                          className={`text-[0.88em] shrink-0 ${inverted ? "text-white/70" : "text-slate-500"}`}
+                          className={`text-[0.88em] shrink-0 ${inverted ? "text-white/70" : "text-slate-600"}`}
                         >
                           {level}
                         </span>
@@ -3043,7 +3050,7 @@ export function ResumePreview({
                   right: `${c.spacing.marginX}mm`,
                   fontSize: `${Math.max(7.5, basePt - 1.5)}pt`,
                 }}
-                className="flex items-center justify-between text-slate-400 border-t border-slate-100 pt-1.5"
+                className="flex items-center justify-between text-slate-600 border-t border-slate-100 pt-1.5"
               >
                 <span>{c.footer.customText}</span>
                 {c.footer.showPageNumbers && <span>Page {pageIndex + 1}</span>}
@@ -3092,13 +3099,43 @@ function ResumeFlowStudio() {
     () => initialNav.customizeNav || "document",
   );
 
+  const prevViewRef = useRef<StudioView>(view);
+  const fromPopStateRef = useRef(false);
+
   useEffect(() => {
-    writeStudioNavState({
-      view,
-      activeId: activeId || null,
-      customizeNav: activeCustomizeNav || null,
-    });
+    const crossedOverviewBoundary = (prevViewRef.current === "overview") !== (view === "overview");
+    const shouldPush = crossedOverviewBoundary && !fromPopStateRef.current;
+    fromPopStateRef.current = false;
+    prevViewRef.current = view;
+    writeStudioNavState(
+      {
+        view,
+        activeId: activeId || null,
+        customizeNav: activeCustomizeNav || null,
+      },
+      { push: shouldPush },
+    );
   }, [view, activeId, activeCustomizeNav]);
+
+  useEffect(() => {
+    const handlePopState = () => {
+      if (typeof window === "undefined" || window.location.pathname !== "/") return;
+      const next = readStudioNavStateFromUrl(resumesRef.current.map((r) => r.id).filter(Boolean));
+      fromPopStateRef.current = true;
+      setView(next.view);
+      if (next.view === "overview") {
+        setEditingSectionId(null);
+      }
+      if (next.activeId) {
+        setActiveId(next.activeId);
+      }
+      if (next.customizeNav) {
+        setActiveCustomizeNav(next.customizeNav);
+      }
+    };
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, []);
   const [fontPreview, setFontPreview] = useState<FontPreviewState | null>(null);
   const [sectionCustomOpen, setSectionCustomOpen] = useState(true);
   const subheadingSensors = useSensors(
@@ -3241,7 +3278,12 @@ function ResumeFlowStudio() {
   }, []);
 
   const storageWarnedRef = useRef(false);
+  const skipNextPersistRef = useRef(false);
   useEffect(() => {
+    if (skipNextPersistRef.current) {
+      skipNextPersistRef.current = false;
+      return;
+    }
     const result = persistResumesToStorage(STORAGE_KEY, resumes);
     if (result.ok) {
       storageWarnedRef.current = false;
@@ -3253,6 +3295,40 @@ function ResumeFlowStudio() {
       showToast(STORAGE_QUOTA_WARNING_MESSAGE);
     }
   }, [resumes, showToast]);
+
+  // Cross-tab real-time sync for localStorage resumes and BYOK settings
+  const byokOpenRef = useRef(byokOpen);
+  byokOpenRef.current = byokOpen;
+  useEffect(() => {
+    const handleStorage = (event: StorageEvent) => {
+      if (event.storageArea !== localStorage) return;
+      if (event.key === STORAGE_KEY && event.newValue) {
+        try {
+          const parsed: unknown = JSON.parse(event.newValue);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            const normalized = parsed.map((item) => deepMergeResume(item));
+            if (JSON.stringify(normalized) !== JSON.stringify(resumesRef.current)) {
+              skipNextPersistRef.current = true;
+              setResumes(normalized);
+              setActiveId((prev) =>
+                normalized.some((r) => r.id === prev) ? prev : (normalized[0]?.id ?? prev),
+              );
+            }
+          }
+        } catch {
+          // Ignore malformed storage payload from another tab
+        }
+      } else if (event.key === BYOK_STORAGE_KEY) {
+        const nextByok = loadByokConfig();
+        setByokConfig(nextByok);
+        if (!byokOpenRef.current) {
+          setByokDraft(nextByok);
+        }
+      }
+    };
+    window.addEventListener("storage", handleStorage);
+    return () => window.removeEventListener("storage", handleStorage);
+  }, []);
 
   const handleDownloadDocx = useCallback(() => {
     try {
@@ -3300,7 +3376,26 @@ function ResumeFlowStudio() {
   resumesRef.current = resumes;
   const onlyPlaceholder =
     resumes.length === 1 && Boolean(resumes[0] && isUntouchedBlank(resumes[0]));
-  const startShown = startOpen || (onlyPlaceholder && account.status !== "loading");
+  const wasStartShownRef = useRef(false);
+  const startShown =
+    startOpen || (onlyPlaceholder && (account.status !== "loading" || wasStartShownRef.current));
+  wasStartShownRef.current = startShown;
+
+  // Warn before closing or reloading while cloud resume sync is in flight or failing
+  useEffect(() => {
+    const hasUnsavedCloudWork =
+      account.status === "saving" ||
+      account.status === "pending" ||
+      account.status === "error" ||
+      account.status === "offline";
+    if (!hasUnsavedCloudWork) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [account.status]);
 
   // Puts a resume the person just made at the front, replacing the first-visit placeholder.
   // Works from the list as it is now, so resumes loaded or edited meanwhile are kept.
@@ -3694,7 +3789,7 @@ function ResumeFlowStudio() {
         const rawText = typeof ev.target?.result === "string" ? ev.target.result : "";
         const parsed: unknown = JSON.parse(rawText);
         if (!isValidResumeJson(parsed)) {
-          showToast("That file does not look like a valid ResumeFlow JSON backup.");
+          showToast("That file does not look like a valid Resume Typeset JSON backup.");
           return;
         }
         const imported = deepMergeResume({
@@ -4249,6 +4344,47 @@ function ResumeFlowStudio() {
     return () => ro.disconnect();
   }, [isDesktop, view, isAutoFit, computeFitZoom]);
 
+  // Integrate nested editor sub-views and overlays with Browser Back
+  useModalHistory(
+    view === "content" && editingSectionId !== null,
+    () => setEditingSectionId(null),
+    "studio-section",
+  );
+  useModalHistory(
+    view === "content" && editingSectionId !== null && editingSubheadingId !== null,
+    () => closeCurrentEditor(),
+    "studio-subheading",
+  );
+  useModalHistory(
+    view === "content" && editingSectionId !== null && headingEditorOpen,
+    () => setHeadingEditorOpen(false),
+    "studio-heading",
+  );
+  useModalHistory(
+    view === "ai" && aiHubScreen === "tool",
+    () => setAiHubScreen("home"),
+    "studio-ai-tool",
+  );
+  useModalHistory(
+    startOpen && !onlyPlaceholder,
+    () => setStartOpen(false),
+    "studio-start-screen",
+  );
+  useModalHistory(
+    isDesktop && desktopLightboxOpen,
+    () => setDesktopLightboxOpen(false),
+    "desktop-lightbox",
+  );
+  useModalHistory(
+    byokOpen,
+    () => {
+      setByokDraft(byokConfig);
+      setByokTestStatus(null);
+      setByokOpen(false);
+    },
+    "byok-settings",
+  );
+
   useEffect(() => {
     if (!desktopLightboxOpen) return;
     const updateLightboxZoom = () => {
@@ -4442,7 +4578,7 @@ function ResumeFlowStudio() {
               onClick={() => setView("content")}
               className={`px-3.5 py-2 rounded-xl text-sm font-semibold transition flex items-center gap-2 ${
                 view === "content"
-                  ? "bg-[#FFF0F5] text-[#F43F7A]"
+                  ? "bg-[#FDF2F8] text-[#BE185D]"
                   : "text-slate-600 hover:text-[#18152B] hover:bg-slate-100/70"
               }`}
             >
@@ -4454,7 +4590,7 @@ function ResumeFlowStudio() {
               onClick={() => setView("customize")}
               className={`px-3.5 py-2 rounded-xl text-sm font-semibold transition flex items-center gap-2 ${
                 view === "customize"
-                  ? "bg-[#FFF0F5] text-[#F43F7A]"
+                  ? "bg-[#FDF2F8] text-[#BE185D]"
                   : "text-slate-600 hover:text-[#18152B] hover:bg-slate-100/70"
               }`}
             >
@@ -4466,7 +4602,7 @@ function ResumeFlowStudio() {
               onClick={() => setView("ai")}
               className={`px-3.5 py-2 rounded-xl text-sm font-semibold transition flex items-center gap-2 ${
                 view === "ai"
-                  ? "bg-[#FFF0F5] text-[#F43F7A]"
+                  ? "bg-[#FDF2F8] text-[#BE185D]"
                   : "text-slate-600 hover:text-[#18152B] hover:bg-slate-100/70"
               }`}
             >
@@ -4494,12 +4630,12 @@ function ResumeFlowStudio() {
                 className="px-3.5 py-2 rounded-xl bg-[#F3F2F7] hover:bg-[#EAE8F2] text-sm font-medium text-[#18152B] flex items-center gap-2 w-full max-w-[170px] sm:max-w-[210px] transition"
               >
                 <span className="truncate">{activeResume.name}</span>
-                <ChevronDown className="w-4 h-4 shrink-0 text-slate-500" />
+                <ChevronDown className="w-4 h-4 shrink-0 text-slate-600" />
               </button>
 
               {resumeMenuOpen && (
                 <div className="absolute right-0 mt-2 w-64 bg-white rounded-2xl shadow-xl border border-[#ECE7E4] p-2 z-50">
-                  <div className="px-2.5 py-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                  <div className="px-2.5 py-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-600">
                     Your Resumes
                   </div>
                   <div className="max-h-56 overflow-y-auto space-y-1">
@@ -4513,7 +4649,7 @@ function ResumeFlowStudio() {
                         }}
                         className={`flex items-center justify-between px-2.5 py-2 rounded-xl text-sm cursor-pointer transition ${
                           r.id === activeResume.id
-                            ? "bg-[#F3F0FF] text-[#5B45FF] font-semibold"
+                            ? "bg-[#FDF2F8] text-[#BE185D] font-semibold"
                             : "hover:bg-slate-50 text-slate-700"
                         }`}
                       >
@@ -4538,7 +4674,7 @@ function ResumeFlowStudio() {
                         setResumeMenuOpen(false);
                         createNewResume();
                       }}
-                      className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-semibold text-[#5B45FF] hover:bg-[#F3F0FF] flex items-center gap-2"
+                      className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-semibold text-[#BE185D] hover:bg-[#FDF2F8] flex items-center gap-2"
                     >
                       <Plus className="w-3.5 h-3.5" /> Create New Resume
                     </button>
@@ -4567,13 +4703,13 @@ function ResumeFlowStudio() {
                     onClick={() => duplicateResume(activeResume.id)}
                     className="w-full text-left px-3 py-2 rounded-xl hover:bg-slate-50 flex items-center gap-2.5 text-slate-700"
                   >
-                    <Copy className="w-4 h-4 text-slate-400" /> Duplicate Resume
+                    <Copy className="w-4 h-4 text-slate-600" /> Duplicate Resume
                   </button>
                   <button
                     onClick={exportJSON}
                     className="w-full text-left px-3 py-2 rounded-xl hover:bg-slate-50 flex items-center gap-2.5 text-slate-700"
                   >
-                    <FileDown className="w-4 h-4 text-slate-400" /> Export JSON Backup
+                    <FileDown className="w-4 h-4 text-slate-600" /> Export JSON Backup
                   </button>
                   <button
                     onClick={() => {
@@ -4582,7 +4718,7 @@ function ResumeFlowStudio() {
                     }}
                     className="w-full text-left px-3 py-2 rounded-xl hover:bg-slate-50 flex items-center gap-2.5 text-slate-700"
                   >
-                    <Upload className="w-4 h-4 text-slate-400" /> Import JSON
+                    <Upload className="w-4 h-4 text-slate-600" /> Import JSON
                   </button>
                   <div className="my-1 border-t border-slate-100" />
                   <button
@@ -4648,7 +4784,7 @@ function ResumeFlowStudio() {
                   </h1>
                   {account.user ? (
                     <p
-                      className="text-sm sm:text-base text-slate-500 mt-1.5"
+                      className="text-sm sm:text-base text-slate-600 mt-1.5"
                       data-testid="account-note"
                     >
                       Signed in as {account.user.name || account.user.email}.{" "}
@@ -4656,7 +4792,7 @@ function ResumeFlowStudio() {
                     </p>
                   ) : (
                     <p
-                      className="text-sm sm:text-base text-slate-500 mt-1.5"
+                      className="text-sm sm:text-base text-slate-600 mt-1.5"
                       data-testid="account-note"
                     >
                       These resumes are stored only in this browser.{" "}
@@ -4666,7 +4802,7 @@ function ResumeFlowStudio() {
                           setAccountMode("login");
                           setAccountOpen(true);
                         }}
-                        className="font-semibold text-[#18152B] underline underline-offset-4 hover:text-[#F43F7A] transition"
+                        className="font-semibold text-[#18152B] underline underline-offset-4 hover:text-[#BE185D] transition"
                       >
                         Log in to save them to your account
                       </button>
@@ -4690,7 +4826,7 @@ function ResumeFlowStudio() {
                   <button
                     type="button"
                     onClick={createNewResume}
-                    className="aspect-[210/297] w-full rounded-xl border-2 border-dashed border-[#B7B0C0] bg-transparent hover:border-[#18152B] hover:bg-white/60 transition flex flex-col items-center justify-center gap-2 text-[#6B6478] hover:text-[#18152B] cursor-pointer focus:outline-hidden focus-visible:ring-2 focus-visible:ring-[#5B45FF]"
+                    className="aspect-[210/297] w-full rounded-xl border-2 border-dashed border-[#B7B0C0] bg-transparent hover:border-[#18152B] hover:bg-white/60 transition flex flex-col items-center justify-center gap-2 text-[#6B6478] hover:text-[#18152B] cursor-pointer focus:outline-hidden focus-visible:ring-2 focus-visible:ring-[#BE185D]"
                   >
                     <Plus className="w-6 h-6" />
                     <span className="text-sm font-bold">New resume</span>
@@ -4708,7 +4844,7 @@ function ResumeFlowStudio() {
                         setView("content");
                       }}
                       aria-label={`Open ${r.name}`}
-                      className="relative block w-full overflow-hidden rounded-xl border border-[#E5E0DA] bg-white shadow-xs transition group-hover:-translate-y-0.5 group-hover:border-[#5B45FF]/50 group-hover:shadow-lg focus:outline-hidden focus-visible:ring-2 focus-visible:ring-[#5B45FF] text-left"
+                      className="relative block w-full overflow-hidden rounded-xl border border-[#E5E0DA] bg-white shadow-xs transition group-hover:-translate-y-0.5 group-hover:border-[#BE185D]/50 group-hover:shadow-lg focus:outline-hidden focus-visible:ring-2 focus-visible:ring-[#BE185D] text-left"
                     >
                       <ScaledPage>
                         <ResumePreview resume={r} zoom={1} printable={false} />
@@ -4724,11 +4860,11 @@ function ResumeFlowStudio() {
                             setHistory({ past: [], future: [] });
                             setView("content");
                           }}
-                          className="block max-w-full truncate text-left text-base font-bold text-[#18152B] hover:text-[#5B45FF] transition"
+                          className="block max-w-full truncate text-left text-base font-bold text-[#18152B] hover:text-[#BE185D] transition"
                         >
                           {r.name}
                         </button>
-                        <p className="text-xs text-slate-500 mt-0.5">
+                        <p className="text-xs text-slate-600 mt-0.5">
                           edited {formatRelativeTime(r.updatedAt)} ·{" "}
                           {r.customize.document.pageFormat}
                         </p>
@@ -4778,7 +4914,7 @@ function ResumeFlowStudio() {
                               }}
                               className="w-full px-3.5 py-2 text-left text-xs font-semibold text-[#18152B] hover:bg-slate-50 flex items-center gap-2"
                             >
-                              <FileText className="w-3.5 h-3.5 text-slate-500" /> Open editor
+                              <FileText className="w-3.5 h-3.5 text-slate-600" /> Open editor
                             </button>
                             <button
                               type="button"
@@ -4790,7 +4926,7 @@ function ResumeFlowStudio() {
                               }}
                               className="w-full px-3.5 py-2 text-left text-xs font-semibold text-[#18152B] hover:bg-slate-50 flex items-center gap-2"
                             >
-                              <Edit3 className="w-3.5 h-3.5 text-slate-500" /> Rename
+                              <Edit3 className="w-3.5 h-3.5 text-slate-600" /> Rename
                             </button>
                             <button
                               type="button"
@@ -4801,7 +4937,7 @@ function ResumeFlowStudio() {
                               }}
                               className="w-full px-3.5 py-2 text-left text-xs font-semibold text-[#18152B] hover:bg-slate-50 flex items-center gap-2"
                             >
-                              <Copy className="w-3.5 h-3.5 text-slate-500" /> Duplicate
+                              <Copy className="w-3.5 h-3.5 text-slate-600" /> Duplicate
                             </button>
                             <div className="my-1 border-t border-slate-100" />
                             <button
@@ -4838,7 +4974,7 @@ function ResumeFlowStudio() {
                   {lastImportedSource && !lastImportedSource.usedAi && (
                     <div
                       data-testid="reparse-ai-banner"
-                      className="bg-[#F8F6FF] border border-[#5B45FF]/25 rounded-2xl px-4 py-3 flex items-center justify-between gap-3"
+                      className="bg-[#FDF2F8] border border-[#BE185D]/25 rounded-2xl px-4 py-3 flex items-center justify-between gap-3"
                     >
                       <div className="min-w-0">
                         <div className="text-xs font-bold text-[#18152B]">
@@ -4855,7 +4991,7 @@ function ResumeFlowStudio() {
                           type="button"
                           onClick={handleReparseImportedWithAi}
                           disabled={reparsingWithAi}
-                          className="px-3 py-1.5 rounded-xl bg-[#5B45FF] text-white text-xs font-semibold hover:brightness-105 disabled:opacity-60 flex items-center gap-1.5"
+                          className="px-3 py-1.5 rounded-xl bg-[#292524] text-white text-xs font-semibold hover:bg-[#1C1917] disabled:opacity-60 flex items-center gap-1.5"
                         >
                           {reparsingWithAi ? (
                             <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -4868,7 +5004,7 @@ function ResumeFlowStudio() {
                           type="button"
                           onClick={() => setLastImportedSource(null)}
                           aria-label="Dismiss import banner"
-                          className="p-1.5 rounded-lg text-slate-400 hover:text-[#18152B] hover:bg-white"
+                          className="p-1.5 rounded-lg text-slate-600 hover:text-[#18152B] hover:bg-white"
                         >
                           <X className="w-3.5 h-3.5" />
                         </button>
@@ -4877,22 +5013,22 @@ function ResumeFlowStudio() {
                   )}
                   <div
                     onClick={() => setEditingSectionId("personal")}
-                    className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 cursor-pointer hover:border-[#5B45FF]/40 transition group relative"
+                    className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 cursor-pointer hover:border-[#BE185D]/40 transition group relative"
                   >
                     <span
                       aria-label="Edit Personal Details"
-                      className="absolute top-4 right-4 w-8 h-8 rounded-full bg-[#F43F7A] text-white flex items-center justify-center shadow-xs group-hover:scale-105 transition"
+                      className="absolute top-4 right-4 w-8 h-8 rounded-full bg-[#292524] text-white flex items-center justify-center shadow-xs group-hover:scale-105 transition"
                     >
                       <Edit3 className="w-3.5 h-3.5" />
                     </span>
                     <div className="flex items-center justify-between gap-4 pr-10">
                       <div className="min-w-0 flex-1">
                         <h2
-                          className={`text-lg font-extrabold tracking-tight ${activeResume.personal.fullName ? "text-[#18152B]" : "text-slate-400"}`}
+                          className={`text-lg font-extrabold tracking-tight ${activeResume.personal.fullName ? "text-[#18152B]" : "text-slate-600"}`}
                         >
                           {activeResume.personal.fullName || "Your name"}
                         </h2>
-                        <p className="text-sm text-slate-500 mt-0.5">
+                        <p className="text-sm text-slate-600 mt-0.5">
                           {activeResume.personal.title || "Add professional title"}
                         </p>
                         <div className="mt-3.5 space-y-2 text-[13px] font-medium text-[#18152B]">
@@ -4903,7 +5039,7 @@ function ResumeFlowStudio() {
                           ].map(({ key, icon: Icon, empty }) => (
                             <div
                               key={key}
-                              className={`flex items-center gap-2.5 ${activeResume.personal[key] ? "text-[#18152B]" : "text-slate-400"}`}
+                              className={`flex items-center gap-2.5 ${activeResume.personal[key] ? "text-[#18152B]" : "text-slate-600"}`}
                             >
                               <Icon className="w-4 h-4 shrink-0 text-[#18152B]" />
                               <span className="truncate">
@@ -4946,7 +5082,7 @@ function ResumeFlowStudio() {
                           <button
                             key={sec.id}
                             onClick={() => setEditingSectionId(sec.id)}
-                            className="w-full bg-white rounded-2xl border border-[#ECE7E4] shadow-xs px-5 py-4 flex items-center gap-3.5 text-left group hover:border-[#5B45FF]/40 transition"
+                            className="w-full bg-white rounded-2xl border border-[#ECE7E4] shadow-xs px-5 py-4 flex items-center gap-3.5 text-left group hover:border-[#BE185D]/40 transition"
                           >
                             <span className="text-[#18152B] flex items-center justify-center shrink-0">
                               {getSectionIcon(sec.kind || sec.type, "w-5 h-5")}
@@ -4956,7 +5092,7 @@ function ResumeFlowStudio() {
                                 {sec.title}
                               </div>
                             </div>
-                            <ChevronDown className="w-4 h-4 shrink-0 text-[#18152B]/65 group-hover:text-[#5B45FF] transition" />
+                            <ChevronDown className="w-4 h-4 shrink-0 text-[#18152B]/65 group-hover:text-[#BE185D] transition" />
                           </button>
                         ))}
 
@@ -4964,8 +5100,8 @@ function ResumeFlowStudio() {
                           onClick={() => setAddSectionOpen(true)}
                           className={
                             populatedSections.length === 0
-                              ? "mx-auto mt-4 px-10 py-3.5 rounded-2xl bg-linear-to-r from-[#F0149A] to-[#FF6A5B] hover:brightness-105 text-white text-base font-bold flex items-center justify-center gap-2 shadow-md transition"
-                              : "w-full py-3 rounded-2xl border-2 border-dashed border-slate-300 hover:border-[#5B45FF] hover:text-[#5B45FF] text-slate-600 text-sm font-semibold flex items-center justify-center gap-2 transition bg-white/60"
+                              ? "mx-auto mt-4 px-10 py-3.5 rounded-2xl bg-[#292524] hover:bg-[#1C1917] text-white text-base font-bold flex items-center justify-center gap-2 shadow-md transition"
+                              : "w-full py-3 rounded-2xl border-2 border-dashed border-slate-300 hover:border-[#BE185D] hover:text-[#BE185D] text-slate-600 text-sm font-semibold flex items-center justify-center gap-2 transition bg-white/60"
                           }
                         >
                           <Plus className="w-4 h-4" /> Add Content
@@ -4992,7 +5128,7 @@ function ResumeFlowStudio() {
                               personal: { ...r.personal, fullName: e.target.value },
                             }))
                           }
-                          className="w-full px-3.5 py-2.5 rounded-xl bg-[#F3F2F7] text-sm focus:outline-none focus:ring-2 focus:ring-[#5B45FF]"
+                          className="w-full px-3.5 py-2.5 rounded-xl bg-[#F3F2F7] text-sm focus:outline-none focus:ring-2 focus:ring-[#BE185D]"
                         />
                       </div>
                       <div>
@@ -5008,7 +5144,7 @@ function ResumeFlowStudio() {
                               personal: { ...r.personal, title: e.target.value },
                             }))
                           }
-                          className="w-full px-3.5 py-2.5 rounded-xl bg-[#F3F2F7] text-sm focus:outline-none focus:ring-2 focus:ring-[#5B45FF]"
+                          className="w-full px-3.5 py-2.5 rounded-xl bg-[#F3F2F7] text-sm focus:outline-none focus:ring-2 focus:ring-[#BE185D]"
                         />
                       </div>
                     </div>
@@ -5016,7 +5152,7 @@ function ResumeFlowStudio() {
                       <span className="text-xs font-bold text-[#18152B]">Photo</span>
                       <div
                         onClick={() => photoInputRef.current?.click()}
-                        className="w-24 h-24 rounded-full bg-[#F3F2F7] border-2 border-dashed border-slate-300 hover:border-[#5B45FF] flex items-center justify-center cursor-pointer overflow-hidden transition"
+                        className="w-24 h-24 rounded-full bg-[#F3F2F7] border-2 border-dashed border-slate-300 hover:border-[#BE185D] flex items-center justify-center cursor-pointer overflow-hidden transition"
                       >
                         {activeResume.personal.photo ? (
                           <img
@@ -5025,7 +5161,7 @@ function ResumeFlowStudio() {
                             className="w-full h-full object-cover"
                           />
                         ) : (
-                          <Camera className="w-7 h-7 text-slate-400" />
+                          <Camera className="w-7 h-7 text-slate-600" />
                         )}
                       </div>
                       {activeResume.personal.photo && (
@@ -5077,7 +5213,7 @@ function ResumeFlowStudio() {
                                   personal: { ...r.personal, [fieldKey]: e.target.value },
                                 }))
                               }
-                              className="flex-1 px-3.5 py-2.5 rounded-xl bg-[#F3F2F7] text-sm focus:outline-none focus:ring-2 focus:ring-[#5B45FF]"
+                              className="flex-1 px-3.5 py-2.5 rounded-xl bg-[#F3F2F7] text-sm focus:outline-none focus:ring-2 focus:ring-[#BE185D]"
                             />
                             <div className="flex flex-col">
                               <button
@@ -5094,7 +5230,7 @@ function ResumeFlowStudio() {
                                     return { ...r, personal: { ...r.personal, contactOrder: ord } };
                                   })
                                 }
-                                className="p-0.5 text-slate-400 hover:text-[#5B45FF] disabled:opacity-25"
+                                className="p-0.5 text-slate-600 hover:text-[#BE185D] disabled:opacity-25"
                               >
                                 <ChevronUp className="w-3.5 h-3.5" />
                               </button>
@@ -5112,7 +5248,7 @@ function ResumeFlowStudio() {
                                     return { ...r, personal: { ...r.personal, contactOrder: ord } };
                                   })
                                 }
-                                className="p-0.5 text-slate-400 hover:text-[#5B45FF] disabled:opacity-25"
+                                className="p-0.5 text-slate-600 hover:text-[#BE185D] disabled:opacity-25"
                               >
                                 <ChevronDown className="w-3.5 h-3.5" />
                               </button>
@@ -5225,7 +5361,7 @@ function ResumeFlowStudio() {
                       <button
                         type="button"
                         onClick={closeCurrentEditor}
-                        className="flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-[#5B45FF]"
+                        className="flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-[#BE185D]"
                       >
                         <ChevronLeft className="w-4 h-4" />
                         {headingEditorOpen || editingSubheadingId
@@ -5237,7 +5373,7 @@ function ResumeFlowStudio() {
                         <div className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-5">
                           <div>
                             <h2 className="text-lg font-extrabold text-[#18152B]">Edit Heading</h2>
-                            <p className="text-xs text-slate-500 mt-1">
+                            <p className="text-xs text-slate-600 mt-1">
                               Change the main heading shown on your resume.
                             </p>
                           </div>
@@ -5260,7 +5396,7 @@ function ResumeFlowStudio() {
                                   ),
                                 }))
                               }
-                              className="w-full px-3.5 py-2.5 rounded-xl bg-[#F3F2F7] text-sm font-semibold focus:outline-hidden focus:ring-2 focus:ring-[#5B45FF]"
+                              className="w-full px-3.5 py-2.5 rounded-xl bg-[#F3F2F7] text-sm font-semibold focus:outline-hidden focus:ring-2 focus:ring-[#BE185D]"
                             />
                           </div>
                           <button
@@ -5292,7 +5428,7 @@ function ResumeFlowStudio() {
                             <h2 className="text-lg font-extrabold text-[#18152B]">
                               {fieldConfig.entryTitle}
                             </h2>
-                            <p className="text-xs text-slate-500 mt-1">
+                            <p className="text-xs text-slate-600 mt-1">
                               {fieldConfig.entrySubtitle}
                             </p>
                           </div>
@@ -5323,7 +5459,7 @@ function ResumeFlowStudio() {
                                       activeResume.personal.title || "Summary",
                                     )
                                   }
-                                  className="px-2.5 py-1 rounded-lg bg-[#F3F0FF] hover:bg-[#E7E0FF] text-[#5B45FF] text-xs font-semibold flex items-center gap-1.5 disabled:opacity-50 transition"
+                                  className="px-2.5 py-1 rounded-lg bg-[#FDF2F8] hover:bg-[#E7E0FF] text-[#BE185D] text-xs font-semibold flex items-center gap-1.5 disabled:opacity-50 transition"
                                 >
                                   {inlineAiLoadingId === `${sec.id}-summary` ? (
                                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -5382,7 +5518,7 @@ function ResumeFlowStudio() {
                                         },
                                       });
                                     }}
-                                    className="p-1.5 rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                                    className="p-1.5 rounded-lg text-slate-600 hover:bg-rose-50 hover:text-rose-600"
                                   >
                                     <Trash2 className="w-4 h-4" />
                                   </button>
@@ -5409,7 +5545,7 @@ function ResumeFlowStudio() {
                                       ),
                                     }))
                                   }
-                                  className="w-full px-3 py-2.5 rounded-xl bg-[#F8F7FA] border border-slate-200 text-sm font-semibold focus:outline-hidden focus:border-[#5B45FF]"
+                                  className="w-full px-3 py-2.5 rounded-xl bg-[#F8F7FA] border border-slate-200 text-sm font-semibold focus:outline-hidden focus:border-[#BE185D]"
                                 />
                               </div>
 
@@ -5463,7 +5599,7 @@ function ResumeFlowStudio() {
                                         ),
                                       }))
                                     }
-                                    className="w-full px-3 py-2.5 rounded-xl bg-[#F8F7FA] border border-slate-200 text-sm focus:outline-hidden focus:border-[#5B45FF]"
+                                    className="w-full px-3 py-2.5 rounded-xl bg-[#F8F7FA] border border-slate-200 text-sm focus:outline-hidden focus:border-[#BE185D]"
                                   />
                                 )}
                               </div>
@@ -5514,7 +5650,7 @@ function ResumeFlowStudio() {
                                       },
                                     });
                                   }}
-                                  className="p-2 rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                                  className="p-2 rounded-lg text-slate-600 hover:bg-rose-50 hover:text-rose-600"
                                 >
                                   <Trash2 className="w-4 h-4" />
                                 </button>
@@ -5546,7 +5682,7 @@ function ResumeFlowStudio() {
                                         ),
                                       }))
                                     }
-                                    className="w-full px-3 py-2 rounded-lg bg-[#F8F7FA] border border-slate-200 text-xs focus:outline-none focus:border-[#5B45FF]"
+                                    className="w-full px-3 py-2 rounded-lg bg-[#F8F7FA] border border-slate-200 text-xs focus:outline-none focus:border-[#BE185D]"
                                   />
                                 </label>
                                 <label className="space-y-1">
@@ -5574,7 +5710,7 @@ function ResumeFlowStudio() {
                                         ),
                                       }))
                                     }
-                                    className="w-full px-3 py-2 rounded-lg bg-[#F8F7FA] border border-slate-200 text-xs focus:outline-none focus:border-[#5B45FF]"
+                                    className="w-full px-3 py-2 rounded-lg bg-[#F8F7FA] border border-slate-200 text-xs focus:outline-none focus:border-[#BE185D]"
                                   />
                                 </label>
                                 <div className="space-y-1">
@@ -5654,7 +5790,7 @@ function ResumeFlowStudio() {
                                             ),
                                           }))
                                         }
-                                        className="accent-[#5B45FF]"
+                                        className="accent-[#BE185D]"
                                       />
                                       Present
                                     </label>
@@ -5687,7 +5823,7 @@ function ResumeFlowStudio() {
                                       ),
                                     }))
                                   }
-                                  className="w-full px-3 py-2 rounded-lg bg-[#F8F7FA] border border-slate-200 text-xs focus:outline-none focus:border-[#5B45FF]"
+                                  className="w-full px-3 py-2 rounded-lg bg-[#F8F7FA] border border-slate-200 text-xs focus:outline-none focus:border-[#BE185D]"
                                 />
                               </label>
 
@@ -5730,7 +5866,7 @@ function ResumeFlowStudio() {
                                             `${item.role || "Role"} at ${item.org || "Company"}`,
                                           )
                                         }
-                                        className="px-2.5 py-1 rounded-lg bg-[#F3F0FF] hover:bg-[#E7E0FF] text-[#5B45FF] text-[11px] font-semibold flex items-center gap-1 disabled:opacity-50 transition"
+                                        className="px-2.5 py-1 rounded-lg bg-[#FDF2F8] hover:bg-[#E7E0FF] text-[#BE185D] text-[11px] font-semibold flex items-center gap-1 disabled:opacity-50 transition"
                                       >
                                         {inlineAiLoadingId === `${sec.id}-${item.id}` ? (
                                           <Loader2 className="w-3 h-3 animate-spin" />
@@ -5758,7 +5894,7 @@ function ResumeFlowStudio() {
                             <button
                               type="button"
                               onClick={() => setHeadingEditorOpen(true)}
-                              className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:border-[#5B45FF] hover:text-[#5B45FF] flex items-center gap-1.5"
+                              className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:border-[#BE185D] hover:text-[#BE185D] flex items-center gap-1.5"
                             >
                               <Edit3 className="w-3.5 h-3.5" /> Edit Heading
                             </button>
@@ -5842,7 +5978,7 @@ function ResumeFlowStudio() {
                             <button
                               type="button"
                               onClick={sec.type === "skills" ? addSkillGroup : addEntry}
-                              className="w-full py-2.5 rounded-xl border border-dashed border-[#5B45FF]/50 text-[#5B45FF] text-xs font-semibold hover:bg-[#F3F0FF] transition"
+                              className="w-full py-2.5 rounded-xl border border-dashed border-[#BE185D]/50 text-[#BE185D] text-xs font-semibold hover:bg-[#FDF2F8] transition"
                             >
                               {fieldConfig.addButtonLabel}
                             </button>
@@ -5858,7 +5994,7 @@ function ResumeFlowStudio() {
                 <div className="sticky bottom-3 left-0 right-0 flex justify-center pt-3 pointer-events-none">
                   <button
                     onClick={closeCurrentEditor}
-                    className="pointer-events-auto px-12 py-3 rounded-2xl bg-linear-to-r from-[#F43F7A] to-[#FF5E7E] hover:brightness-105 text-white font-bold text-sm shadow-lg shadow-[#F43F7A]/30 flex items-center gap-2 transition active:scale-[0.98]"
+                    className="pointer-events-auto px-12 py-3 rounded-2xl bg-[#292524] hover:bg-[#1C1917] text-white font-bold text-sm shadow-lg shadow-[#292524]/30 flex items-center gap-2 transition active:scale-[0.98]"
                   >
                     <Check className="w-4 h-4 stroke-[2.5]" /> Done
                   </button>
@@ -5884,7 +6020,7 @@ function ResumeFlowStudio() {
                           onClick={() => scrollToCustomize(item.id)}
                           className={`whitespace-nowrap min-h-[40px] lg:min-h-0 lg:w-full text-left px-3.5 lg:px-3 py-2 rounded-full lg:rounded-lg text-xs font-semibold transition border lg:border-0 lg:border-l-2 ${
                             isActive
-                              ? "border-[#5B45FF] text-[#5B45FF] bg-[#F3F0FF] lg:bg-[#F3F0FF]/70"
+                              ? "border-[#BE185D] text-[#BE185D] bg-[#FDF2F8] lg:bg-[#FDF2F8]/70"
                               : "border-[#ECE7E4] lg:border-transparent bg-white lg:bg-transparent text-slate-600 hover:text-[#18152B] hover:bg-white/60"
                           }`}
                         >
@@ -5915,7 +6051,7 @@ function ResumeFlowStudio() {
                         id="cust-doc-language"
                         value={c.document.language}
                         onChange={(e) => patchCustomize("document", { language: e.target.value })}
-                        className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:border-[#5B45FF]"
+                        className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:border-[#BE185D]"
                       >
                         <option>English (UK)</option>
                         <option>English (US)</option>
@@ -5935,7 +6071,7 @@ function ResumeFlowStudio() {
                         id="cust-doc-date-format"
                         value={c.document.dateFormat}
                         onChange={(e) => patchCustomize("document", { dateFormat: e.target.value })}
-                        className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:border-[#5B45FF]"
+                        className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:border-[#BE185D]"
                       >
                         {DATE_FORMAT_OPTIONS.map((option) => (
                           <option key={option.value} value={option.value}>
@@ -5955,7 +6091,7 @@ function ResumeFlowStudio() {
                         id="cust-doc-page-format"
                         value={c.document.pageFormat}
                         onChange={(e) => patchCustomize("document", { pageFormat: e.target.value })}
-                        className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:border-[#5B45FF]"
+                        className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:border-[#BE185D]"
                       >
                         <option value="A4">A4 (210 × 297 mm)</option>
                         <option value="Letter">US Letter (8.5 × 11 in)</option>
@@ -5971,7 +6107,7 @@ function ResumeFlowStudio() {
                 >
                   <div>
                     <h2 className="text-lg font-extrabold text-[#18152B]">Design Templates</h2>
-                    <p className="text-xs text-slate-500">
+                    <p className="text-xs text-slate-600">
                       Update your entire resume design with one click (12 templates).
                     </p>
                   </div>
@@ -6199,7 +6335,7 @@ function ResumeFlowStudio() {
                           key={cap}
                           type="button"
                           onClick={() => patchCustomize("headings", { capitalization: cap })}
-                          className={`py-2 rounded-xl border text-xs font-semibold capitalize transition cursor-pointer ${c.headings.capitalization === cap ? "border-[#5B45FF] bg-[#F3F0FF] text-[#5B45FF]" : "border-slate-200 text-slate-600 hover:bg-slate-50"}`}
+                          className={`py-2 rounded-xl border text-xs font-semibold capitalize transition cursor-pointer ${c.headings.capitalization === cap ? "border-[#BE185D] bg-[#FDF2F8] text-[#BE185D]" : "border-slate-200 text-slate-600 hover:bg-slate-50"}`}
                         >
                           {cap}
                         </button>
@@ -6214,7 +6350,7 @@ function ResumeFlowStudio() {
                           key={ic}
                           type="button"
                           onClick={() => patchCustomize("headings", { icons: ic })}
-                          className={`py-2 rounded-xl border text-xs font-semibold capitalize transition cursor-pointer ${c.headings.icons === ic ? "border-[#5B45FF] bg-[#F3F0FF] text-[#5B45FF]" : "border-slate-200 text-slate-600 hover:bg-slate-50"}`}
+                          className={`py-2 rounded-xl border text-xs font-semibold capitalize transition cursor-pointer ${c.headings.icons === ic ? "border-[#BE185D] bg-[#FDF2F8] text-[#BE185D]" : "border-slate-200 text-slate-600 hover:bg-slate-50"}`}
                         >
                           {ic}
                         </button>
@@ -6264,7 +6400,7 @@ function ResumeFlowStudio() {
                       <button
                         key={opt.id}
                         onClick={() => patchCustomize("colors", { applyTo: opt.id })}
-                        className={`py-2.5 rounded-xl border-2 text-xs font-semibold transition ${c.colors.applyTo === opt.id ? "border-[#5B45FF] bg-[#F3F0FF] text-[#5B45FF]" : "border-slate-200 text-slate-600"}`}
+                        className={`py-2.5 rounded-xl border-2 text-xs font-semibold transition ${c.colors.applyTo === opt.id ? "border-[#BE185D] bg-[#FDF2F8] text-[#BE185D]" : "border-slate-200 text-slate-600"}`}
                       >
                         {opt.label}
                       </button>
@@ -6276,7 +6412,7 @@ function ResumeFlowStudio() {
                         key={sw.hex}
                         onClick={() => patchCustomize("colors", { primary: sw.hex })}
                         title={sw.name}
-                        className={`w-8 h-8 rounded-full transition ${c.colors.primary.toLowerCase() === sw.hex.toLowerCase() ? "ring-2 ring-offset-2 ring-[#5B45FF]" : ""}`}
+                        className={`w-8 h-8 rounded-full transition ${c.colors.primary.toLowerCase() === sw.hex.toLowerCase() ? "ring-2 ring-offset-2 ring-[#BE185D]" : ""}`}
                         style={{ backgroundColor: sw.hex }}
                       />
                     ))}
@@ -6307,14 +6443,14 @@ function ResumeFlowStudio() {
                 >
                   <h2 className="text-lg font-extrabold text-[#18152B]">Photo</h2>
                   {!activeResume.personal.photo ? (
-                    <p className="text-xs text-slate-500 leading-relaxed">
+                    <p className="text-xs text-slate-600 leading-relaxed">
                       Photo design options appear once you add a photo in{" "}
                       <button
                         onClick={() => {
                           setView("content");
                           setEditingSectionId("personal");
                         }}
-                        className="font-bold text-[#5B45FF] underline"
+                        className="font-bold text-[#BE185D] underline"
                       >
                         Content → Personal Details
                       </button>
@@ -6337,7 +6473,7 @@ function ResumeFlowStudio() {
                           <button
                             key={sh}
                             onClick={() => patchCustomize("photo", { shape: sh })}
-                            className={`py-2 rounded-xl border text-xs font-semibold capitalize ${c.photo.shape === sh ? "border-[#5B45FF] bg-[#F3F0FF] text-[#5B45FF]" : "border-slate-200 text-slate-600"}`}
+                            className={`py-2 rounded-xl border text-xs font-semibold capitalize ${c.photo.shape === sh ? "border-[#BE185D] bg-[#FDF2F8] text-[#BE185D]" : "border-slate-200 text-slate-600"}`}
                           >
                             {sh}
                           </button>
@@ -6349,7 +6485,7 @@ function ResumeFlowStudio() {
                           type="checkbox"
                           checked={c.photo.grayscale}
                           onChange={(e) => patchCustomize("photo", { grayscale: e.target.checked })}
-                          className="accent-[#5B45FF]"
+                          className="accent-[#BE185D]"
                         />
                       </label>
                     </div>
@@ -6368,7 +6504,7 @@ function ResumeFlowStudio() {
                       type="checkbox"
                       checked={c.links.clickable}
                       onChange={(e) => patchCustomize("links", { clickable: e.target.checked })}
-                      className="accent-[#5B45FF]"
+                      className="accent-[#BE185D]"
                     />
                   </label>
                   <label className="flex items-center justify-between text-xs cursor-pointer">
@@ -6377,7 +6513,7 @@ function ResumeFlowStudio() {
                       type="checkbox"
                       checked={c.links.hideHttps}
                       onChange={(e) => patchCustomize("links", { hideHttps: e.target.checked })}
-                      className="accent-[#5B45FF]"
+                      className="accent-[#BE185D]"
                     />
                   </label>
                   <label className="flex items-center justify-between text-xs cursor-pointer">
@@ -6386,7 +6522,7 @@ function ResumeFlowStudio() {
                       type="checkbox"
                       checked={c.links.showIcons}
                       onChange={(e) => patchCustomize("links", { showIcons: e.target.checked })}
-                      className="accent-[#5B45FF]"
+                      className="accent-[#BE185D]"
                     />
                   </label>
                 </div>
@@ -6405,7 +6541,7 @@ function ResumeFlowStudio() {
                       onChange={(e) =>
                         patchCustomize("footer", { showPageNumbers: e.target.checked })
                       }
-                      className="accent-[#5B45FF]"
+                      className="accent-[#BE185D]"
                     />
                   </label>
                   <input
@@ -6414,7 +6550,7 @@ function ResumeFlowStudio() {
                     placeholder="Optional footer text..."
                     value={c.footer.customText}
                     onChange={(e) => patchCustomize("footer", { customText: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-[#5B45FF]"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-[#BE185D]"
                   />
                 </div>
 
@@ -6442,7 +6578,7 @@ function ResumeFlowStudio() {
                           const controls = sectionControls(sec.type);
                           const opts = resolveSectionOptions(sec, c.sections.skillsFormat);
                           const choice = (on: boolean) =>
-                            `rounded-xl border text-xs font-semibold transition ${on ? "border-[#5B45FF] bg-[#F3F0FF] text-[#5B45FF]" : "border-slate-200 text-slate-600 hover:bg-slate-50"}`;
+                            `rounded-xl border text-xs font-semibold transition ${on ? "border-[#BE185D] bg-[#FDF2F8] text-[#BE185D]" : "border-slate-200 text-slate-600 hover:bg-slate-50"}`;
                           const check = (
                             label: string,
                             checked: boolean,
@@ -6455,7 +6591,7 @@ function ResumeFlowStudio() {
                                 onChange={(e) =>
                                   patchSectionOptions(sec.id, { [key]: e.target.checked })
                                 }
-                                className="w-4 h-4 rounded accent-[#5B45FF]"
+                                className="w-4 h-4 rounded accent-[#BE185D]"
                               />
                               <span className="font-medium text-slate-700">{label}</span>
                             </label>
@@ -6521,7 +6657,7 @@ function ResumeFlowStudio() {
                                     opts.groupPromotions,
                                     "groupPromotions",
                                   )}
-                                  <p className="mt-1.5 text-[11px] text-slate-500 leading-snug">
+                                  <p className="mt-1.5 text-[11px] text-slate-600 leading-snug">
                                     Roles that follow each other at the same employer are shown
                                     under one employer name.
                                   </p>
@@ -6580,7 +6716,7 @@ function ResumeFlowStudio() {
                             <button
                               key={b}
                               onClick={() => patchCustomize("sections", { bulletStyle: b })}
-                              className={`py-2 rounded-xl border text-sm font-bold transition ${c.sections.bulletStyle === b ? "border-[#5B45FF] bg-[#F3F0FF] text-[#5B45FF]" : "border-slate-200 text-slate-600"}`}
+                              className={`py-2 rounded-xl border text-sm font-bold transition ${c.sections.bulletStyle === b ? "border-[#BE185D] bg-[#FDF2F8] text-[#BE185D]" : "border-slate-200 text-slate-600"}`}
                             >
                               {b}
                             </button>
@@ -6708,7 +6844,7 @@ function ResumeFlowStudio() {
                             <h2 className="text-lg font-extrabold text-[#18152B]">
                               JD Matcher & ATS Score
                             </h2>
-                            <p className="text-xs text-slate-500 mt-0.5">
+                            <p className="text-xs text-slate-600 mt-0.5">
                               Paste a target job description to score your resume and uncover
                               missing keywords.
                             </p>
@@ -6718,7 +6854,7 @@ function ResumeFlowStudio() {
                             value={jdText}
                             onChange={(e) => setJdText(e.target.value)}
                             placeholder="Paste the Job Description here..."
-                            className="w-full px-3.5 py-2.5 rounded-xl bg-[#F3F2F7] text-xs leading-relaxed focus:outline-none focus:ring-2 focus:ring-[#5B45FF]"
+                            className="w-full px-3.5 py-2.5 rounded-xl bg-[#F3F2F7] text-xs leading-relaxed focus:outline-none focus:ring-2 focus:ring-[#BE185D]"
                           />
                           {jdError && (
                             <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2">
@@ -6728,7 +6864,7 @@ function ResumeFlowStudio() {
                           <button
                             onClick={runJdMatch}
                             disabled={jdLoading}
-                            className="w-full py-2.5 rounded-xl bg-linear-to-r from-[#5B45FF] to-[#7C5CFF] hover:brightness-105 text-white text-xs font-bold flex items-center justify-center gap-2 disabled:opacity-60 transition shadow-sm"
+                            className="w-full py-2.5 rounded-xl bg-[#292524] hover:bg-[#1C1917] text-white text-xs font-bold flex items-center justify-center gap-2 disabled:opacity-60 transition shadow-sm"
                           >
                             {jdLoading ? (
                               <Loader2 className="w-4 h-4 animate-spin" />
@@ -6773,12 +6909,12 @@ function ResumeFlowStudio() {
                                     <span className="text-lg font-extrabold text-[#18152B]">
                                       {jdResult.score}%
                                     </span>
-                                    <span className="text-[9px] font-bold uppercase text-slate-400">
+                                    <span className="text-[9px] font-bold uppercase text-slate-600">
                                       ATS Fit
                                     </span>
                                   </div>
                                 </div>
-                                <div className="text-xs text-slate-500 leading-relaxed">
+                                <div className="text-xs text-slate-600 leading-relaxed">
                                   <div className="font-bold text-[#18152B] text-sm mb-0.5">
                                     {jdResult.score >= 75
                                       ? "Strong Match"
@@ -6827,7 +6963,7 @@ function ResumeFlowStudio() {
                               )}
                               {jdResult.recommendations?.length > 0 && (
                                 <div>
-                                  <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2">
+                                  <div className="text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-2">
                                     Tailoring Recommendations
                                   </div>
                                   <ul className="space-y-2">
@@ -6836,7 +6972,7 @@ function ResumeFlowStudio() {
                                         key={i}
                                         className="text-xs text-slate-700 bg-[#F8F7FA] p-2.5 rounded-xl border border-slate-100 flex items-start gap-2"
                                       >
-                                        <span className="font-bold text-[#5B45FF]">{i + 1}.</span>
+                                        <span className="font-bold text-[#BE185D]">{i + 1}.</span>
                                         <span>{rec}</span>
                                       </li>
                                     ))}
@@ -6854,7 +6990,7 @@ function ResumeFlowStudio() {
                             <h2 className="text-lg font-extrabold text-[#18152B]">
                               Bullet Polisher
                             </h2>
-                            <p className="text-xs text-slate-500 mt-0.5">
+                            <p className="text-xs text-slate-600 mt-0.5">
                               Rewrite experience bullets with stronger verbs, quantified impact, and
                               bolded metrics.
                             </p>
@@ -6871,7 +7007,7 @@ function ResumeFlowStudio() {
                                   setBulletResult("");
                                   setBulletUndoSnapshot(null);
                                 }}
-                                className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-xs font-medium focus:outline-none focus:border-[#5B45FF]"
+                                className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-xs font-medium focus:outline-none focus:border-[#BE185D]"
                               >
                                 {experienceEntries.length === 0 && (
                                   <option value="">No experience entries found</option>
@@ -6891,7 +7027,7 @@ function ResumeFlowStudio() {
                                 <select
                                   value={bulletTone}
                                   onChange={(e) => setBulletTone(e.target.value)}
-                                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs focus:outline-none focus:border-[#5B45FF]"
+                                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs focus:outline-none focus:border-[#BE185D]"
                                 >
                                   <option>Impact & Metrics</option>
                                   <option>Concise Executive</option>
@@ -6908,7 +7044,7 @@ function ResumeFlowStudio() {
                                   value={bulletTargetRole}
                                   onChange={(e) => setBulletTargetRole(e.target.value)}
                                   placeholder="e.g. Lead Product Manager"
-                                  className="w-full px-3 py-2 rounded-xl bg-[#F3F2F7] text-xs focus:outline-none focus:ring-2 focus:ring-[#5B45FF]"
+                                  className="w-full px-3 py-2 rounded-xl bg-[#F3F2F7] text-xs focus:outline-none focus:ring-2 focus:ring-[#BE185D]"
                                 />
                               </div>
                             </div>
@@ -6921,7 +7057,7 @@ function ResumeFlowStudio() {
                           <button
                             onClick={runBulletPolisher}
                             disabled={bulletLoading || experienceEntries.length === 0}
-                            className="w-full py-2.5 rounded-xl bg-linear-to-r from-[#5B45FF] to-[#7C5CFF] hover:brightness-105 text-white text-xs font-bold flex items-center justify-center gap-2 disabled:opacity-60 transition shadow-sm"
+                            className="w-full py-2.5 rounded-xl bg-[#292524] hover:bg-[#1C1917] text-white text-xs font-bold flex items-center justify-center gap-2 disabled:opacity-60 transition shadow-sm"
                           >
                             {bulletLoading ? (
                               <Loader2 className="w-4 h-4 animate-spin" />
@@ -6946,7 +7082,7 @@ function ResumeFlowStudio() {
                                     type="button"
                                     data-testid="bullet-diff-toggle-compare"
                                     onClick={() => setBulletDiffMode("compare")}
-                                    className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition cursor-pointer ${bulletDiffMode === "compare" ? "bg-white text-[#18152B] shadow-2xs" : "text-slate-500 hover:text-[#18152B]"}`}
+                                    className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition cursor-pointer ${bulletDiffMode === "compare" ? "bg-white text-[#18152B] shadow-2xs" : "text-slate-600 hover:text-[#18152B]"}`}
                                   >
                                     Compare
                                   </button>
@@ -6954,7 +7090,7 @@ function ResumeFlowStudio() {
                                     type="button"
                                     data-testid="bullet-diff-toggle-after"
                                     onClick={() => setBulletDiffMode("after")}
-                                    className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition cursor-pointer ${bulletDiffMode === "after" ? "bg-white text-[#18152B] shadow-2xs" : "text-slate-500 hover:text-[#18152B]"}`}
+                                    className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition cursor-pointer ${bulletDiffMode === "after" ? "bg-white text-[#18152B] shadow-2xs" : "text-slate-600 hover:text-[#18152B]"}`}
                                   >
                                     After Only
                                   </button>
@@ -6967,7 +7103,7 @@ function ResumeFlowStudio() {
                                     className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600 space-y-1.5 leading-relaxed"
                                     data-testid="bullet-before-card"
                                   >
-                                    <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                                    <div className="text-[10px] font-bold uppercase tracking-wider text-slate-600">
                                       Current (Before)
                                     </div>
                                     {bulletBeforeText
@@ -6978,7 +7114,7 @@ function ResumeFlowStudio() {
                                       ))}
                                   </div>
                                   <div className="flex justify-center">
-                                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#F3F0FF] border border-[#DDD6FE] text-[10px] font-bold text-[#5B45FF]">
+                                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#FDF2F8] border border-[#DDD6FE] text-[10px] font-bold text-[#BE185D]">
                                       <ArrowDown className="w-3 h-3" /> AI Rewrite
                                     </span>
                                   </div>
@@ -6986,10 +7122,10 @@ function ResumeFlowStudio() {
                               )}
 
                               <div
-                                className="p-3.5 rounded-xl bg-[#F3F0FF]/60 border border-[#5B45FF]/25 text-xs text-slate-800 space-y-1.5 leading-relaxed"
+                                className="p-3.5 rounded-xl bg-[#FDF2F8]/60 border border-[#BE185D]/25 text-xs text-slate-800 space-y-1.5 leading-relaxed"
                                 data-testid="bullet-after-card"
                               >
-                                <div className="text-[10px] font-bold uppercase tracking-wider text-[#5B45FF]">
+                                <div className="text-[10px] font-bold uppercase tracking-wider text-[#BE185D]">
                                   AI Improved (After)
                                 </div>
                                 {bulletResult
@@ -7004,7 +7140,7 @@ function ResumeFlowStudio() {
                                 <button
                                   type="button"
                                   onClick={applyPolishedBullets}
-                                  className="flex-1 py-2.5 rounded-xl bg-[#F43F7A] hover:bg-[#e12e68] text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition cursor-pointer"
+                                  className="flex-1 py-2.5 rounded-xl bg-[#292524] hover:bg-[#1C1917] text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition cursor-pointer"
                                 >
                                   <Check className="w-4 h-4" />{" "}
                                   {isBulletApplied ? "Applied to Resume" : "Apply to Resume"}
@@ -7031,7 +7167,7 @@ function ResumeFlowStudio() {
                             <h2 className="text-lg font-extrabold text-[#18152B]">
                               Summary Generator
                             </h2>
-                            <p className="text-xs text-slate-500 mt-0.5">
+                            <p className="text-xs text-slate-600 mt-0.5">
                               Generate 3 tailored professional summary variations from your actual
                               resume experience.
                             </p>
@@ -7041,7 +7177,7 @@ function ResumeFlowStudio() {
                             value={summaryFocus}
                             onChange={(e) => setSummaryFocus(e.target.value)}
                             placeholder="Optional target role or focus..."
-                            className="w-full px-3.5 py-2.5 rounded-xl bg-[#F3F2F7] text-xs focus:outline-none focus:ring-2 focus:ring-[#5B45FF]"
+                            className="w-full px-3.5 py-2.5 rounded-xl bg-[#F3F2F7] text-xs focus:outline-none focus:ring-2 focus:ring-[#BE185D]"
                           />
                           {summaryError && (
                             <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2">
@@ -7051,7 +7187,7 @@ function ResumeFlowStudio() {
                           <button
                             onClick={runSummaryGenerator}
                             disabled={summaryLoading}
-                            className="w-full py-2.5 rounded-xl bg-linear-to-r from-[#5B45FF] to-[#7C5CFF] hover:brightness-105 text-white text-xs font-bold flex items-center justify-center gap-2 disabled:opacity-60 transition shadow-sm"
+                            className="w-full py-2.5 rounded-xl bg-[#292524] hover:bg-[#1C1917] text-white text-xs font-bold flex items-center justify-center gap-2 disabled:opacity-60 transition shadow-sm"
                           >
                             {summaryLoading ? (
                               <Loader2 className="w-4 h-4 animate-spin" />
@@ -7072,7 +7208,7 @@ function ResumeFlowStudio() {
                                   className="p-3.5 rounded-xl bg-[#F8F7FA] border border-slate-200/80 space-y-2.5"
                                 >
                                   <div className="flex items-center justify-between">
-                                    <span className="px-2 py-0.5 rounded-md bg-[#F3F0FF] text-[#5B45FF] text-[10px] font-bold uppercase">
+                                    <span className="px-2 py-0.5 rounded-md bg-[#FDF2F8] text-[#BE185D] text-[10px] font-bold uppercase">
                                       {item.style}
                                     </span>
                                     <button
@@ -7098,7 +7234,7 @@ function ResumeFlowStudio() {
                             <h2 className="text-lg font-extrabold text-[#18152B]">
                               Full Resume Audit
                             </h2>
-                            <p className="text-xs text-slate-500 mt-0.5">
+                            <p className="text-xs text-slate-600 mt-0.5">
                               Get an instant hiring-manager grade, strengths, and actionable fixes.
                             </p>
                           </div>
@@ -7110,7 +7246,7 @@ function ResumeFlowStudio() {
                           <button
                             onClick={runResumeAudit}
                             disabled={auditLoading}
-                            className="w-full py-2.5 rounded-xl bg-linear-to-r from-[#5B45FF] to-[#7C5CFF] hover:brightness-105 text-white text-xs font-bold flex items-center justify-center gap-2 disabled:opacity-60 transition shadow-sm"
+                            className="w-full py-2.5 rounded-xl bg-[#292524] hover:bg-[#1C1917] text-white text-xs font-bold flex items-center justify-center gap-2 disabled:opacity-60 transition shadow-sm"
                           >
                             {auditLoading ? (
                               <Loader2 className="w-4 h-4 animate-spin" />
@@ -7173,7 +7309,7 @@ function ResumeFlowStudio() {
                             <h2 className="text-lg font-extrabold text-[#18152B]">
                               Cover Letter & Outreach
                             </h2>
-                            <p className="text-xs text-slate-500 mt-0.5">
+                            <p className="text-xs text-slate-600 mt-0.5">
                               Generate a tailored cover letter or a short LinkedIn/email note
                               matched to your resume.
                             </p>
@@ -7186,7 +7322,7 @@ function ResumeFlowStudio() {
                               <button
                                 key={m.id}
                                 onClick={() => setCoverMode(m.id)}
-                                className={`py-2 rounded-xl border-2 text-xs font-semibold transition ${coverMode === m.id ? "border-[#5B45FF] bg-[#F3F0FF] text-[#5B45FF]" : "border-slate-200 text-slate-600"}`}
+                                className={`py-2 rounded-xl border-2 text-xs font-semibold transition ${coverMode === m.id ? "border-[#BE185D] bg-[#FDF2F8] text-[#BE185D]" : "border-slate-200 text-slate-600"}`}
                               >
                                 {m.label}
                               </button>
@@ -7197,14 +7333,14 @@ function ResumeFlowStudio() {
                             value={coverCompany}
                             onChange={(e) => setCoverCompany(e.target.value)}
                             placeholder="Target Company Name (e.g. Stripe)"
-                            className="w-full px-3.5 py-2.5 rounded-xl bg-[#F3F2F7] text-xs focus:outline-none focus:ring-2 focus:ring-[#5B45FF]"
+                            className="w-full px-3.5 py-2.5 rounded-xl bg-[#F3F2F7] text-xs focus:outline-none focus:ring-2 focus:ring-[#BE185D]"
                           />
                           <textarea
                             rows={4}
                             value={coverJd}
                             onChange={(e) => setCoverJd(e.target.value)}
                             placeholder="Paste Job Description or role details..."
-                            className="w-full px-3.5 py-2.5 rounded-xl bg-[#F3F2F7] text-xs leading-relaxed focus:outline-none focus:ring-2 focus:ring-[#5B45FF]"
+                            className="w-full px-3.5 py-2.5 rounded-xl bg-[#F3F2F7] text-xs leading-relaxed focus:outline-none focus:ring-2 focus:ring-[#BE185D]"
                           />
                           {coverError && (
                             <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2">
@@ -7214,7 +7350,7 @@ function ResumeFlowStudio() {
                           <button
                             onClick={runCoverLetter}
                             disabled={coverLoading}
-                            className="w-full py-2.5 rounded-xl bg-linear-to-r from-[#5B45FF] to-[#7C5CFF] hover:brightness-105 text-white text-xs font-bold flex items-center justify-center gap-2 disabled:opacity-60 transition shadow-sm"
+                            className="w-full py-2.5 rounded-xl bg-[#292524] hover:bg-[#1C1917] text-white text-xs font-bold flex items-center justify-center gap-2 disabled:opacity-60 transition shadow-sm"
                           >
                             {coverLoading ? (
                               <Loader2 className="w-4 h-4 animate-spin" />
@@ -7232,7 +7368,7 @@ function ResumeFlowStudio() {
                           {coverResult && (
                             <div className="pt-3 border-t border-slate-100 space-y-2.5">
                               <div className="flex items-center justify-between">
-                                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
                                   Generated Copy
                                 </span>
                                 <button
@@ -7256,7 +7392,7 @@ function ResumeFlowStudio() {
                                 rows={8}
                                 value={coverResult}
                                 onChange={(e) => setCoverResult(e.target.value)}
-                                className="w-full p-3.5 rounded-xl bg-[#F8F7FA] border border-slate-200 text-xs leading-relaxed text-slate-800 focus:outline-none focus:border-[#5B45FF]"
+                                className="w-full p-3.5 rounded-xl bg-[#F8F7FA] border border-slate-200 text-xs leading-relaxed text-slate-800 focus:outline-none focus:border-[#BE185D]"
                               />
                             </div>
                           )}
@@ -7306,7 +7442,7 @@ function ResumeFlowStudio() {
                   const next = computeFitZoom();
                   if (next !== null) setZoom(next);
                 }}
-                className={`px-2 py-0.5 rounded transition ${isAutoFit ? "bg-[#F3F0FF] text-[#5B45FF]" : "hover:bg-slate-100 text-slate-600"}`}
+                className={`px-2 py-0.5 rounded transition ${isAutoFit ? "bg-[#FDF2F8] text-[#BE185D]" : "hover:bg-slate-100 text-slate-600"}`}
               >
                 Fit
               </button>
@@ -7419,11 +7555,11 @@ function ResumeFlowStudio() {
                   onClick={() => setTemplateFilter(cat.id)}
                   className={`min-h-[40px] px-4 py-2 rounded-full text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition border cursor-pointer ${
                     active
-                      ? "bg-white border-[#5B45FF] text-[#18152B] shadow-xs ring-2 ring-[#5B45FF]/15"
+                      ? "bg-white border-[#BE185D] text-[#18152B] shadow-xs ring-2 ring-[#BE185D]/15"
                       : "bg-white/70 border-slate-200/90 text-slate-600 hover:bg-white hover:text-[#18152B]"
                   }`}
                 >
-                  {Icon && <Icon className="w-3.5 h-3.5 text-slate-500" />}
+                  {Icon && <Icon className="w-3.5 h-3.5 text-slate-600" />}
                   <span>{cat.id}</span>
                 </button>
               );
@@ -7449,24 +7585,24 @@ function ResumeFlowStudio() {
                     setTemplateModalOpen(false);
                     showToast(`Applied ${tpl.name} template (Cmd/Ctrl+Z to undo)`);
                   }}
-                  className="group text-left flex flex-col gap-2 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-[#5B45FF] rounded-xl cursor-pointer"
+                  className="group text-left flex flex-col gap-2 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-[#BE185D] rounded-xl cursor-pointer"
                 >
                   <div
                     className={`relative w-full rounded-xl overflow-hidden bg-white shadow-sm group-hover:shadow-xl group-hover:-translate-y-0.5 transition duration-200 border-2 ${
                       isSelected
-                        ? "border-[#5B45FF] ring-4 ring-[#5B45FF]/15"
-                        : "border-slate-200/80 group-hover:border-[#5B45FF]/50"
+                        ? "border-[#BE185D] ring-4 ring-[#BE185D]/15"
+                        : "border-slate-200/80 group-hover:border-[#BE185D]/50"
                     }`}
                   >
                     <TemplateMiniPreview template={tpl} />
                     {isSelected && (
-                      <span className="absolute top-2 right-2 px-2 py-0.5 rounded-full bg-[#5B45FF] text-white text-[10px] font-bold shadow-sm flex items-center gap-1">
+                      <span className="absolute top-2 right-2 px-2 py-0.5 rounded-full bg-[#BE185D] text-white text-[10px] font-bold shadow-sm flex items-center gap-1">
                         <Check className="w-3 h-3" /> Active
                       </span>
                     )}
                   </div>
                   <span
-                    className={`text-xs font-extrabold tracking-wide uppercase px-0.5 ${isSelected ? "text-[#5B45FF]" : "text-[#18152B] dark:text-foreground"}`}
+                    className={`text-xs font-extrabold tracking-wide uppercase px-0.5 ${isSelected ? "text-[#BE185D]" : "text-[#18152B] dark:text-foreground"}`}
                   >
                     {tpl.name}
                   </span>
@@ -7513,7 +7649,7 @@ function ResumeFlowStudio() {
               showToast("Resume renamed");
             }
           }}
-          className="w-full px-3.5 py-3 rounded-xl bg-[#F3F2F7] dark:bg-muted text-base sm:text-sm focus:outline-hidden focus:ring-2 focus:ring-[#5B45FF]"
+          className="w-full px-3.5 py-3 rounded-xl bg-[#F3F2F7] dark:bg-muted text-base sm:text-sm focus:outline-hidden focus:ring-2 focus:ring-[#BE185D]"
         />
         <div className="flex justify-end gap-2">
           <button
@@ -7537,7 +7673,7 @@ function ResumeFlowStudio() {
               setRenamingId(null);
               showToast("Resume renamed");
             }}
-            className="touch-target px-5 py-2.5 rounded-xl text-sm font-semibold bg-[#5B45FF] text-white hover:brightness-105 cursor-pointer"
+            className="touch-target px-5 py-2.5 rounded-xl text-sm font-semibold bg-[#292524] text-white hover:bg-[#1C1917] cursor-pointer"
           >
             Save
           </button>

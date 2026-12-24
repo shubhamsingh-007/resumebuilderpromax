@@ -42,6 +42,7 @@ import {
 } from "@/components/ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
+import { useModalHistory } from "@/hooks/use-modal-history";
 import {
   formatBytes,
   localDateTimeInputToUtcIso,
@@ -293,6 +294,200 @@ export function JobDetailSheet({
       negotiationNotes !== (o?.negotiation_notes ?? "")
     );
   };
+
+  const isContactFormDirty = (): boolean => {
+    if (!contactFormOpen) return false;
+    if (editingContactId) {
+      const existing = bundle?.contacts.find((c) => c.id === editingContactId);
+      if (!existing) return false;
+      return (
+        cName !== (existing.name ?? "") ||
+        cRole !== (existing.role ?? "") ||
+        cEmail !== (existing.email ?? "") ||
+        cPhone !== (existing.phone ?? "") ||
+        cLinkedin !== (existing.linkedin_url ?? "") ||
+        cLastContacted !== (existing.last_contacted_at ?? "") ||
+        cNotes !== (existing.notes ?? "")
+      );
+    }
+    return Boolean(
+      cName.trim() ||
+        cRole.trim() ||
+        cEmail.trim() ||
+        cPhone.trim() ||
+        cLinkedin.trim() ||
+        cLastContacted ||
+        cNotes.trim(),
+    );
+  };
+
+  const isInterviewFormDirty = (): boolean => {
+    if (!interviewFormOpen) return false;
+    if (editingInterviewId) {
+      const existing = bundle?.interviews.find((r) => r.id === editingInterviewId);
+      if (!existing) return false;
+      return (
+        iRoundType !== (existing.round_type ?? "") ||
+        iScheduledAt !== utcIsoToLocalDateTimeInput(existing.scheduled_at) ||
+        iInterviewer !== (existing.interviewer ?? "") ||
+        iFormatOrLink !== (existing.format_or_link ?? "") ||
+        iOutcome !== (existing.outcome ?? "pending") ||
+        iPrepNotes !== (existing.prep_notes ?? "") ||
+        iQuestions !== (existing.questions_asked ?? "") ||
+        iFollowUp !== (existing.follow_up_notes ?? "")
+      );
+    }
+    return Boolean(
+      iRoundType.trim() ||
+        iScheduledAt ||
+        iInterviewer.trim() ||
+        iFormatOrLink.trim() ||
+        iOutcome !== "pending" ||
+        iPrepNotes.trim() ||
+        iQuestions.trim() ||
+        iFollowUp.trim(),
+    );
+  };
+
+  const autoSavingRef = useRef(false);
+
+  const handleRequestClose = async () => {
+    if (autoSavingRef.current) return;
+    if (!bundle) {
+      onOpenChange(false);
+      return;
+    }
+    const coreDirty = isCoreFormDirty(bundle);
+    const offerDirty = isOfferFormDirty(bundle);
+    const contactDirty = isContactFormDirty();
+    const interviewDirty = isInterviewFormDirty();
+    if (!coreDirty && !offerDirty && !contactDirty && !interviewDirty) {
+      onOpenChange(false);
+      return;
+    }
+    if (coreDirty && (!title.trim() || !company.trim())) {
+      setActionError("Job title and company are required before closing.");
+      return;
+    }
+    if (contactDirty && !cName.trim()) {
+      setActionError("Contact name is required to save this contact before closing.");
+      return;
+    }
+    if (interviewDirty && !iRoundType.trim()) {
+      setActionError("Interview round type is required to save this round before closing.");
+      return;
+    }
+
+    autoSavingRef.current = true;
+    setActionError(null);
+    try {
+      if (coreDirty) {
+        setSavingCore(true);
+        await onUpdateJob({
+          id: bundle.job.id,
+          title: title.trim(),
+          company: company.trim(),
+          stage_id: stageId,
+          priority,
+          location: location.trim(),
+          work_mode: workMode,
+          job_type: jobType,
+          source_url: sourceUrl.trim(),
+          source_name: sourceName.trim(),
+          date_posted: datePosted || null,
+          date_applied: dateApplied || null,
+          description,
+          notes,
+        });
+        setSavingCore(false);
+      }
+      if (offerDirty) {
+        setSavingOffer(true);
+        await onUpsertOffer({
+          job_id: bundle.job.id,
+          posted_salary_min: parseOptionalNumber(postedMin),
+          posted_salary_max: parseOptionalNumber(postedMax),
+          expected_salary: parseOptionalNumber(expectedSalary),
+          offered_base: parseOptionalNumber(offeredBase),
+          offered_bonus: parseOptionalNumber(offeredBonus),
+          offered_equity: offeredEquity.trim(),
+          offered_benefits: offeredBenefits.trim(),
+          currency: currency.trim() || "USD",
+          response_deadline: responseDeadline || null,
+          negotiation_notes: negotiationNotes,
+        });
+        setSavingOffer(false);
+      }
+      if (contactDirty) {
+        setSavingContact(true);
+        await onUpsertContact({
+          ...(editingContactId ? { id: editingContactId } : {}),
+          job_id: bundle.job.id,
+          name: cName.trim(),
+          role: cRole.trim(),
+          email: cEmail.trim(),
+          phone: cPhone.trim(),
+          linkedin_url: cLinkedin.trim(),
+          last_contacted_at: cLastContacted || null,
+          notes: cNotes,
+        });
+        setContactFormOpen(false);
+        setSavingContact(false);
+      }
+      if (interviewDirty) {
+        setSavingInterview(true);
+        await onUpsertInterview({
+          ...(editingInterviewId ? { id: editingInterviewId } : {}),
+          job_id: bundle.job.id,
+          round_type: iRoundType.trim(),
+          scheduled_at: localDateTimeInputToUtcIso(iScheduledAt),
+          interviewer: iInterviewer.trim(),
+          format_or_link: iFormatOrLink.trim(),
+          outcome: iOutcome,
+          prep_notes: iPrepNotes,
+          questions_asked: iQuestions,
+          follow_up_notes: iFollowUp,
+        });
+        setInterviewFormOpen(false);
+        setSavingInterview(false);
+      }
+      onOpenChange(false);
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : "Could not save your changes before closing.",
+      );
+    } finally {
+      autoSavingRef.current = false;
+      setSavingCore(false);
+      setSavingOffer(false);
+      setSavingContact(false);
+      setSavingInterview(false);
+    }
+  };
+
+  useModalHistory(open, () => void handleRequestClose(), "job-detail-sheet");
+  useModalHistory(Boolean(previewUrl), () => setPreviewUrl(null), "job-attachment-preview");
+
+  const hasUnsavedWork =
+    open &&
+    (isCoreFormDirty(bundle) ||
+      isOfferFormDirty(bundle) ||
+      isContactFormDirty() ||
+      isInterviewFormDirty() ||
+      savingCore ||
+      savingOffer ||
+      savingContact ||
+      savingInterview);
+
+  useEffect(() => {
+    if (!hasUnsavedWork) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [hasUnsavedWork]);
 
   const reload = async (id: string, opts: { forceCore?: boolean; forceOffer?: boolean } = {}) => {
     setLoading(true);
@@ -565,7 +760,13 @@ export function JobDetailSheet({
 
   return (
     <>
-      <Sheet open={open} onOpenChange={onOpenChange}>
+      <Sheet
+        open={open}
+        onOpenChange={(next) => {
+          if (next) onOpenChange(true);
+          else void handleRequestClose();
+        }}
+      >
         <SheetContent className="w-full max-w-none sm:max-w-2xl h-[100dvh] overflow-y-auto p-0 bg-[#FBF8F6] pb-safe">
           <SheetHeader className="px-4 sm:px-6 py-3.5 sm:py-4 pt-safe bg-white border-b border-[#ECE7E4] sticky top-0 z-10">
             <div className="flex items-start justify-between gap-3 pr-8">
@@ -615,7 +816,7 @@ export function JobDetailSheet({
                     type="button"
                     variant="ghost"
                     size="icon"
-                    className="h-8 w-8 text-slate-400 hover:text-rose-600 hover:bg-rose-50"
+                    className="h-8 w-8 text-slate-600 hover:text-rose-600 hover:bg-rose-50"
                     title="Permanently delete job"
                     aria-label="Permanently delete job"
                     onClick={() => setConfirmDeleteOpen(true)}
@@ -718,7 +919,7 @@ export function JobDetailSheet({
                     </div>
 
                     {bundle.snapshots.length === 0 ? (
-                      <p className="text-xs text-slate-400 italic">
+                      <p className="text-xs text-slate-600 italic">
                         No resume snapshot attached yet.
                       </p>
                     ) : (
@@ -731,7 +932,7 @@ export function JobDetailSheet({
                             <div className="min-w-0">
                               <div className="text-xs font-semibold text-[#18152B] truncate">
                                 {snap.resume_name}{" "}
-                                <span className="text-slate-400 font-normal">
+                                <span className="text-slate-600 font-normal">
                                   (Rev {snap.resume_revision})
                                 </span>
                               </div>
@@ -962,7 +1163,7 @@ export function JobDetailSheet({
                   </div>
 
                   {contactFormOpen && (
-                    <div className="bg-white rounded-2xl border border-[#5B45FF]/30 p-4 space-y-3">
+                    <div className="bg-white rounded-2xl border border-[#BE185D]/30 p-4 space-y-3">
                       <h4 className="text-sm font-bold text-[#18152B]">
                         {editingContactId ? "Edit Contact" : "New Contact"}
                       </h4>
@@ -1065,7 +1266,7 @@ export function JobDetailSheet({
                               type="button"
                               variant="ghost"
                               size="icon"
-                              className="h-7 w-7 text-slate-400 hover:text-rose-600"
+                              className="h-7 w-7 text-slate-600 hover:text-rose-600"
                               aria-label={`Delete ${c.name}`}
                               onClick={() =>
                                 setPendingEntryDelete({
@@ -1093,7 +1294,7 @@ export function JobDetailSheet({
                                 href={safeLinkedin}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="text-[#5B45FF] hover:underline"
+                                className="text-[#BE185D] hover:underline"
                               >
                                 LinkedIn
                               </a>
@@ -1128,7 +1329,7 @@ export function JobDetailSheet({
                   </div>
 
                   {interviewFormOpen && (
-                    <div className="bg-white rounded-2xl border border-[#5B45FF]/30 p-4 space-y-3">
+                    <div className="bg-white rounded-2xl border border-[#BE185D]/30 p-4 space-y-3">
                       <h4 className="text-sm font-bold text-[#18152B]">
                         {editingInterviewId ? "Edit Interview Round" : "New Interview Round"}
                       </h4>
@@ -1259,7 +1460,7 @@ export function JobDetailSheet({
                               type="button"
                               variant="ghost"
                               size="icon"
-                              className="h-7 w-7 text-slate-400 hover:text-rose-600"
+                              className="h-7 w-7 text-slate-600 hover:text-rose-600"
                               aria-label={`Delete ${round.round_type}`}
                               onClick={() =>
                                 setPendingEntryDelete({
@@ -1454,7 +1655,7 @@ export function JobDetailSheet({
 
                     <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
                       <div
-                        className={`h-full rounded-full ${quotaPct > 85 ? "bg-rose-500" : "bg-[#5B45FF]"}`}
+                        className={`h-full rounded-full ${quotaPct > 85 ? "bg-rose-500" : "bg-[#BE185D]"}`}
                         style={{ width: `${quotaPct}%` }}
                       />
                     </div>
@@ -1554,7 +1755,7 @@ export function JobDetailSheet({
                             type="button"
                             variant="ghost"
                             size="icon"
-                            className="h-7 w-7 text-slate-400 hover:text-rose-600"
+                            className="h-7 w-7 text-slate-600 hover:text-rose-600"
                             aria-label={`Delete ${att.file_name}`}
                             onClick={() =>
                               setPendingEntryDelete({
@@ -1586,9 +1787,9 @@ export function JobDetailSheet({
                       <ol className="space-y-3 border-l-2 border-[#ECE7E4] pl-4 ml-1">
                         {bundle.activities.map((ev) => (
                           <li key={ev.id} className="relative">
-                            <span className="absolute -left-[21px] top-1.5 w-2.5 h-2.5 rounded-full bg-[#5B45FF] ring-4 ring-white" />
+                            <span className="absolute -left-[21px] top-1.5 w-2.5 h-2.5 rounded-full bg-[#BE185D] ring-4 ring-white" />
                             <div className="text-xs font-semibold text-[#18152B]">{ev.summary}</div>
-                            <div className="text-[11px] text-slate-400 flex items-center gap-1 mt-0.5">
+                            <div className="text-[11px] text-slate-600 flex items-center gap-1 mt-0.5">
                               <Clock className="w-3 h-3" />{" "}
                               {new Date(ev.created_at).toLocaleString()}
                             </div>

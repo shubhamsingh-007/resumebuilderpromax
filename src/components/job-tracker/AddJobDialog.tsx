@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useModalHistory } from "@/hooks/use-modal-history";
 import { detectDuplicateJobs } from "@/lib/job-tracker/domain";
 import {
   JOB_TYPE_LABELS,
@@ -161,6 +162,15 @@ export function AddJobDialog({
     setSubmitError(null);
   };
 
+  useModalHistory(
+    open,
+    () => {
+      resetForm();
+      onOpenChange(false);
+    },
+    "add-job-dialog",
+  );
+
   const handleFetchUrl = async () => {
     if (!urlInput.trim()) return;
     setScraping(true);
@@ -296,7 +306,7 @@ export function AddJobDialog({
           <TabsContent value="manual" className="pt-3">
             <form onSubmit={handleSubmit} className="space-y-3.5">
               {scrapeNotice && (
-                <div className="p-3 rounded-xl bg-[#F3F0FF] border border-[#5B45FF]/20 text-xs text-[#31238A]">
+                <div className="p-3 rounded-xl bg-[#FDF2F8] border border-[#BE185D]/20 text-xs text-[#31238A]">
                   {scrapeNotice}
                 </div>
               )}
@@ -474,7 +484,7 @@ export function AddJobDialog({
                 <Button
                   type="submit"
                   disabled={submitting}
-                  className="bg-[#F43F7A] hover:bg-[#e12e68] text-white"
+                  className="bg-[#292524] hover:bg-[#1C1917] text-white"
                 >
                   {submitting ? "Saving…" : duplicates.length > 0 ? "Save Anyway" : "Save Job"}
                 </Button>

@@ -1,6 +1,9 @@
 import { Link } from "@tanstack/react-router";
 import { Briefcase, FileText, LogOut, User } from "lucide-react";
 
+import BrandMark from "@/components/BrandMark";
+import { resetStudioNavToOverview } from "@/lib/studio-nav-state";
+
 export interface SidebarUser {
   id: string;
   email: string;
@@ -27,20 +30,23 @@ export function AppSidebar({
         : "font-medium text-[#4A4658] hover:bg-white/60 hover:text-[#18152B]"
     }`;
 
+  const handleGoToOverview = () => {
+    resetStudioNavToOverview();
+    onSelectResume?.();
+  };
+
   return (
     <aside className="no-print flex shrink-0 flex-row items-center justify-between gap-2 sm:gap-3 border-b border-[#E7E2DC] bg-[#EFECE7] px-3 sm:px-4 py-2.5 sm:py-3 pt-[calc(var(--safe-top)+0.625rem)] lg:sticky lg:top-0 lg:h-dvh lg:w-60 lg:flex-col lg:items-stretch lg:border-b-0 lg:border-r lg:px-4 lg:py-6">
       <div className="flex items-center gap-2 sm:gap-4 min-w-0 lg:flex-col lg:items-stretch lg:gap-6">
         {/* Brand */}
         <Link
           to="/"
-          onClick={() => onSelectResume?.()}
-          className="flex items-center gap-2 px-1 sm:px-2 shrink-0"
+          onClick={handleGoToOverview}
+          className="flex items-center gap-2.5 px-1 sm:px-1.5 shrink-0"
         >
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white text-[#F43F7A] shadow-xs">
-            <FileText className="h-5 w-5" />
-          </span>
-          <span className="hidden sm:inline text-lg font-extrabold tracking-tight text-[#18152B]">
-            ResumeFlow
+          <BrandMark className="h-9 w-9" />
+          <span className="hidden sm:inline whitespace-nowrap text-[17px] font-bold tracking-tight text-[#18152B] font-display">
+            Resume <span className="text-[#BE185D]">Typeset</span>
           </span>
         </Link>
 
@@ -52,7 +58,7 @@ export function AppSidebar({
           {active === "resume" ? (
             <button
               type="button"
-              onClick={() => onSelectResume?.()}
+              onClick={handleGoToOverview}
               aria-current="page"
               className={navItemClass(true)}
             >
@@ -60,7 +66,7 @@ export function AppSidebar({
               <span>Resume</span>
             </button>
           ) : (
-            <Link to="/" className={navItemClass(false)}>
+            <Link to="/" onClick={handleGoToOverview} className={navItemClass(false)}>
               <FileText className="h-4 w-4 shrink-0" />
               <span>Resume</span>
             </Link>

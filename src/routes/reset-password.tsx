@@ -9,13 +9,13 @@ import { supabase } from "@/integrations/supabase/client";
 export const Route = createFileRoute("/reset-password")({
   head: () => ({
     meta: [
-      { title: "Choose a new password — ResumeFlow Studio" },
-      { name: "description", content: "Set a new password for your ResumeFlow Studio account." },
+      { title: "Choose a new password — Resume Typeset" },
+      { name: "description", content: "Set a new password for your Resume Typeset account." },
       { name: "robots", content: "noindex" },
-      { property: "og:title", content: "Choose a new password — ResumeFlow Studio" },
+      { property: "og:title", content: "Choose a new password — Resume Typeset" },
       {
         property: "og:description",
-        content: "Set a new password for your ResumeFlow Studio account.",
+        content: "Set a new password for your Resume Typeset account.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

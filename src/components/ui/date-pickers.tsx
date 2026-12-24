@@ -131,14 +131,14 @@ export function MonthPicker({
             disabled={disabled}
             aria-label={ariaLabel || placeholder}
             className={cn(
-              "w-full h-9 px-3 rounded-[10px] bg-white border border-slate-200 text-xs flex items-center gap-2 text-left transition-colors focus:outline-hidden focus-visible:border-[#5B45FF] focus-visible:ring-[3px] focus-visible:ring-[#5B45FF]/15",
-              display ? "text-[#18152B] font-semibold pr-7" : "text-slate-400 font-normal",
+              "w-full h-9 px-3 rounded-[10px] bg-white border border-slate-200 text-xs flex items-center gap-2 text-left transition-colors focus:outline-hidden focus-visible:border-[#BE185D] focus-visible:ring-[3px] focus-visible:ring-[#BE185D]/15",
+              display ? "text-[#18152B] font-semibold pr-7" : "text-slate-600 font-normal",
               disabled
                 ? "opacity-45 cursor-not-allowed"
                 : "hover:border-[var(--text-muted)]/60 cursor-pointer",
             )}
           >
-            <CalendarIcon className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+            <CalendarIcon className="w-3.5 h-3.5 text-slate-600 shrink-0" />
             <span className="truncate">{display || placeholder}</span>
           </button>
         </PopoverTrigger>
@@ -150,7 +150,7 @@ export function MonthPicker({
               e.stopPropagation();
               onChange("");
             }}
-            className="absolute right-2 p-0.5 rounded-[6px] text-slate-400 hover:text-[#18152B] hover:bg-slate-100 transition-colors cursor-pointer"
+            className="absolute right-2 p-0.5 rounded-[6px] text-slate-600 hover:text-[#18152B] hover:bg-slate-100 transition-colors cursor-pointer"
           >
             <X className="w-3 h-3" />
           </button>
@@ -174,7 +174,7 @@ export function MonthPicker({
             aria-label="Select year"
             value={viewYear}
             onChange={(e) => setViewYear(Number(e.target.value))}
-            className="h-8 rounded-[9px] border border-slate-200 bg-[#F3F2F7] px-2.5 text-sm font-semibold text-[#18152B] focus:outline-hidden focus:border-[#5B45FF] cursor-pointer tabular-nums"
+            className="h-8 rounded-[9px] border border-slate-200 bg-[#F3F2F7] px-2.5 text-sm font-semibold text-[#18152B] focus:outline-hidden focus:border-[#BE185D] cursor-pointer tabular-nums"
           >
             {years.map((y) => (
               <option key={y} value={y}>
@@ -208,9 +208,9 @@ export function MonthPicker({
                 className={cn(
                   "h-9 rounded-[9px] text-xs font-semibold transition-colors cursor-pointer",
                   isSelected
-                    ? "bg-[#5B45FF] text-white shadow-xs"
+                    ? "bg-[#BE185D] text-white shadow-xs"
                     : isCurrent
-                      ? "bg-[#F3F0FF] text-[#5B45FF] ring-1 ring-[#5B45FF]/30"
+                      ? "bg-[#FDF2F8] text-[#BE185D] ring-1 ring-[#BE185D]/30"
                       : "text-[#18152B] hover:bg-slate-100",
                 )}
               >
@@ -227,7 +227,7 @@ export function MonthPicker({
               onChange(`${currentYear}-${pad2(currentMonth)}`);
               setOpen(false);
             }}
-            className="text-[11px] font-semibold text-[#5B45FF] hover:underline cursor-pointer"
+            className="text-[11px] font-semibold text-[#BE185D] hover:underline cursor-pointer"
           >
             This month
           </button>
@@ -238,7 +238,7 @@ export function MonthPicker({
                 onChange("");
                 setOpen(false);
               }}
-              className="text-[11px] font-semibold text-slate-400 hover:text-rose-600 cursor-pointer"
+              className="text-[11px] font-semibold text-slate-600 hover:text-rose-600 cursor-pointer"
             >
               Clear
             </button>
@@ -282,19 +282,19 @@ export function DatePicker({
             disabled={disabled}
             aria-label={ariaLabel || placeholder}
             className={cn(
-              "flex items-center gap-1.5 border border-slate-200 bg-white text-left transition-colors focus:outline-hidden focus-visible:border-[#5B45FF] focus-visible:ring-[3px] focus-visible:ring-[#5B45FF]/15",
+              "flex items-center gap-1.5 border border-slate-200 bg-white text-left transition-colors focus:outline-hidden focus-visible:border-[#BE185D] focus-visible:ring-[3px] focus-visible:ring-[#BE185D]/15",
               compact
                 ? "h-8 px-2.5 rounded-[9px] text-xs min-w-[126px]"
                 : "w-full h-9 px-3 rounded-[10px] text-xs",
               display
                 ? cn("text-[#18152B] font-semibold", compact ? "pr-6" : "pr-7")
-                : "text-slate-400 font-normal",
+                : "text-slate-600 font-normal",
               disabled
                 ? "opacity-45 cursor-not-allowed"
                 : "hover:border-[var(--text-muted)]/60 cursor-pointer",
             )}
           >
-            <CalendarIcon className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+            <CalendarIcon className="w-3.5 h-3.5 text-slate-600 shrink-0" />
             <span className="truncate">{display || placeholder}</span>
           </button>
         </PopoverTrigger>
@@ -306,7 +306,7 @@ export function DatePicker({
               e.stopPropagation();
               onChange("");
             }}
-            className="absolute right-1.5 p-0.5 rounded-[6px] text-slate-400 hover:text-[#18152B] hover:bg-slate-100 transition-colors cursor-pointer"
+            className="absolute right-1.5 p-0.5 rounded-[6px] text-slate-600 hover:text-[#18152B] hover:bg-slate-100 transition-colors cursor-pointer"
           >
             <X className="w-3 h-3" />
           </button>
@@ -339,7 +339,7 @@ export function DatePicker({
               onChange(formatYMD(new Date()));
               setOpen(false);
             }}
-            className="text-[11px] font-semibold text-[#5B45FF] hover:underline cursor-pointer"
+            className="text-[11px] font-semibold text-[#BE185D] hover:underline cursor-pointer"
           >
             Today
           </button>
@@ -350,7 +350,7 @@ export function DatePicker({
                 onChange("");
                 setOpen(false);
               }}
-              className="text-[11px] font-semibold text-slate-400 hover:text-rose-600 cursor-pointer"
+              className="text-[11px] font-semibold text-slate-600 hover:text-rose-600 cursor-pointer"
             >
               Clear
             </button>
@@ -407,14 +407,14 @@ export function DateTimePicker({
             disabled={disabled}
             aria-label={ariaLabel || placeholder}
             className={cn(
-              "w-full h-9 px-3 rounded-[10px] bg-white border border-slate-200 text-xs flex items-center gap-2 text-left transition-colors focus:outline-hidden focus-visible:border-[#5B45FF] focus-visible:ring-[3px] focus-visible:ring-[#5B45FF]/15",
-              display ? "text-[#18152B] font-semibold pr-7" : "text-slate-400 font-normal",
+              "w-full h-9 px-3 rounded-[10px] bg-white border border-slate-200 text-xs flex items-center gap-2 text-left transition-colors focus:outline-hidden focus-visible:border-[#BE185D] focus-visible:ring-[3px] focus-visible:ring-[#BE185D]/15",
+              display ? "text-[#18152B] font-semibold pr-7" : "text-slate-600 font-normal",
               disabled
                 ? "opacity-45 cursor-not-allowed"
                 : "hover:border-[var(--text-muted)]/60 cursor-pointer",
             )}
           >
-            <CalendarIcon className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+            <CalendarIcon className="w-3.5 h-3.5 text-slate-600 shrink-0" />
             <span className="truncate">{display || placeholder}</span>
           </button>
         </PopoverTrigger>
@@ -426,7 +426,7 @@ export function DateTimePicker({
               e.stopPropagation();
               onChange("");
             }}
-            className="absolute right-2 p-0.5 rounded-[6px] text-slate-400 hover:text-[#18152B] hover:bg-slate-100 transition-colors cursor-pointer"
+            className="absolute right-2 p-0.5 rounded-[6px] text-slate-600 hover:text-[#18152B] hover:bg-slate-100 transition-colors cursor-pointer"
           >
             <X className="w-3 h-3" />
           </button>
@@ -452,7 +452,7 @@ export function DateTimePicker({
 
         <div className="mt-2 pt-2.5 px-1.5 border-t border-[#ECE7E4] flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-600">
-            <Clock className="w-3.5 h-3.5 text-slate-400" />
+            <Clock className="w-3.5 h-3.5 text-slate-600" />
             <span>Time</span>
           </div>
           <div className="flex items-center gap-1">
@@ -460,7 +460,7 @@ export function DateTimePicker({
               aria-label="Hour"
               value={hour12}
               onChange={(e) => handleTimeChange(Number(e.target.value), minute, isPM)}
-              className="h-8 rounded-[8px] border border-slate-200 bg-[#F3F2F7] px-1.5 text-xs font-semibold text-[#18152B] focus:outline-hidden focus:border-[#5B45FF] tabular-nums"
+              className="h-8 rounded-[8px] border border-slate-200 bg-[#F3F2F7] px-1.5 text-xs font-semibold text-[#18152B] focus:outline-hidden focus:border-[#BE185D] tabular-nums"
             >
               {[12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((h) => (
                 <option key={h} value={h}>
@@ -468,12 +468,12 @@ export function DateTimePicker({
                 </option>
               ))}
             </select>
-            <span className="text-xs font-bold text-slate-400">:</span>
+            <span className="text-xs font-bold text-slate-600">:</span>
             <select
               aria-label="Minute"
               value={minute}
               onChange={(e) => handleTimeChange(hour12, Number(e.target.value), isPM)}
-              className="h-8 rounded-[8px] border border-slate-200 bg-[#F3F2F7] px-1.5 text-xs font-semibold text-[#18152B] focus:outline-hidden focus:border-[#5B45FF] tabular-nums"
+              className="h-8 rounded-[8px] border border-slate-200 bg-[#F3F2F7] px-1.5 text-xs font-semibold text-[#18152B] focus:outline-hidden focus:border-[#BE185D] tabular-nums"
             >
               {[0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55].map((m) => (
                 <option key={m} value={m}>
@@ -493,7 +493,7 @@ export function DateTimePicker({
                     className={cn(
                       "px-2 py-1 rounded-[6px] text-[11px] font-semibold transition-colors cursor-pointer",
                       active
-                        ? "bg-[#5B45FF] text-white shadow-2xs"
+                        ? "bg-[#BE185D] text-white shadow-2xs"
                         : "text-slate-600 hover:text-[#18152B]",
                     )}
                   >
@@ -513,7 +513,7 @@ export function DateTimePicker({
               const roundedMin = Math.round(now.getMinutes() / 5) * 5;
               commit(now, now.getHours(), roundedMin >= 60 ? 55 : roundedMin);
             }}
-            className="text-[11px] font-semibold text-[#5B45FF] hover:underline cursor-pointer"
+            className="text-[11px] font-semibold text-[#BE185D] hover:underline cursor-pointer"
           >
             Now
           </button>
@@ -525,7 +525,7 @@ export function DateTimePicker({
                   onChange("");
                   setOpen(false);
                 }}
-                className="text-[11px] font-semibold text-slate-400 hover:text-rose-600 cursor-pointer"
+                className="text-[11px] font-semibold text-slate-600 hover:text-rose-600 cursor-pointer"
               >
                 Clear
               </button>

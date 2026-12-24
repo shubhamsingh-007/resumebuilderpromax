@@ -65,6 +65,17 @@
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-left: env(safe-area-inset-left, 0px);
 
+  /* Scheme 7 "Refined Pink" chrome roles (components use these hexes via Tailwind arbitrary values).
+     Rule: --brand-primary owns primary actions + focus; --brand-selected* owns selected/active state;
+     --chrome-secondary is the only muted text color (slate-600 tier). Ink #18152B stays the text/committed color.
+     Resume-template colours (user content) are separate and must not be replaced with these. */
+  --brand-primary: #BE185D; /* white text on it: 6.0:1 */
+  --solid-button: #292524; /* Warm Ink: Download/Add Content/Preview/Done only; white text 15.2:1, hover --solid-button-hover: #1C1917 (17.5:1) */
+  --brand-primary-hover: #9D174D; /* white text on it: 7.9:1 */
+  --brand-selected-bg: #FDF2F8;
+  --brand-selected-text: #9D174D; /* on --brand-selected-bg: 7.2:1; --brand-primary on it: 5.5:1 */
+  --chrome-secondary: #475569; /* slate-600: 7.6:1 on white, 7.2:1 on canvas #FBF8F6 */
+
   --radius: 0.625rem;
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
@@ -98,6 +109,11 @@
   --sidebar-accent-foreground: oklch(0.205 0 0);
   --sidebar-border: oklch(0.922 0 0);
   --sidebar-ring: oklch(0.708 0 0);
+}
+
+::selection {
+  background: var(--brand-selected-bg);
+  color: var(--brand-selected-text);
 }
 
 .dark {

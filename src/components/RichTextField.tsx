@@ -191,14 +191,14 @@ export function RichTextField({
   };
 
   const buttonClass = (on: boolean) =>
-    `touch-target w-9 h-9 lg:w-8 lg:h-8 rounded-[8px] flex items-center justify-center transition-colors cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#5B45FF] ${
+    `touch-target w-9 h-9 lg:w-8 lg:h-8 rounded-[8px] flex items-center justify-center transition-colors cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#BE185D] ${
       on
-        ? "bg-[#5B45FF] text-white shadow-2xs"
+        ? "bg-[#BE185D] text-white shadow-2xs"
         : "text-slate-600 hover:text-[#18152B] hover:bg-white"
     }`;
 
   return (
-    <div className="rounded-[10px] bg-white border border-slate-200 focus-within:border-[#5B45FF] focus-within:ring-[3px] focus-within:ring-[#5B45FF]/15 transition-[border-color,box-shadow]">
+    <div className="rounded-[10px] bg-white border border-slate-200 focus-within:border-[#BE185D] focus-within:ring-[3px] focus-within:ring-[#BE185D]/15 transition-[border-color,box-shadow]">
       <div className="flex items-center justify-between gap-2 flex-wrap px-2 py-1.5 border-b border-[#ECE7E4] bg-[#F3F2F7]/70 rounded-t-[9px]">
         <div className="flex items-center gap-1 flex-wrap">
           <button
@@ -345,7 +345,7 @@ export function RichTextField({
       </Dialog>
       <div className="relative">
         {empty && placeholder && (
-          <div className="absolute inset-0 px-3.5 py-2.5 text-sm leading-relaxed text-slate-400 pointer-events-none whitespace-pre-wrap">
+          <div className="absolute inset-0 px-3.5 py-2.5 text-sm leading-relaxed text-slate-600 pointer-events-none whitespace-pre-wrap">
             {placeholder}
           </div>
         )}

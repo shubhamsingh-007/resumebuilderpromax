@@ -73,10 +73,47 @@ export function readStudioNavState(availableResumeIds: string[]): StudioNavState
 }
 
 /**
- * Persists the current Studio view, active resume ID, and customize section
- * to sessionStorage and updates URL search params without adding history entries.
+ * Reads the Studio view/resume/section strictly from the current URL search params
+ * (without falling back to sessionStorage). Used on browser Back/Forward (`popstate`)
+ * so navigating back to `/` restores `"overview"`.
  */
-export function writeStudioNavState(state: StudioNavState): void {
+export function readStudioNavStateFromUrl(availableResumeIds: string[]): StudioNavState {
+  const validIds = new Set(availableResumeIds);
+  let view: StudioView | null = null;
+  let activeId: string | null = null;
+  let customizeNav: string | null = null;
+
+  try {
+    if (typeof window !== "undefined" && window.location?.search) {
+      const params = new URLSearchParams(window.location.search);
+      const urlView = params.get("view");
+      const urlResume = params.get("resume");
+      const urlSection = params.get("section");
+      if (isValidView(urlView)) view = urlView;
+      if (urlResume && validIds.has(urlResume)) activeId = urlResume;
+      if (urlSection) customizeNav = urlSection;
+    }
+  } catch {
+    // Ignore restricted location environments
+  }
+
+  return {
+    view: view ?? "overview",
+    activeId: activeId ?? availableResumeIds[0] ?? null,
+    customizeNav,
+  };
+}
+
+/**
+ * Persists the current Studio view, active resume ID, and customize section
+ * to sessionStorage and updates URL search params. Pass `{ push: true }` when
+ * crossing between Overview and the Resume Editor so the browser Back button
+ * returns to Overview instead of leaving the Studio route.
+ */
+export function writeStudioNavState(
+  state: StudioNavState,
+  options?: { push?: boolean },
+): void {
   try {
     if (typeof window !== "undefined" && window.sessionStorage) {
       window.sessionStorage.setItem(STUDIO_NAV_STORAGE_KEY, JSON.stringify(state));
@@ -108,10 +145,44 @@ export function writeStudioNavState(state: StudioNavState): void {
       const nextUrl = `${url.pathname}${url.search}${url.hash}`;
       const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
       if (nextUrl !== currentUrl) {
-        window.history.replaceState(window.history.state, "", nextUrl);
+        if (options?.push && typeof window.history.pushState === "function") {
+          const currentState =
+            window.history.state && typeof window.history.state === "object"
+              ? { ...(window.history.state as Record<string, unknown>) }
+              : {};
+          delete currentState["__rfModal"];
+          delete currentState["__rfModalStack"];
+          window.history.pushState(currentState, "", nextUrl);
+        } else {
+          window.history.replaceState(window.history.state, "", nextUrl);
+        }
       }
     }
   } catch {
     // Ignore history API restrictions
+  }
+}
+
+/**
+ * Resets the persisted Studio view in sessionStorage to "overview" while
+ * preserving activeId/customizeNav. Called when navigating to `/` from another
+ * route (e.g. clicking "Resume" in the sidebar from `/jobs`) so it always lands
+ * on the Resume Overview list.
+ */
+export function resetStudioNavToOverview(): void {
+  try {
+    if (typeof window === "undefined" || !window.sessionStorage) return;
+    const raw = window.sessionStorage.getItem(STUDIO_NAV_STORAGE_KEY);
+    const parsed = raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
+    window.sessionStorage.setItem(
+      STUDIO_NAV_STORAGE_KEY,
+      JSON.stringify({
+        activeId: typeof parsed["activeId"] === "string" ? parsed["activeId"] : null,
+        customizeNav: typeof parsed["customizeNav"] === "string" ? parsed["customizeNav"] : null,
+        view: "overview",
+      }),
+    );
+  } catch {
+    // Ignore storage errors
   }
 }

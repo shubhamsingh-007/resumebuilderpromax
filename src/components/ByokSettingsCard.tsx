@@ -70,7 +70,7 @@ export function ByokSettingsCard({
           value={config.provider}
           onChange={(e) => handleProviderChange(e.target.value as ByokProvider)}
           data-testid="byok-provider-select"
-          className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-medium text-[#18152B] focus:outline-hidden focus:border-[#5B45FF]"
+          className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-medium text-[#18152B] focus:outline-hidden focus:border-[#BE185D]"
         >
           {BYOK_PROVIDERS.map((p) => (
             <option key={p.id} value={p.id}>
@@ -78,7 +78,7 @@ export function ByokSettingsCard({
             </option>
           ))}
         </select>
-        <p className="mt-1 text-[10px] text-slate-500">{preset.helpText}</p>
+        <p className="mt-1 text-[10px] text-slate-600">{preset.helpText}</p>
       </div>
 
       {/* Cloudflare Account ID */}
@@ -93,7 +93,7 @@ export function ByokSettingsCard({
             onChange={(e) => onChange({ ...config, accountId: e.target.value })}
             placeholder="32-character Cloudflare Account ID"
             data-testid="byok-account-id"
-            className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs focus:outline-hidden focus:border-[#5B45FF]"
+            className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs focus:outline-hidden focus:border-[#BE185D]"
           />
         </div>
       )}
@@ -112,7 +112,7 @@ export function ByokSettingsCard({
             onChange={(e) => onChange({ ...config, baseUrl: e.target.value })}
             placeholder={preset.baseUrlPlaceholder}
             data-testid="byok-base-url"
-            className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs focus:outline-hidden focus:border-[#5B45FF]"
+            className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs focus:outline-hidden focus:border-[#BE185D]"
           />
         </div>
       )}
@@ -130,7 +130,7 @@ export function ByokSettingsCard({
                 target="_blank"
                 rel="noopener noreferrer"
                 data-testid="byok-get-key-link"
-                className="inline-flex items-center gap-0.5 text-[11px] font-bold text-[#5B45FF] hover:underline shrink-0"
+                className="inline-flex items-center gap-0.5 text-[11px] font-bold text-[#BE185D] hover:underline shrink-0"
               >
                 <span>Get API key</span>
                 <ExternalLink className="w-3 h-3" />
@@ -143,7 +143,7 @@ export function ByokSettingsCard({
             onChange={(e) => onChange({ ...config, apiKey: e.target.value })}
             placeholder={preset.keyPlaceholder}
             data-testid="byok-api-key"
-            className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs focus:outline-hidden focus:border-[#5B45FF]"
+            className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs focus:outline-hidden focus:border-[#BE185D]"
           />
         </div>
 
@@ -158,7 +158,7 @@ export function ByokSettingsCard({
               }
             }}
             data-testid="byok-model-select"
-            className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs focus:outline-hidden focus:border-[#5B45FF]"
+            className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs focus:outline-hidden focus:border-[#BE185D]"
           >
             {preset.models.map((m) => (
               <option key={m.value} value={m.value}>
@@ -181,7 +181,7 @@ export function ByokSettingsCard({
           onChange={(e) => onChange({ ...config, model: e.target.value })}
           placeholder={preset.defaultModel}
           data-testid="byok-model-input"
-          className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-mono focus:outline-hidden focus:border-[#5B45FF]"
+          className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-mono focus:outline-hidden focus:border-[#BE185D]"
         />
       </div>
 
@@ -202,7 +202,7 @@ export function ByokSettingsCard({
           disabled={saving}
           onClick={onSave}
           data-testid="byok-save-btn"
-          className="w-full py-2.5 rounded-xl bg-linear-to-r from-[#5B45FF] to-[#7C5CFF] hover:brightness-105 text-white text-xs font-bold flex items-center justify-center gap-2 disabled:opacity-60 transition shadow-sm cursor-pointer"
+          className="w-full py-2.5 rounded-xl bg-[#292524] hover:bg-[#1C1917] text-white text-xs font-bold flex items-center justify-center gap-2 disabled:opacity-60 transition shadow-sm cursor-pointer"
         >
           {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
           <span>{saving ? "Testing & Connecting…" : `Test & Connect ${preset.shortLabel}`}</span>
@@ -228,7 +228,7 @@ export function ByokSettingsCard({
             disabled={saving}
             onClick={onSave}
             data-testid="byok-save-btn"
-            className="px-3.5 py-1.5 rounded-lg bg-[#5B45FF] text-white text-xs font-semibold hover:brightness-105 disabled:opacity-60 inline-flex items-center gap-1.5 cursor-pointer"
+            className="px-3.5 py-1.5 rounded-lg bg-[#292524] text-white text-xs font-semibold hover:bg-[#1C1917] disabled:opacity-60 inline-flex items-center gap-1.5 cursor-pointer"
           >
             {saving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
             {saving ? "Testing & Saving…" : "Save Settings"}
@@ -250,22 +250,22 @@ export function ByokSettingsCard({
           onClick={onToggleOpen}
           data-testid="byok-connect-toggle"
           aria-expanded={open}
-          className="w-full px-4 py-3 flex items-center justify-between gap-3 text-left bg-[#F3F0FF]/50 hover:bg-[#F3F0FF]/80 transition cursor-pointer"
+          className="w-full px-4 py-3 flex items-center justify-between gap-3 text-left bg-[#FDF2F8]/50 hover:bg-[#FDF2F8]/80 transition cursor-pointer"
         >
           <div className="flex items-center gap-2.5 min-w-0">
-            <span className="w-8 h-8 rounded-xl bg-[#5B45FF] text-white flex items-center justify-center shrink-0">
+            <span className="w-8 h-8 rounded-xl bg-[#BE185D] text-white flex items-center justify-center shrink-0">
               <KeyRound className="w-4 h-4" />
             </span>
             <div className="min-w-0">
               <div className="text-xs font-extrabold text-[#18152B] truncate">
                 Connect your AI key to unlock AI tools
               </div>
-              <div className="text-[11px] text-slate-500 truncate">
+              <div className="text-[11px] text-slate-600 truncate">
                 1-step setup · Stays strictly in your browser
               </div>
             </div>
           </div>
-          <span className="px-3 py-1.5 rounded-lg bg-[#5B45FF] text-white text-[11px] font-bold shrink-0">
+          <span className="px-3 py-1.5 rounded-lg bg-[#292524] text-white text-[11px] font-bold shrink-0">
             {open ? "Close" : "Connect Key"}
           </span>
         </button>
@@ -277,9 +277,9 @@ export function ByokSettingsCard({
           >
             <div
               data-testid="byok-free-tier-note"
-              className="px-3.5 py-2.5 rounded-xl bg-[#F3F0FF]/70 border border-[#5B45FF]/20 text-[11px] text-[#3B2E8C] flex items-start gap-2 leading-relaxed"
+              className="px-3.5 py-2.5 rounded-xl bg-[#FDF2F8]/70 border border-[#BE185D]/20 text-[11px] text-[#9D174D] flex items-start gap-2 leading-relaxed"
             >
-              <Info className="w-3.5 h-3.5 text-[#5B45FF] shrink-0 mt-0.5" />
+              <Info className="w-3.5 h-3.5 text-[#BE185D] shrink-0 mt-0.5" />
               <span>
                 <strong>Don&apos;t have a paid AI subscription?</strong> We suggest using{" "}
                 <strong>Google Gemini&apos;s free tier</strong> — you can generate a free key in{" "}
@@ -287,7 +287,7 @@ export function ByokSettingsCard({
                   href="https://aistudio.google.com/apikey"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="font-bold underline hover:text-[#5B45FF]"
+                  className="font-bold underline hover:text-[#BE185D]"
                 >
                   Google AI Studio
                 </a>{" "}
@@ -319,7 +319,7 @@ export function ByokSettingsCard({
             {configured ? `${preset.shortLabel} Active` : "Key Required"}
           </span>
           {configured && (
-            <span className="text-[11px] text-slate-400 truncate hidden sm:inline">
+            <span className="text-[11px] text-slate-600 truncate hidden sm:inline">
               · {config.model || preset.defaultModel}
             </span>
           )}
@@ -328,7 +328,7 @@ export function ByokSettingsCard({
           type="button"
           onClick={onToggleOpen}
           data-testid="byok-settings-toggle"
-          className="text-[11px] font-bold text-[#5B45FF] hover:underline shrink-0 cursor-pointer"
+          className="text-[11px] font-bold text-[#BE185D] hover:underline shrink-0 cursor-pointer"
         >
           {open ? "Close Settings" : "API Settings"}
         </button>

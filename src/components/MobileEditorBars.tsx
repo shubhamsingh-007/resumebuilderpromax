@@ -98,7 +98,7 @@ export function MobileEditorBars({
             onClick={() => onChangeView("overview")}
             aria-label="Back to Overview"
             title="Overview"
-            className="touch-target inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-[#18152B] dark:text-foreground hover:bg-slate-100 dark:hover:bg-muted transition cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#5B45FF]"
+            className="touch-target inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-[#18152B] dark:text-foreground hover:bg-slate-100 dark:hover:bg-muted transition cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#BE185D]"
           >
             <LayoutGrid className="w-5 h-5" />
           </button>
@@ -107,10 +107,10 @@ export function MobileEditorBars({
             type="button"
             onClick={() => setResumeSheetOpen(true)}
             aria-label={`Switch resume (${activeResume.name})`}
-            className="touch-target inline-flex h-11 min-w-0 max-w-[165px] sm:max-w-[240px] items-center gap-1.5 rounded-xl bg-[#F3F2F7] dark:bg-muted px-3 text-sm font-semibold text-[#18152B] dark:text-foreground hover:bg-[#EAE8F2] transition cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#5B45FF]"
+            className="touch-target inline-flex h-11 min-w-0 max-w-[165px] sm:max-w-[240px] items-center gap-1.5 rounded-xl bg-[#F3F2F7] dark:bg-muted px-3 text-sm font-semibold text-[#18152B] dark:text-foreground hover:bg-[#EAE8F2] transition cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#BE185D]"
           >
             <span className="truncate">{activeResume.name}</span>
-            <ChevronDown className="w-4 h-4 shrink-0 text-slate-500" />
+            <ChevronDown className="w-4 h-4 shrink-0 text-slate-600" />
           </button>
         </div>
 
@@ -121,7 +121,7 @@ export function MobileEditorBars({
             disabled={!canUndo}
             aria-label="Undo"
             title="Undo"
-            className="touch-target inline-flex h-11 w-11 items-center justify-center rounded-xl text-slate-700 dark:text-foreground hover:bg-slate-100 dark:hover:bg-muted disabled:opacity-30 transition cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#5B45FF]"
+            className="touch-target inline-flex h-11 w-11 items-center justify-center rounded-xl text-slate-700 dark:text-foreground hover:bg-slate-100 dark:hover:bg-muted disabled:opacity-30 transition cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#BE185D]"
           >
             <Undo2 className="w-4 h-4" />
           </button>
@@ -132,7 +132,7 @@ export function MobileEditorBars({
             disabled={!canRedo}
             aria-label="Redo"
             title="Redo"
-            className="touch-target inline-flex h-11 w-11 items-center justify-center rounded-xl text-slate-700 dark:text-foreground hover:bg-slate-100 dark:hover:bg-muted disabled:opacity-30 transition cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#5B45FF]"
+            className="touch-target inline-flex h-11 w-11 items-center justify-center rounded-xl text-slate-700 dark:text-foreground hover:bg-slate-100 dark:hover:bg-muted disabled:opacity-30 transition cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#BE185D]"
           >
             <Redo2 className="w-4 h-4" />
           </button>
@@ -142,7 +142,7 @@ export function MobileEditorBars({
             onClick={() => setDownloadSheetOpen(true)}
             aria-label="Download resume"
             title="Download resume"
-            className="touch-target inline-flex h-11 w-11 items-center justify-center rounded-xl bg-[#18152B] dark:bg-primary text-white dark:text-primary-foreground hover:opacity-95 transition cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#5B45FF]"
+            className="touch-target inline-flex h-11 w-11 items-center justify-center rounded-xl bg-[#18152B] dark:bg-primary text-white dark:text-primary-foreground hover:opacity-95 transition cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#BE185D]"
           >
             <Download className="w-4 h-4" />
           </button>
@@ -152,7 +152,7 @@ export function MobileEditorBars({
             onClick={() => setMoreSheetOpen(true)}
             aria-label="More options"
             title="More options"
-            className="touch-target inline-flex h-11 w-11 items-center justify-center rounded-xl text-slate-700 dark:text-foreground hover:bg-slate-100 dark:hover:bg-muted transition cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#5B45FF]"
+            className="touch-target inline-flex h-11 w-11 items-center justify-center rounded-xl text-slate-700 dark:text-foreground hover:bg-slate-100 dark:hover:bg-muted transition cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#BE185D]"
           >
             <MoreVertical className="w-5 h-5" />
           </button>
@@ -180,9 +180,9 @@ export function MobileEditorBars({
                 type="button"
                 onClick={() => onChangeView(item.id)}
                 aria-current={active ? "page" : undefined}
-                className={`touch-target flex flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-1.5 py-1.5 text-[11px] font-semibold transition cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#5B45FF] ${
+                className={`touch-target flex flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-1.5 py-1.5 text-[11px] font-semibold transition cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#BE185D] ${
                   active
-                    ? "bg-[#FFF0F5] text-[#F43F7A]"
+                    ? "bg-[#FDF2F8] text-[#BE185D]"
                     : "text-slate-600 dark:text-muted-foreground hover:text-[#18152B] dark:hover:text-foreground"
                 }`}
               >
@@ -197,7 +197,7 @@ export function MobileEditorBars({
             type="button"
             data-testid="mobile-preview-button"
             onClick={onOpenPreview}
-            className="touch-target inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#5B45FF] hover:bg-[#4B35F0] px-4 text-xs sm:text-sm font-bold text-white shadow-sm shadow-[#5B45FF]/25 transition active:scale-[0.98] cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#5B45FF] focus-visible:ring-offset-2"
+            className="touch-target inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#292524] hover:bg-[#1C1917] px-4 text-xs sm:text-sm font-bold text-white shadow-sm shadow-[#292524]/25 transition active:scale-[0.98] cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#BE185D] focus-visible:ring-offset-2"
           >
             <Eye className="w-4 h-4 shrink-0" />
             <span>Preview</span>
@@ -211,6 +211,7 @@ export function MobileEditorBars({
         onOpenChange={setResumeSheetOpen}
         title="Your Resumes"
         variant="sheet"
+        historyKey="mobile-resume-switcher"
         contentClassName="p-3 space-y-2"
       >
         <div className="space-y-1">
@@ -226,7 +227,7 @@ export function MobileEditorBars({
                 }}
                 className={`touch-target w-full flex items-center justify-between gap-2 px-3.5 py-3 rounded-xl text-sm text-left transition cursor-pointer ${
                   active
-                    ? "bg-[#F3F0FF] text-[#5B45FF] font-bold"
+                    ? "bg-[#FDF2F8] text-[#BE185D] font-bold"
                     : "hover:bg-muted text-foreground font-medium"
                 }`}
               >
@@ -255,7 +256,7 @@ export function MobileEditorBars({
               setResumeSheetOpen(false);
               onCreateNew();
             }}
-            className="touch-target w-full flex items-center gap-2.5 px-3.5 py-3 rounded-xl text-sm font-bold text-[#5B45FF] hover:bg-[#F3F0FF] transition cursor-pointer"
+            className="touch-target w-full flex items-center gap-2.5 px-3.5 py-3 rounded-xl text-sm font-bold text-[#BE185D] hover:bg-[#FDF2F8] transition cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             <span>Create New Resume</span>
@@ -269,6 +270,7 @@ export function MobileEditorBars({
         onOpenChange={setMoreSheetOpen}
         title="Resume Options"
         variant="sheet"
+        historyKey="mobile-more-options"
         contentClassName="p-3 space-y-1"
       >
         <Link
@@ -340,7 +342,7 @@ export function MobileEditorBars({
               setMoreSheetOpen(false);
               onOpenAccount();
             }}
-            className="touch-target w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-semibold text-[#5B45FF] hover:bg-[#F3F0FF] transition cursor-pointer"
+            className="touch-target w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-semibold text-[#BE185D] hover:bg-[#FDF2F8] transition cursor-pointer"
           >
             <User className="w-4 h-4" />
             <span>Log in / Create Account</span>
@@ -368,6 +370,7 @@ export function MobileEditorBars({
         onOpenChange={setDownloadSheetOpen}
         title="Download Resume"
         variant="sheet"
+        historyKey="mobile-download-sheet"
         contentClassName="p-3 space-y-1.5"
       >
         <button
@@ -376,14 +379,14 @@ export function MobileEditorBars({
             setDownloadSheetOpen(false);
             onDownload();
           }}
-          className="touch-target w-full flex items-start gap-3 px-3.5 py-3 rounded-xl hover:bg-[#F3F0FF] text-left transition cursor-pointer"
+          className="touch-target w-full flex items-start gap-3 px-3.5 py-3 rounded-xl hover:bg-[#FDF2F8] text-left transition cursor-pointer"
         >
-          <Download className="w-4 h-4 text-[#5B45FF] shrink-0 mt-0.5" />
+          <Download className="w-4 h-4 text-[#BE185D] shrink-0 mt-0.5" />
           <div>
             <div className="text-sm font-bold text-[#18152B] dark:text-foreground">
               Download as PDF
             </div>
-            <div className="text-xs text-slate-500">Save as PDF via print dialog</div>
+            <div className="text-xs text-slate-600">Save as PDF via print dialog</div>
           </div>
         </button>
 
@@ -393,14 +396,14 @@ export function MobileEditorBars({
             setDownloadSheetOpen(false);
             onDownloadDocx();
           }}
-          className="touch-target w-full flex items-start gap-3 px-3.5 py-3 rounded-xl hover:bg-[#F3F0FF] text-left transition cursor-pointer"
+          className="touch-target w-full flex items-start gap-3 px-3.5 py-3 rounded-xl hover:bg-[#FDF2F8] text-left transition cursor-pointer"
         >
           <FileText className="w-4 h-4 text-[#2563EB] shrink-0 mt-0.5" />
           <div>
             <div className="text-sm font-bold text-[#18152B] dark:text-foreground">
               Download as Word (.docx)
             </div>
-            <div className="text-xs text-slate-500">Editable, ATS-safe Word document</div>
+            <div className="text-xs text-slate-600">Editable, ATS-safe Word document</div>
           </div>
         </button>
       </ResponsiveModal>

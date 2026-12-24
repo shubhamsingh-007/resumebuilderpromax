@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
+import BrandMark from "@/components/BrandMark";
 import {
   Award,
   BookOpen,
@@ -26,6 +27,7 @@ import {
 } from "lucide-react";
 
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { useModalHistory } from "@/hooks/use-modal-history";
 import { ADD_CONTENT_OPTIONS, type AddContentOption } from "@/lib/resume-starters";
 
 const SECTION_ICONS: Record<string, LucideIcon> = {
@@ -68,6 +70,8 @@ export function AddContentDialog({
   onImport: () => void;
   importing: boolean;
 }) {
+  useModalHistory(open, () => onOpenChange(false), "add-content-dialog");
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="no-print w-[calc(100%-1.5rem)] max-w-5xl max-h-[90dvh] overflow-y-auto rounded-[18px] border-[#ECE7E4] bg-white p-5 sm:p-8">
@@ -104,16 +108,16 @@ export function AddContentDialog({
               key={option.id}
               type="button"
               onClick={() => onAdd(option)}
-              className={`group flex flex-col rounded-[14px] p-4 text-left transition-all duration-[150ms] cursor-pointer focus:outline-hidden focus-visible:ring-2 focus-visible:ring-[#5B45FF] ${
+              className={`group flex flex-col rounded-[14px] p-4 text-left transition-all duration-[150ms] cursor-pointer focus:outline-hidden focus-visible:ring-2 focus-visible:ring-[#BE185D] ${
                 option.id === "custom"
-                  ? "border border-dashed border-slate-200 bg-white hover:border-[#5B45FF] hover:bg-[#F3F0FF]/50"
-                  : "border border-[#ECE7E4] bg-[#F3F2F7]/70 hover:border-[#5B45FF]/50 hover:bg-white hover:shadow-xs"
+                  ? "border border-dashed border-slate-200 bg-white hover:border-[#BE185D] hover:bg-[#FDF2F8]/50"
+                  : "border border-[#ECE7E4] bg-[#F3F2F7]/70 hover:border-[#BE185D]/50 hover:bg-white hover:shadow-xs"
               }`}
             >
               <span className="flex items-center gap-2 text-sm font-semibold text-[#18152B]">
                 <SectionIcon
                   kind={option.id}
-                  className="h-4 w-4 shrink-0 text-slate-600 group-hover:text-[#5B45FF] transition-colors"
+                  className="h-4 w-4 shrink-0 text-slate-600 group-hover:text-[#BE185D] transition-colors"
                 />
                 {option.title}
               </span>
@@ -200,6 +204,18 @@ export function StartScreen<T extends StartTemplate>({
     (t) => filter === "All Templates" || t.categories.includes(filter),
   );
 
+  useEffect(() => {
+    if (!onClose) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      if (document.querySelector('[role="dialog"]')) return;
+      event.preventDefault();
+      onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [onClose]);
+
   const account = userName ? (
     <div className="flex items-center gap-2 lg:flex-col lg:items-stretch">
       <p className="min-w-0 truncate text-xs text-slate-600 max-lg:hidden">
@@ -240,11 +256,9 @@ export function StartScreen<T extends StartTemplate>({
       <aside className="flex shrink-0 items-center justify-between gap-3 border-b border-[#ECE7E4] bg-[#EFECE7] px-4 py-3 pt-safe lg:w-60 lg:flex-col lg:items-stretch lg:border-b-0 lg:border-r lg:px-4 lg:py-6">
         <div className="lg:space-y-6">
           <div className="flex items-center gap-2.5 px-1.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-white text-[#F43F7A] shadow-xs border border-[#ECE7E4]">
-              <FileText className="h-5 w-5" />
-            </span>
+            <BrandMark className="h-9 w-9" />
             <span className="text-[17px] font-bold tracking-tight text-[#18152B] font-display">
-              ResumeFlow
+              Resume <span className="text-[#BE185D]">Typeset</span>
             </span>
           </div>
           <nav aria-label="Main navigation" className="hidden flex-col gap-1 lg:flex">
@@ -254,7 +268,7 @@ export function StartScreen<T extends StartTemplate>({
                 onClick={onClose}
                 className="flex w-full items-center gap-2.5 rounded-[10px] bg-white border border-[#ECE7E4] px-3.5 py-2.5 text-left text-sm font-semibold text-[#18152B] shadow-xs hover:bg-[#F3F2F7] transition-colors cursor-pointer"
               >
-                <LayoutGrid className="h-4 w-4 shrink-0 text-[#5B45FF]" /> Resume
+                <LayoutGrid className="h-4 w-4 shrink-0 text-[#BE185D]" /> Resume
               </button>
             )}
             <Link
@@ -272,7 +286,7 @@ export function StartScreen<T extends StartTemplate>({
             aria-label="Job Tracker"
             className="flex h-9 items-center gap-1.5 rounded-[10px] border border-[#ECE7E4] bg-white px-3 text-xs font-semibold text-[#18152B] shadow-xs hover:bg-[#F3F2F7] transition-colors lg:hidden"
           >
-            <Briefcase className="h-4 w-4 shrink-0 text-[#5B45FF]" />
+            <Briefcase className="h-4 w-4 shrink-0 text-[#BE185D]" />
             <span className="hidden sm:inline">Job Tracker</span>
           </Link>
           {account}
@@ -306,7 +320,7 @@ export function StartScreen<T extends StartTemplate>({
                   type="button"
                   aria-pressed={filter === name}
                   onClick={() => setFilter(name)}
-                  className={`h-9 rounded-full border px-4 text-xs sm:text-sm font-medium transition-colors cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#5B45FF] ${
+                  className={`h-9 rounded-full border px-4 text-xs sm:text-sm font-medium transition-colors cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#BE185D] ${
                     filter === name
                       ? "border-slate-200 bg-white text-[#18152B] font-semibold shadow-xs"
                       : "border-[#ECE7E4] bg-transparent text-slate-600 hover:bg-white/70 hover:text-[#18152B]"
@@ -330,7 +344,7 @@ export function StartScreen<T extends StartTemplate>({
                 )}
                 {importing ? "Reading your resume…" : "Import existing resume"}
               </button>
-              <p className="text-[11px] text-slate-400">Import works with {IMPORT_HINT} files.</p>
+              <p className="text-[11px] text-slate-600">Import works with {IMPORT_HINT} files.</p>
             </div>
           </div>
 
@@ -343,7 +357,7 @@ export function StartScreen<T extends StartTemplate>({
                 aria-label={`Use the ${template.name} template`}
                 className="group flex flex-col gap-2.5 text-left focus:outline-hidden cursor-pointer"
               >
-                <span className="block rounded-[14px] bg-[#F3F2F7] border border-[#ECE7E4] p-2.5 transition-all duration-[180ms] group-hover:-translate-y-0.5 group-hover:border-[#5B45FF]/60 group-hover:shadow-lg group-focus-visible:ring-2 group-focus-visible:ring-[#5B45FF]">
+                <span className="block rounded-[14px] bg-[#F3F2F7] border border-[#ECE7E4] p-2.5 transition-all duration-[180ms] group-hover:-translate-y-0.5 group-hover:border-[#BE185D]/60 group-hover:shadow-lg group-focus-visible:ring-2 group-focus-visible:ring-[#BE185D]">
                   <span className="block overflow-hidden rounded-[8px] shadow-[0_2px_10px_rgba(24,21,43,0.10)] ring-1 ring-black/5">
                     <ScaledPage>{renderPreview(template)}</ScaledPage>
                   </span>

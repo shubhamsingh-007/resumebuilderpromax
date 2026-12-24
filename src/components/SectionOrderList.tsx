@@ -46,8 +46,8 @@ function Row({ row, label, children }: { row: LayoutRow; label: string; children
       data-testid={isBreak ? "page-break-row" : "section-order-row"}
       style={{ transform: CSS.Transform.toString(transform), transition }}
       className={`grid grid-cols-[auto_minmax(0,1fr)] items-center gap-1.5 pl-1.5 pr-3 py-1.5 rounded-xl text-xs ${
-        isBreak ? "border border-dashed border-[#5B45FF]/50 bg-[#F3F0FF]/60" : "bg-[#F3F2F7]"
-      } ${isDragging ? "relative z-10 shadow-lg ring-1 ring-[#5B45FF]" : ""}`}
+        isBreak ? "border border-dashed border-[#BE185D]/50 bg-[#FDF2F8]/60" : "bg-[#F3F2F7]"
+      } ${isDragging ? "relative z-10 shadow-lg ring-1 ring-[#BE185D]" : ""}`}
     >
       <button
         type="button"
@@ -55,7 +55,7 @@ function Row({ row, label, children }: { row: LayoutRow; label: string; children
         {...listeners}
         aria-label={`Reorder ${label}`}
         title="Hold and drag, or press Space and use the arrow keys"
-        className="p-1.5 text-slate-400 cursor-grab active:cursor-grabbing touch-none hover:text-[#5B45FF] rounded-lg focus:outline-hidden focus:ring-2 focus:ring-[#5B45FF]"
+        className="p-1.5 text-slate-600 cursor-grab active:cursor-grabbing touch-none hover:text-[#BE185D] rounded-lg focus:outline-hidden focus:ring-2 focus:ring-[#BE185D]"
       >
         <GripVertical className="w-4 h-4" />
       </button>
@@ -100,7 +100,7 @@ export function SectionOrderList<T extends OrderSection>({
             if (row.kind === "break") {
               return (
                 <Row key={row.id} row={row} label="page break">
-                  <span className="min-w-0 flex items-center gap-2 font-semibold text-[#5B45FF]">
+                  <span className="min-w-0 flex items-center gap-2 font-semibold text-[#BE185D]">
                     <SeparatorHorizontal className="w-4 h-4 shrink-0" />
                     <span className="truncate">Page break</span>
                   </span>
@@ -109,7 +109,7 @@ export function SectionOrderList<T extends OrderSection>({
                     onClick={() => onRemoveBreak(row.sectionId)}
                     aria-label={`Remove page break under ${section.title}`}
                     title="Remove page break"
-                    className="p-1 shrink-0 rounded-lg text-slate-500 hover:bg-white hover:text-[#18152B]"
+                    className="p-1 shrink-0 rounded-lg text-slate-600 hover:bg-white hover:text-[#18152B]"
                   >
                     <X className="w-3.5 h-3.5" />
                   </button>
@@ -133,7 +133,7 @@ export function SectionOrderList<T extends OrderSection>({
                     aria-label={`${section.title} column: ${section.column === "sidebar" ? "side" : "main"}`}
                     className={`px-2 py-0.5 shrink-0 rounded text-[10px] font-bold uppercase ${
                       section.column === "sidebar"
-                        ? "bg-[#5B45FF] text-white"
+                        ? "bg-[#BE185D] text-white"
                         : "bg-white text-slate-600 border border-slate-200"
                     }`}
                   >
@@ -148,12 +148,12 @@ export function SectionOrderList<T extends OrderSection>({
       <button
         type="button"
         onClick={onAddBreak}
-        className="w-full mt-1 py-2 rounded-xl border border-dashed border-slate-300 text-xs font-semibold text-slate-600 hover:border-[#5B45FF] hover:text-[#5B45FF] flex items-center justify-center gap-1.5"
+        className="w-full mt-1 py-2 rounded-xl border border-dashed border-slate-300 text-xs font-semibold text-slate-600 hover:border-[#BE185D] hover:text-[#BE185D] flex items-center justify-center gap-1.5"
       >
         <Plus className="w-3.5 h-3.5" />
         Add page break
       </button>
-      <p className="text-[11px] text-slate-500 leading-snug">
+      <p className="text-[11px] text-slate-600 leading-snug">
         {showColumn
           ? "Drag a page break under a section: the next section in the same column (Main or Side) starts on a new page."
           : "Drag a page break under a section: everything after it starts on a new page."}

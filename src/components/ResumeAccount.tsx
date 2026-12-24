@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useModalHistory } from "@/hooks/use-modal-history";
 import type { AccountStatus, AccountUser } from "@/hooks/use-resume-account";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -51,6 +52,7 @@ export function AccountDialog({
   /** Which form the window shows each time it opens. */
   initialMode?: "login" | "signup";
 }) {
+  useModalHistory(open, () => onOpenChange(false), "account-dialog");
   const [mode, setMode] = useState<Mode>(initialMode);
   useEffect(() => {
     if (open) setMode(initialMode);
@@ -233,7 +235,7 @@ export function AccountButton({
         type="button"
         onClick={onLogin}
         aria-label="Log in"
-        className="h-9 px-3 shrink-0 rounded-[10px] border border-slate-200 bg-white hover:bg-[#F3F2F7] flex items-center gap-2 text-sm font-semibold text-[#18152B] shadow-xs transition-colors cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#5B45FF]"
+        className="h-9 px-3 shrink-0 rounded-[10px] border border-slate-200 bg-white hover:bg-[#F3F2F7] flex items-center gap-2 text-sm font-semibold text-[#18152B] shadow-xs transition-colors cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#BE185D]"
       >
         <UserRound className="w-4 h-4" />
         <span className="hidden lg:inline">Log in</span>
@@ -246,7 +248,7 @@ export function AccountButton({
         <button
           type="button"
           aria-label="Account"
-          className="h-9 shrink-0 rounded-[10px] border border-slate-200 bg-white hover:bg-[#F3F2F7] pl-1.5 pr-1.5 lg:pr-3 flex items-center gap-2 text-sm font-semibold text-[#18152B] shadow-xs transition-colors cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#5B45FF]"
+          className="h-9 shrink-0 rounded-[10px] border border-slate-200 bg-white hover:bg-[#F3F2F7] pl-1.5 pr-1.5 lg:pr-3 flex items-center gap-2 text-sm font-semibold text-[#18152B] shadow-xs transition-colors cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#BE185D]"
         >
           <span className="w-6 h-6 rounded-[7px] bg-[#18152B] text-white text-xs font-bold uppercase flex items-center justify-center">
             {(user.name || user.email).charAt(0) || "?"}
@@ -260,10 +262,10 @@ export function AccountButton({
         <DropdownMenuLabel className="truncate">
           {user.name || user.email}
           {user.name && (
-            <span className="block truncate text-xs font-normal text-slate-400">{user.email}</span>
+            <span className="block truncate text-xs font-normal text-slate-600">{user.email}</span>
           )}
         </DropdownMenuLabel>
-        <p className="px-2.5 pb-1.5 text-xs text-slate-400">{ACCOUNT_STATUS_TEXT[status]}</p>
+        <p className="px-2.5 pb-1.5 text-xs text-slate-600">{ACCOUNT_STATUS_TEXT[status]}</p>
         <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={onLogout}>
           <LogOut className="w-4 h-4" /> Log out

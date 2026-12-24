@@ -71,7 +71,7 @@ interface AiToolsHubProps {
 
 function badgeClasses(tone: AiToolBadgeInfo["tone"]): string {
   if (tone === "emerald") return "bg-emerald-50 text-emerald-700 border-emerald-200";
-  if (tone === "indigo") return "bg-[#F3F0FF] text-[#5B45FF] border-[#DDD6FE]";
+  if (tone === "indigo") return "bg-[#FDF2F8] text-[#BE185D] border-[#DDD6FE]";
   return "bg-slate-100 text-slate-600 border-slate-200";
 }
 
@@ -80,7 +80,7 @@ export function AiToolsHub({ badges, onSelectTool, locked = false }: AiToolsHubP
     <div data-testid="ai-tools-hub" className="space-y-3">
       <div>
         <h2 className="text-base font-extrabold text-[#18152B]">What would you like to improve?</h2>
-        <p className="text-xs text-slate-500 mt-0.5">
+        <p className="text-xs text-slate-600 mt-0.5">
           {locked
             ? "Connect your AI key above to unlock these tools."
             : "Follow the recommended order or jump straight into any tool."}
@@ -104,26 +104,26 @@ export function AiToolsHub({ badges, onSelectTool, locked = false }: AiToolsHubP
               className={`text-left p-3.5 rounded-2xl border flex flex-col gap-2 transition ${
                 locked
                   ? "bg-white/75 border-[#ECE7E4] opacity-75 cursor-not-allowed"
-                  : "bg-white border-[#ECE7E4] hover:border-[#5B45FF] hover:shadow-xs cursor-pointer"
+                  : "bg-white border-[#ECE7E4] hover:border-[#BE185D] hover:shadow-xs cursor-pointer"
               }`}
             >
               <div className="flex items-center justify-between w-full gap-2">
                 <div className="flex items-center gap-2">
                   <span
                     className={`w-7 h-7 rounded-xl flex items-center justify-center shrink-0 ${
-                      locked ? "bg-slate-100 text-slate-400" : "bg-[#F3F0FF] text-[#5B45FF]"
+                      locked ? "bg-slate-100 text-slate-600" : "bg-[#FDF2F8] text-[#BE185D]"
                     }`}
                   >
                     <Icon className="w-3.5 h-3.5" />
                   </span>
-                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
+                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-600">
                     Step {tool.step}
                   </span>
                 </div>
                 {locked ? (
                   <Lock
                     data-testid={`ai-hub-lock-${tool.id}`}
-                    className="w-3.5 h-3.5 text-slate-400 shrink-0"
+                    className="w-3.5 h-3.5 text-slate-600 shrink-0"
                   />
                 ) : (
                   badge && (
@@ -137,7 +137,7 @@ export function AiToolsHub({ badges, onSelectTool, locked = false }: AiToolsHubP
               </div>
               <div>
                 <div className="text-xs font-extrabold text-[#18152B]">{tool.label}</div>
-                <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">{tool.tagline}</p>
+                <p className="text-[11px] text-slate-600 mt-0.5 leading-snug">{tool.tagline}</p>
               </div>
             </button>
           );
@@ -160,12 +160,12 @@ export function AiToolHeaderBar({ toolId, onBack }: AiToolHeaderBarProps) {
         type="button"
         data-testid="ai-back-to-hub"
         onClick={onBack}
-        className="inline-flex items-center gap-1.5 text-xs font-bold text-[#5B45FF] hover:underline cursor-pointer"
+        className="inline-flex items-center gap-1.5 text-xs font-bold text-[#BE185D] hover:underline cursor-pointer"
       >
         <ArrowLeft className="w-3.5 h-3.5" />
         <span>All AI Tools</span>
       </button>
-      <span className="text-[11px] font-semibold text-slate-500">
+      <span className="text-[11px] font-semibold text-slate-600">
         Step {tool.step} of {AI_TOOL_CARDS.length} · {tool.label}
       </span>
     </div>

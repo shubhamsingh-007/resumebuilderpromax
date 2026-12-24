@@ -9,6 +9,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { useModalHistory } from "@/hooks/use-modal-history";
 import type { BoardResumeSummary } from "@/lib/job-tracker/jobs.functions";
 import type { JobCard } from "@/lib/job-tracker/types";
 
@@ -25,6 +26,7 @@ export function ResumePickerDialog({
   resumes: BoardResumeSummary[];
   onConfirm: (resume: BoardResumeSummary) => Promise<void>;
 }) {
+  useModalHistory(open && Boolean(job), () => onOpenChange(false), "resume-picker-dialog");
   const [selectedId, setSelectedId] = useState<string>("");
   const [busy, setBusy] = useState(false);
 
@@ -75,12 +77,12 @@ export function ResumePickerDialog({
                   onClick={() => setSelectedId(r.id)}
                   className={`w-full text-left p-3 rounded-xl border transition flex items-center justify-between gap-3 ${
                     selected
-                      ? "border-[#5B45FF] bg-[#F3F0FF] text-[#18152B]"
+                      ? "border-[#BE185D] bg-[#FDF2F8] text-[#18152B]"
                       : "border-[#ECE7E4] bg-white hover:bg-slate-50"
                   }`}
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <FileText className="w-4 h-4 text-[#5B45FF] shrink-0" />
+                    <FileText className="w-4 h-4 text-[#BE185D] shrink-0" />
                     <div className="min-w-0">
                       <div className="text-sm font-semibold truncate">{r.name}</div>
                       <div className="text-[11px] text-slate-600">
@@ -89,7 +91,7 @@ export function ResumePickerDialog({
                       </div>
                     </div>
                   </div>
-                  <Lock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                  <Lock className="w-3.5 h-3.5 text-slate-600 shrink-0" />
                 </button>
               );
             })}

@@ -39,7 +39,7 @@ function attachErrorCollectors(page: Page) {
   };
 }
 
-test.describe("ResumeFlow Studio — Live Browser E2E", () => {
+test.describe("Resume Typeset — Live Browser E2E", () => {
   test("loads home page with security headers and zero runtime or CSP errors", async ({ page }) => {
     const collector = attachErrorCollectors(page);
     await collector.installCspListener();
@@ -52,7 +52,7 @@ test.describe("ResumeFlow Studio — Live Browser E2E", () => {
     expect(headers["x-frame-options"]).toBe("DENY");
     expect(headers["x-content-type-options"]).toBe("nosniff");
 
-    await expect(page).toHaveTitle(/ResumeFlow Studio/i);
+    await expect(page).toHaveTitle(/Resume Typeset/i);
     await expect(page.locator("body")).not.toBeEmpty();
 
     const violations = await collector.collectCspViolations();

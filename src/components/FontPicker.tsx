@@ -77,7 +77,7 @@ export function FontPicker({
         style={{ fontFamily: fontStack(family) }}
         className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-left text-sm transition ${
           selected
-            ? "bg-[#F3F0FF] text-[#5B45FF]"
+            ? "bg-[#FDF2F8] text-[#BE185D]"
             : "text-[#18152B] hover:bg-slate-50 focus:bg-slate-50"
         } focus:outline-hidden`}
       >
@@ -96,13 +96,13 @@ export function FontPicker({
         aria-expanded={open}
         aria-controls={listId}
         onClick={() => setOpen((current) => !current)}
-        className="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-sm text-[#18152B] text-left focus:outline-hidden focus:border-[#5B45FF]"
+        className="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-sm text-[#18152B] text-left focus:outline-hidden focus:border-[#BE185D]"
       >
         <span className="truncate" style={{ fontFamily: fontStack(shownFont) }}>
           {shownName}
         </span>
         <ChevronDown
-          className={`w-4 h-4 shrink-0 text-slate-400 transition-transform ${open ? "rotate-180" : ""}`}
+          className={`w-4 h-4 shrink-0 text-slate-600 transition-transform ${open ? "rotate-180" : ""}`}
         />
       </button>
       {open && (
@@ -124,7 +124,7 @@ export function FontPicker({
           ) : (
             FONT_CATEGORIES.map((category) => (
               <div key={category}>
-                <div className="px-3 pt-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                <div className="px-3 pt-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-600">
                   {category}
                 </div>
                 {RESUME_FONTS.filter((font) => font.category === category).map((font) =>
@@ -133,7 +133,7 @@ export function FontPicker({
               </div>
             ))
           )}
-          <p className="px-3 pt-2 pb-1 text-[11px] text-slate-400">
+          <p className="px-3 pt-2 pb-1 text-[11px] text-slate-600">
             Point at a font to try it on your resume.
           </p>
         </div>

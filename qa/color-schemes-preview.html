@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ResumeFlow — Colour scheme preview</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif; background:#ECE9E4; color:#18152B; }
+  .page { max-width:1440px; margin:0 auto; padding:28px 20px 48px; }
+  h1 { font-size:24px; margin:0 0 6px; letter-spacing:-.02em; }
+  .intro { margin:0 0 22px; color:#475569; font-size:14px; max-width:760px; line-height:1.5; }
+  .grid { display:grid; grid-template-columns:repeat(3, minmax(300px,1fr)); gap:20px; align-items:start; }
+  @media (max-width:1080px){ .grid{ grid-template-columns:1fr; } }
+  .scheme-head { display:flex; align-items:baseline; gap:10px; margin:0 2px 10px; }
+  .scheme-head h2 { font-size:16px; margin:0; }
+  .scheme-head .tag { font-size:11px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:#fff; background:#18152B; padding:3px 8px; border-radius:999px; }
+  .scheme-head .tag.alt { background:#fff; color:#18152B; border:1px solid #C9C2B8; }
+  .scheme-head p { margin:0; font-size:12.5px; color:#475569; }
+
+  /* ===== shared mock, themed only by variables ===== */
+  .mock { background:var(--canvas); color:var(--text); border:1px solid var(--border); border-radius:18px; overflow:hidden; font-size:13px; box-shadow:0 12px 32px rgba(24,21,43,.14); }
+  .mock * { box-sizing:border-box; }
+  .topbar { display:flex; align-items:center; gap:12px; padding:10px 14px; background:var(--panel); border-bottom:1px solid var(--border); flex-wrap:wrap; }
+  .brand { display:flex; align-items:center; gap:8px; font-weight:800; letter-spacing:-.01em; }
+  .brand .dot { width:22px; height:22px; border-radius:7px; background:var(--primary); color:var(--primaryText); display:grid; place-items:center; font-size:12px; font-weight:900; }
+  .tabs { display:flex; gap:4px; margin-left:4px; flex-wrap:wrap; }
+  .tab { padding:6px 10px; border-radius:9px; color:var(--text2); font-weight:600; }
+  .tab.active { background:var(--selBg); color:var(--selText); }
+  .btn { border:0; border-radius:10px; padding:8px 14px; font:inherit; font-weight:700; cursor:pointer; }
+  .btn.primary { background:var(--primary); color:var(--primaryText); margin-left:auto; }
+  .mock .btn.primary:hover, .mock .btn.add:hover { background:var(--primaryHover, var(--primary)); }
+  .btn.focusdemo { background:var(--panel); color:var(--text); border:1px solid var(--border); box-shadow:0 0 0 2px var(--canvas), 0 0 0 4px var(--focus); }
+  .metabar { display:flex; gap:8px; align-items:center; padding:8px 14px; border-bottom:1px solid var(--border); flex-wrap:wrap; }
+  .pill { padding:5px 10px; border-radius:999px; background:var(--panel2); color:var(--text); font-weight:600; border:1px solid var(--border); }
+  .pill.saved { color:var(--text2); font-weight:500; }
+  .pill.saved::before { content:"●"; color:var(--focus); margin-right:6px; font-size:9px; vertical-align:1px; }
+  .workspace { display:grid; grid-template-columns:1fr 1fr; gap:12px; padding:14px; background:var(--canvas); }
+  @media (max-width:430px){ .workspace{ grid-template-columns:1fr; } }
+  .card { background:var(--panel); border:1px solid var(--border); border-radius:14px; padding:12px; margin-bottom:12px; }
+  .card h3 { margin:0 0 10px; font-size:13px; }
+  .field label { display:block; font-size:11px; font-weight:700; letter-spacing:.05em; text-transform:uppercase; color:var(--text2); margin-bottom:4px; }
+  .field .input { background:var(--field); border:1px solid var(--border); border-radius:9px; padding:8px 10px; color:var(--text); margin-bottom:10px; }
+  .field .input:last-child{ margin-bottom:0; }
+  .row { display:flex; justify-content:space-between; align-items:center; padding:7px 9px; border-radius:9px; color:var(--text2); font-weight:600; }
+  .row.sel { background:var(--selBg); color:var(--selText); }
+  .row .chev { font-size:11px; }
+  .btn.add { width:100%; background:var(--primary); color:var(--primaryText); }
+  .swatches { display:flex; gap:10px; align-items:center; }
+  .sw { width:26px; height:26px; border-radius:50%; border:2px solid var(--border); position:relative; }
+  .sw.sel { box-shadow:0 0 0 2px var(--panel), 0 0 0 4px var(--focus); }
+  .sw.sel::after { content:"✓"; position:absolute; inset:0; display:grid; place-items:center; color:#fff; font-size:12px; font-weight:900; }
+  .lbl { font-size:11px; font-weight:700; letter-spacing:.05em; text-transform:uppercase; color:var(--text2); margin-bottom:8px; }
+  .sheet { background:var(--sheet); color:var(--sheetText); border-radius:4px; padding:20px 18px; min-height:330px; box-shadow:0 8px 24px rgba(24,21,43,.18); }
+  .sheet .name { font-size:19px; font-weight:800; letter-spacing:-.02em; }
+  .sheet .role { color:var(--sheet2); font-size:12.5px; margin:2px 0 10px; }
+  .sheet .contact { font-size:10.5px; color:var(--sheetAccent); font-weight:700; margin-bottom:14px; }
+  .sheet h4 { margin:0 0 6px; font-size:12px; letter-spacing:.08em; text-transform:uppercase; }
+  .sheet h4::after { content:""; display:block; height:2px; background:var(--sheetAccent); border-radius:2px; margin-top:4px; width:34px; }
+  .bar { height:7px; border-radius:4px; background:#E7E4DE; margin:7px 0; }
+  .bar.short { width:62%; } .bar.mid { width:84%; }
+  .states { display:flex; gap:8px; flex-wrap:wrap; align-items:center; padding:12px 14px; background:var(--panel); border-top:1px solid var(--border); }
+  .badge { background:var(--badgeBg); color:var(--badgeText); font-weight:800; padding:6px 10px; border-radius:999px; font-size:12px; }
+  .toast { background:var(--panel2); color:var(--text); border:1px solid var(--border); border-left:4px solid #DC2626; border-radius:10px; padding:8px 12px; font-weight:600; }
+  .toast .x { color:#DC2626; font-weight:900; margin-right:6px; }
+
+  /* ===== scheme variable sets (verified pairs) ===== */
+  .s1 { --canvas:#0F1115; --panel:#16181D; --panel2:#1E2026; --field:#0B0C0F; --text:#F4F4F5; --text2:#D4D4D8; --border:#2A2C33;
+        --primary:#FFFFFF; --primaryText:#0F1115; --selBg:#A78BFA; --selText:#16181D; --focus:#A78BFA;
+        --badgeBg:#FEF3C7; --badgeText:#92400E; --sheet:#FFFFFF; --sheetText:#18152B; --sheet2:#475569; --sheetAccent:#7C3AED; }
+  .s2 { --canvas:#FAFAF7; --panel:#FFFFFF; --panel2:#F1EFE9; --field:#FFFFFF; --text:#111827; --text2:#475569; --border:#E3E0D8;
+        --primary:#0F766E; --primaryText:#FFFFFF; --selBg:#CCFBF1; --selText:#115E59; --focus:#0F766E;
+        --badgeBg:#FEF3C7; --badgeText:#92400E; --sheet:#FFFFFF; --sheetText:#111827; --sheet2:#475569; --sheetAccent:#0F766E; }
+  .s3 { --canvas:#FBF8F6; --panel:#FFFFFF; --panel2:#F4F1EC; --field:#FFFFFF; --text:#18152B; --text2:#475569; --border:#E7E0DA;
+        --primary:#172554; --primaryText:#FFFFFF; --selBg:#EFF6FF; --selText:#1D4ED8; --focus:#1D4ED8;
+        --badgeBg:#FEF3C7; --badgeText:#92400E; --sheet:#FFFFFF; --sheetText:#18152B; --sheet2:#475569; --sheetAccent:#1D4ED8; }
+  .s4 { --canvas:#FBF6F0; --panel:#FFFFFF; --panel2:#F5EFE8; --field:#FFFFFF; --text:#292524; --text2:#57534E; --border:#E8DDD3;
+        --primary:#9A3412; --primaryText:#FFFFFF; --selBg:#FFEDD5; --selText:#9A3412; --focus:#9A3412;
+        --badgeBg:#FEF3C7; --badgeText:#92400E; --sheet:#FFFFFF; --sheetText:#292524; --sheet2:#57534E; --sheetAccent:#9A3412; }
+  .s5 { --canvas:#F7F7F2; --panel:#FFFFFF; --panel2:#EEF2E9; --field:#FFFFFF; --text:#14231A; --text2:#475569; --border:#DFE5DA;
+        --primary:#14532D; --primaryText:#FFFFFF; --selBg:#DCFCE7; --selText:#14532D; --focus:#166534;
+        --badgeBg:#FEF3C7; --badgeText:#92400E; --sheet:#FFFFFF; --sheetText:#14231A; --sheet2:#475569; --sheetAccent:#166534; }
+  .s6 { --canvas:#FAF7FB; --panel:#FFFFFF; --panel2:#F3EDF6; --field:#FFFFFF; --text:#241430; --text2:#57534E; --border:#E9E0EE;
+        --primary:#581C87; --primaryText:#FFFFFF; --selBg:#F3E8FF; --selText:#6B21A8; --focus:#6B21A8;
+        --badgeBg:#FEF3C7; --badgeText:#92400E; --sheet:#FFFFFF; --sheetText:#241430; --sheet2:#57534E; --sheetAccent:#6B21A8; }
+  .s7 { --canvas:#FBF8F6; --panel:#FFFFFF; --panel2:#FBEFF3; --field:#FFFFFF; --text:#18152B; --text2:#475569; --border:#EFDFE4;
+        --primary:#BE185D; --primaryText:#FFFFFF; --selBg:#FDF2F8; --selText:#9D174D; --focus:#BE185D;
+        --badgeBg:#FEF3C7; --badgeText:#92400E; --sheet:#FFFFFF; --sheetText:#18152B; --sheet2:#475569; --sheetAccent:#9D174D; }
+
+  .tokens { margin:12px 2px 0; font-size:12px; color:#3F4A5E; line-height:1.65; }
+  .tokens code { background:#fff; border:1px solid #D8D2C8; padding:1px 6px; border-radius:6px; font-size:11.5px; }
+  .note { margin-top:26px; background:#fff; border:1px solid #D8D2C8; border-radius:14px; padding:14px 18px; font-size:13.5px; line-height:1.55; }
+  .accentsec { margin-top:34px; }
+  .accentsec h2 { font-size:18px; margin:0 0 6px; }
+  .accentsec p { margin:0 0 14px; font-size:13.5px; color:#475569; line-height:1.55; max-width:820px; }
+  .accent-grid { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px; }
+  .accent-btn { display:flex; align-items:center; gap:8px; background:#fff; border:1px solid #C9C2B8; border-radius:999px; padding:7px 14px 7px 8px; font:inherit; font-size:13px; font-weight:700; color:#18152B; cursor:pointer; }
+  .accent-btn .sw2 { width:22px; height:22px; border-radius:50%; background:var(--a); border:2px solid #fff; box-shadow:0 0 0 1px #C9C2B8; }
+  .accent-btn .ratio { font-weight:500; color:#475569; font-size:11.5px; }
+  .accent-btn[aria-pressed="true"] { border-color:#18152B; box-shadow:0 0 0 2px #18152B; }
+  .accent-btn:focus-visible { outline:3px solid #1D4ED8; outline-offset:2px; }
+  #accentCurrent { font-size:13px; font-weight:700; margin:10px 2px 0; }
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>ResumeFlow Studio — colour scheme preview</h1>
+  <p class="intro">Same editor screen three ways. Only the colour <em>roles</em> change — canvas, panel, primary action (Download), selected/focus, and the rare accent. The white A4 sheet stays white in all three: it is the user's resume, not app chrome. Every text pair shown is ≥4.5:1 (WCAG AA). The states row under each mock shows a selected chip, a focus-ring demo, the ATS badge, and an error toast.</p>
+
+  <template id="mockTpl">
+    <div class="mock">
+      <div class="topbar">
+        <span class="brand"><span class="dot">R</span>ResumeFlow</span>
+        <nav class="tabs" aria-label="Views">
+          <span class="tab active">Content</span><span class="tab">Customize</span><span class="tab">AI Tools</span><span class="tab">Jobs</span>
+        </nav>
+        <button class="btn primary" type="button">Download</button>
+      </div>
+      <div class="metabar">
+        <span class="pill">My Resume ▾</span>
+        <span class="pill saved">Saved on this device</span>
+      </div>
+      <div class="workspace">
+        <div>
+          <div class="card">
+            <h3>Personal details</h3>
+            <div class="field"><label>Full name</label><div class="input">Priya Sharma</div></div>
+            <div class="field"><label>Email</label><div class="input">priya@example.com</div></div>
+          </div>
+          <div class="card">
+            <div class="row sel">Experience <span class="chev">›</span></div>
+            <div class="row">Education <span class="chev">›</span></div>
+            <div class="row">Skills <span class="chev">›</span></div>
+          </div>
+          <button class="btn add" type="button">+ Add content</button>
+          <div class="card" style="margin-top:12px">
+            <div class="lbl">Template colour</div>
+            <div class="swatches">
+              <span class="sw" style="background:#172554"></span>
+              <span class="sw sel" style="background:#0F766E"></span>
+              <span class="sw" style="background:#B45309"></span>
+            </div>
+          </div>
+        </div>
+        <div class="sheet" aria-hidden="true">
+          <div class="name">Priya Sharma</div>
+          <div class="role">Product Designer</div>
+          <div class="contact">priya@example.com · Bengaluru · portfolio</div>
+          <h4>Experience</h4>
+          <div class="bar mid"></div><div class="bar"></div><div class="bar short"></div>
+          <h4 style="margin-top:14px">Education</h4>
+          <div class="bar mid"></div><div class="bar short"></div>
+        </div>
+      </div>
+      <div class="states">
+        <span class="pill" style="background:var(--selBg);color:var(--selText);border-color:transparent">Selected template</span>
+        <button class="btn focusdemo" type="button">Focus ring</button>
+        <span class="badge">ATS 84</span>
+        <span class="toast"><span class="x">!</span>Check your email and try again</span>
+      </div>
+    </div>
+  </template>
+
+  <div class="grid">
+    <section>
+      <div class="scheme-head"><span class="tag">Scheme 1</span><h2>Dark chrome, light paper</h2></div>
+      <p style="margin:0 2px 10px;font-size:12.5px;color:#475569">Editor goes dark so the white page becomes the hero. Most distinctive.</p>
+      <div class="mockmount s1"></div>
+      <p class="tokens">Canvas <code>#0F1115</code> · Panel <code>#16181D</code> · Text <code>#F4F4F5</code> · Secondary <code>#D4D4D8</code> (12.0:1)<br>
+      Primary <code>#FFFFFF</code> bg / <code>#0F1115</code> text (17.8:1) · Selected &amp; focus <code>#A78BFA</code> on <code>#16181D</code> (6.5:1)<br>
+      Sheet accent <code>#7C3AED</code> on white (5.7:1)</p>
+    </section>
+
+    <section>
+      <div class="scheme-head"><span class="tag alt">Scheme 2</span><h2>Deep teal trust</h2></div>
+      <p style="margin:0 2px 10px;font-size:12.5px;color:#475569">Calm, hiring-file feel. Teal owns action; amber appears only for scores.</p>
+      <div class="mockmount s2"></div>
+      <p class="tokens">Canvas <code>#FAFAF7</code> · Panel <code>#FFFFFF</code> · Text <code>#111827</code> · Secondary <code>#475569</code> (7.3:1)<br>
+      Primary <code>#0F766E</code> / white (5.5:1) · Selected <code>#115E59</code> on <code>#CCFBF1</code> (6.7:1)<br>
+      Badge <code>#92400E</code> on <code>#FEF3C7</code> (6.4:1)</p>
+    </section>
+
+    <section>
+      <div class="scheme-head"><span class="tag alt">Scheme 3</span><h2>Navy + single blue</h2></div>
+      <p style="margin:0 2px 10px;font-size:12.5px;color:#475569">Safest, smallest change. Navy commits, blue selects, pink leaves the chrome.</p>
+      <div class="mockmount s3"></div>
+      <p class="tokens">Canvas <code>#FBF8F6</code> (kept) · Panel <code>#FFFFFF</code> · Text <code>#18152B</code> (16.8:1) · Secondary <code>#475569</code> (7.2:1)<br>
+      Primary <code>#172554</code> / white (14.7:1) · Selected <code>#1D4ED8</code> on <code>#EFF6FF</code> (6.2:1)<br>
+      Focus ring <code>#1D4ED8</code></p>
+    </section>
+
+    <section>
+      <div class="scheme-head"><span class="tag alt">Scheme 4</span><h2>Terracotta clay</h2></div>
+      <p style="margin:0 2px 10px;font-size:12.5px;color:#475569">Warm editorial feel. Stone ink, clay owns action and selection. Distinctive, human.</p>
+      <div class="mockmount s4"></div>
+      <p class="tokens">Canvas <code>#FBF6F0</code> · Panel <code>#FFFFFF</code> · Text <code>#292524</code> (14.1:1) · Secondary <code>#57534E</code> (7.1:1)<br>
+      Primary <code>#9A3412</code> / white (7.3:1) · Selected <code>#9A3412</code> on <code>#FFEDD5</code> (6.4:1)</p>
+    </section>
+
+    <section>
+      <div class="scheme-head"><span class="tag alt">Scheme 5</span><h2>Forest</h2></div>
+      <p style="margin:0 2px 10px;font-size:12.5px;color:#475569">Traditional, finance-adjacent trust. Deepest primary of the light schemes.</p>
+      <div class="mockmount s5"></div>
+      <p class="tokens">Canvas <code>#F7F7F2</code> · Panel <code>#FFFFFF</code> · Text <code>#14231A</code> · Secondary <code>#475569</code> on white (7.6:1)<br>
+      Primary <code>#14532D</code> / white (9.1:1) · Selected <code>#14532D</code> on <code>#DCFCE7</code> (8.3:1)</p>
+    </section>
+
+    <section>
+      <div class="scheme-head"><span class="tag alt">Scheme 6</span><h2>Plum (light)</h2></div>
+      <p style="margin:0 2px 10px;font-size:12.5px;color:#475569">Premium light alternative to Scheme 1's dark violet. Purple family, grown-up dosage.</p>
+      <div class="mockmount s6"></div>
+      <p class="tokens">Canvas <code>#FAF7FB</code> · Panel <code>#FFFFFF</code> · Text <code>#241430</code> · Secondary <code>#57534E</code> on white (7.6:1)<br>
+      Primary <code>#581C87</code> / white (10.9:1) · Selected <code>#6B21A8</code> on <code>#F3E8FF</code> (7.4:1)</p>
+    </section>
+
+    <section>
+      <div class="scheme-head"><span class="tag alt">Scheme 7</span><h2>Refined pink — keep the brand, fix it</h2></div>
+      <p style="margin:0 2px 10px;font-size:12.5px;color:#475569">Your current pink family, darkened to pass. Smallest identity change of all seven.</p>
+      <div class="mockmount s7"></div>
+      <p class="tokens">Canvas <code>#FBF8F6</code> (kept) · Panel <code>#FFFFFF</code> · Text <code>#18152B</code> (16.8:1) · Secondary <code>#475569</code> (7.2:1)<br>
+      Primary <code>#BE185D</code> / white (6.0:1) · Selected <code>#9D174D</code> on <code>#FDF2F8</code> (7.2:1)</p>
+    </section>
+  </div>
+
+  <section class="accentsec" id="accentPicker">
+    <h2>Or: let the user choose the accent colour</h2>
+    <p>Click an accent below — the mock underneath updates live (selected states, focus ring, and the accent on the resume sheet). In the product this would live in <strong>Customize → Colour</strong>, scoped to the <em>resume template</em>, while the app chrome (Download, header) keeps one stable scheme. Curated pairs only: every accent ships a dark-on-white value plus a tinted selected-state pair, so user choices can't break contrast or print output.</p>
+    <div class="accent-grid" id="accentBtns" role="group" aria-label="Accent colour"></div>
+    <div class="mockmount s3 accentmount"></div>
+    <p id="accentCurrent" aria-live="polite"></p>
+  </section>
+
+  <section class="accentsec" id="solidPicker">
+    <h2>Solid-button colour options</h2>
+    <p>Click a colour — Download and Add Content in the mock underneath change live (hover them to see the hover shade). <code>--primary</code> is its own token, independent of Scheme 7's selected tint and focus ring, which stay pink. In the app this one token drives Download, Add Content, Preview, and Done.</p>
+    <div class="accent-grid" id="solidBtns" role="group" aria-label="Solid button colour"></div>
+    <p style="font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#475569;margin:4px 0 8px">More shades from Ink — same family, shifted hue/depth</p>
+    <div class="accent-grid" id="inkBtns" role="group" aria-label="Ink family shades"></div>
+    <div class="mockmount s7 solidmount"></div>
+    <p id="solidCurrent" aria-live="polite"></p>
+  </section>
+
+  <div class="note"><strong>How to choose:</strong> reply <strong>1</strong>–<strong>7</strong> — or say “mix”, e.g. <em>Scheme 1 but teal instead of violet</em>, or <em>Scheme 4's canvas with Scheme 3's navy primary</em>. The winner becomes the token set for the Top-5 fixes (ink/selected/focus roles remap to your scheme; the amber ATS badge and red error toast stay semantic in all seven). This is a static mock in <code>qa/</code> — no app code was touched.</div>
+</div>
+
+<script>
+  var tpl = document.getElementById('mockTpl');
+  document.querySelectorAll('.mockmount').forEach(function (mount) {
+    mount.appendChild(tpl.content.cloneNode(true));
+  });
+
+  var accents = [
+    { name: 'Teal',       dark: '#0F766E', tint: '#CCFBF1', tintText: '#115E59', ratio: '5.5:1 on white · 6.7:1 tint' },
+    { name: 'Indigo',     dark: '#5B45FF', tint: '#E0E7FF', tintText: '#3730A3', ratio: '5.6:1 on white · 8.1:1 tint' },
+    { name: 'Blue',       dark: '#1D4ED8', tint: '#EFF6FF', tintText: '#1D4ED8', ratio: '6.7:1 on white · 6.2:1 tint' },
+    { name: 'Plum',       dark: '#6B21A8', tint: '#F3E8FF', tintText: '#6B21A8', ratio: '8.7:1 on white · 7.4:1 tint' },
+    { name: 'Terracotta', dark: '#9A3412', tint: '#FFEDD5', tintText: '#9A3412', ratio: '7.3:1 on white · 6.4:1 tint' },
+    { name: 'Forest',     dark: '#166534', tint: '#F0FDF4', tintText: '#166534', ratio: '7.1:1 on white · 6.8:1 tint' },
+    { name: 'Pink',       dark: '#9D174D', tint: '#FDF2F8', tintText: '#9D174D', ratio: '7.5:1 on canvas · 7.2:1 tint' },
+    { name: 'Amber',      dark: '#B45309', tint: '#FEF3C7', tintText: '#92400E', ratio: '5.0:1 on white · 6.4:1 tint' }
+  ];
+  var mount = document.querySelector('.accentmount');
+  var btns = document.getElementById('accentBtns');
+  var current = document.getElementById('accentCurrent');
+  function applyAccent(a, btn) {
+    mount.style.setProperty('--selBg', a.tint);
+    mount.style.setProperty('--selText', a.tintText);
+    mount.style.setProperty('--focus', a.dark);
+    mount.style.setProperty('--sheetAccent', a.dark);
+    btns.querySelectorAll('.accent-btn').forEach(function (b) { b.setAttribute('aria-pressed', 'false'); });
+    btn.setAttribute('aria-pressed', 'true');
+    current.textContent = 'Current accent: ' + a.name + ' — ' + a.dark + ' on white (' + a.ratio.split(' ·')[0] + '), selected tint ' + a.tint + ' (' + a.ratio.split('· ')[1] + ')';
+  }
+  accents.forEach(function (a, i) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'accent-btn';
+    b.setAttribute('aria-pressed', i === 2 ? 'true' : 'false');
+    b.innerHTML = '<span class="sw2" style="--a:' + a.dark + '"></span>' + a.name + ' <span class="ratio">' + a.ratio.split(' on ')[0] + '</span>';
+    b.addEventListener('click', function () { applyAccent(a, b); });
+    btns.appendChild(b);
+    if (i === 2) applyAccent(a, b);
+  });
+
+  const solidOptions = [
+    { name: 'Ink', bg: '#18152B', hover: '#272245', ratio: '17.8:1', hoverRatio: '15.0:1' },
+    { name: 'Refined Pink', bg: '#BE185D', hover: '#9D174D', ratio: '6.0:1', hoverRatio: '7.9:1' },
+    { name: 'Indigo', bg: '#5B45FF', hover: '#3730A3', ratio: '5.6:1', hoverRatio: '9.9:1' },
+    { name: 'Teal', bg: '#0F766E', hover: '#115E59', ratio: '5.5:1', hoverRatio: '7.6:1' },
+    { name: 'Navy', bg: '#172554', hover: '#1E3A8A', ratio: '14.7:1', hoverRatio: '10.4:1' },
+    { name: 'Plum', bg: '#581C87', hover: '#6B21A8', ratio: '10.9:1', hoverRatio: '8.7:1' },
+    { name: 'Terracotta', bg: '#9A3412', hover: '#7C2D12', ratio: '7.3:1', hoverRatio: '9.4:1' },
+    { name: 'Forest', bg: '#14532D', hover: '#052E16', ratio: '9.1:1', hoverRatio: '14.9:1' }
+  ];
+  const solidMount = document.querySelector('.solidmount');
+  const solidWrap = document.getElementById('solidBtns');
+  const solidCurrentEl = document.getElementById('solidCurrent');
+  function applySolid(c, btn) {
+    solidMount.style.setProperty('--primary', c.bg);
+    solidMount.style.setProperty('--primaryText', '#FFFFFF');
+    solidMount.style.setProperty('--primaryHover', c.hover);
+    document.querySelectorAll('#solidBtns .accent-btn, #inkBtns .accent-btn').forEach(function (x) { x.setAttribute('aria-pressed', 'false'); });
+    btn.setAttribute('aria-pressed', 'true');
+    solidCurrentEl.textContent = 'Current solid: ' + c.name + ' — ' + c.bg + ', white text ' + c.ratio + ' (hover ' + c.hover + ', ' + c.hoverRatio + ')';
+  }
+  solidOptions.forEach(function (c, i) {
+    const sb = document.createElement('button');
+    sb.type = 'button';
+    sb.className = 'accent-btn';
+    sb.setAttribute('aria-pressed', i === 0 ? 'true' : 'false');
+    sb.innerHTML = '<span class="sw2" style="--a:' + c.bg + '"></span>' + c.name + ' <span class="ratio">' + c.ratio + '</span>';
+    sb.addEventListener('click', function () { applySolid(c, sb); });
+    solidWrap.appendChild(sb);
+    if (i === 0) applySolid(c, sb);
+  });
+
+  const inkOptions = [
+    { name: 'Peak Ink', bg: '#0D0B1A', hover: '#18152B', ratio: '19.4:1', hoverRatio: '17.8:1' },
+    { name: 'Ink Violet', bg: '#272245', hover: '#1B1A33', ratio: '15.0:1', hoverRatio: '16.9:1' },
+    { name: 'Ink Navy', bg: '#1B2340', hover: '#121830', ratio: '15.4:1', hoverRatio: '17.5:1' },
+    { name: 'Ink Blue', bg: '#1E365D', hover: '#16294A', ratio: '12.1:1', hoverRatio: '14.5:1' },
+    { name: 'Charcoal Ink', bg: '#23272F', hover: '#171A20', ratio: '15.0:1', hoverRatio: '17.4:1' },
+    { name: 'Warm Ink', bg: '#292524', hover: '#1C1917', ratio: '15.2:1', hoverRatio: '17.5:1' },
+    { name: 'Soft Ink', bg: '#34354E', hover: '#26273D', ratio: '11.9:1', hoverRatio: '14.6:1' },
+    { name: 'Ink Slate', bg: '#1E293B', hover: '#0F172A', ratio: '14.6:1', hoverRatio: '17.9:1' },
+    { name: 'Ink Plum', bg: '#2A1A3E', hover: '#1D1230', ratio: '16.0:1', hoverRatio: '17.8:1' }
+  ];
+  const inkWrap = document.getElementById('inkBtns');
+  inkOptions.forEach(function (c) {
+    const ib = document.createElement('button');
+    ib.type = 'button';
+    ib.className = 'accent-btn';
+    ib.setAttribute('aria-pressed', 'false');
+    ib.innerHTML = '<span class="sw2" style="--a:' + c.bg + '"></span>' + c.name + ' <span class="ratio">' + c.ratio + '</span>';
+    ib.addEventListener('click', function () { applySolid(c, ib); });
+    inkWrap.appendChild(ib);
+  });
+</script>
+</body>
+</html>

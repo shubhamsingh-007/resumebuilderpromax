@@ -2,7 +2,7 @@ import { ClientOnly, createFileRoute } from "@tanstack/react-router";
 
 import { JobTrackerBoard } from "@/components/job-tracker/JobTrackerBoard";
 
-const title = "Job Tracker — ResumeFlow Studio";
+const title = "Job Tracker — Resume Typeset";
 const description =
   "Organize your job search on a customizable Kanban board with interview rounds, contacts, offer tracking, attachments, and frozen resume snapshots.";
 

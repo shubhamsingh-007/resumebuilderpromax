@@ -570,7 +570,7 @@ export async function scrapeJobPostingUrl(rawUrl: string): Promise<ScrapedJobDra
         redirect: "manual",
         signal: controller.signal,
         headers: {
-          "User-Agent": "Mozilla/5.0 (compatible; ResumeFlowJobBot/1.0)",
+          "User-Agent": "Mozilla/5.0 (compatible; ResumeTypesetJobBot/1.0)",
           Accept: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.1",
         },
       });

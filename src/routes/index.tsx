@@ -2,7 +2,7 @@ import { ClientOnly, createFileRoute } from "@tanstack/react-router";
 
 import ResumeFlowStudio from "@/components/ResumeFlowStudio";
 
-const title = "ResumeFlow Studio — Resume builder with AI tools";
+const title = "Resume Typeset — Resume builder with AI tools";
 const description =
   "Write, style and export a polished resume. Pick a template, fine-tune the layout, and use AI to match job descriptions, sharpen bullets and draft cover letters.";
 

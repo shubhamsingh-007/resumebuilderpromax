@@ -102,7 +102,7 @@ describe("JSON backup validation & collision-free IDs (F-15)", () => {
     expect(isValidResumeJson({ personal: "invalid" })).toBe(false);
   });
 
-  it("accepts valid ResumeFlow JSON backup objects", () => {
+  it("accepts valid Resume Typeset JSON backup objects", () => {
     expect(isValidResumeJson({ personal: { fullName: "Alex" }, sections: [] })).toBe(true);
     expect(isValidResumeJson({ sections: [] })).toBe(true);
     expect(isValidResumeJson({ customize: { colors: { primary: "#000" } } })).toBe(true);
