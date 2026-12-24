@@ -105,4 +105,22 @@ describe("studio-nav-state reload persistence", () => {
     expect((window.history.state as Record<string, unknown>)["__rfModal"]).toBeUndefined();
     expect((window.history.state as Record<string, unknown>)["__rfModalStack"]).toBeUndefined();
   });
+
+  it("strips stale modal history stack markers on replaceState when { stripModal: true }", () => {
+    window.history.replaceState(
+      {
+        __rfModal: "studio-subheading",
+        __rfModalStack: ["studio-section", "studio-subheading"],
+      },
+      "",
+      "/?view=content&resume=r-1",
+    );
+    writeStudioNavState(
+      { view: "customize", activeId: "r-1", customizeNav: "document" },
+      { stripModal: true },
+    );
+    expect(window.location.search).toContain("view=customize");
+    expect((window.history.state as Record<string, unknown>)["__rfModal"]).toBeUndefined();
+    expect((window.history.state as Record<string, unknown>)["__rfModalStack"]).toBeUndefined();
+  });
 });

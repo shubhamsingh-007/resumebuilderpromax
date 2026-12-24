@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { LogOut, UserRound } from "lucide-react";
 
+import { DarkAccountIcon, DarkLogOutIcon } from "@/components/DarkSectionIcon";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -237,7 +237,7 @@ export function AccountButton({
         aria-label="Log in"
         className="h-9 px-3 shrink-0 rounded-[10px] border border-slate-200 bg-white hover:bg-[#F3F2F7] flex items-center gap-2 text-sm font-semibold text-[#18152B] shadow-xs transition-colors cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#BE185D]"
       >
-        <UserRound className="w-4 h-4" />
+        <DarkAccountIcon className="w-4 h-4 text-[#18152B]" />
         <span className="hidden lg:inline">Log in</span>
       </button>
     );
@@ -268,7 +268,7 @@ export function AccountButton({
         <p className="px-2.5 pb-1.5 text-xs text-slate-600">{ACCOUNT_STATUS_TEXT[status]}</p>
         <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={onLogout}>
-          <LogOut className="w-4 h-4" /> Log out
+          <DarkLogOutIcon className="w-4 h-4 text-[#18152B]" /> Log out
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

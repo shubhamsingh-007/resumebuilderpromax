@@ -3103,8 +3103,10 @@ function ResumeFlowStudio() {
   const fromPopStateRef = useRef(false);
 
   useEffect(() => {
+    const viewChanged = prevViewRef.current !== view;
     const crossedOverviewBoundary = (prevViewRef.current === "overview") !== (view === "overview");
     const shouldPush = crossedOverviewBoundary && !fromPopStateRef.current;
+    const shouldStripModal = viewChanged && !fromPopStateRef.current;
     fromPopStateRef.current = false;
     prevViewRef.current = view;
     writeStudioNavState(
@@ -3113,7 +3115,7 @@ function ResumeFlowStudio() {
         activeId: activeId || null,
         customizeNav: activeCustomizeNav || null,
       },
-      { push: shouldPush },
+      { push: shouldPush, stripModal: shouldStripModal },
     );
   }, [view, activeId, activeCustomizeNav]);
 
@@ -3121,7 +3123,9 @@ function ResumeFlowStudio() {
     const handlePopState = () => {
       if (typeof window === "undefined" || window.location.pathname !== "/") return;
       const next = readStudioNavStateFromUrl(resumesRef.current.map((r) => r.id).filter(Boolean));
-      fromPopStateRef.current = true;
+      if (next.view !== prevViewRef.current) {
+        fromPopStateRef.current = true;
+      }
       setView(next.view);
       if (next.view === "overview") {
         setEditingSectionId(null);
@@ -3863,82 +3867,97 @@ function ResumeFlowStudio() {
     showToast(`Added ${newSec.title} section`);
   };
 
+  const pruneEmptyEditingSubheading = (): boolean => {
+    if (!editingSubheadingId || !editingSectionId) return false;
+    const sec = activeResume.sections.find((s) => s.id === editingSectionId);
+    if (!sec) return false;
+    const plainText = (v: string | null | undefined) =>
+      parseInlineMarks(v || "")
+        .map((run) => run.text)
+        .join("")
+        .trim();
+    let removedEmptySection = false;
+    if (sec.type === "summary") {
+      if (plainText(sec.summaryText) === "") {
+        updateActiveResume((r) => ({
+          ...r,
+          sections: r.sections.filter((s) => s.id !== sec.id),
+        }));
+        removedEmptySection = true;
+      }
+    } else if (sec.type === "skills") {
+      const target = (sec.skills || []).find((g) => g.id === editingSubheadingId);
+      const isEmpty = target && !target.group?.trim() && plainText(target.items) === "";
+      if (isEmpty) {
+        const remaining = (sec.skills || []).filter((g) => g.id !== editingSubheadingId);
+        if (remaining.length === 0) {
+          updateActiveResume((r) => ({
+            ...r,
+            sections: r.sections.filter((s) => s.id !== sec.id),
+          }));
+          removedEmptySection = true;
+        } else {
+          updateActiveResume((r) => ({
+            ...r,
+            sections: r.sections.map((s) => (s.id === sec.id ? { ...s, skills: remaining } : s)),
+          }));
+        }
+      }
+    } else {
+      const target = (sec.items || []).find((it) => it.id === editingSubheadingId);
+      const isEmpty =
+        target &&
+        !target.role?.trim() &&
+        !target.org?.trim() &&
+        !target.location?.trim() &&
+        !target.startDate?.trim() &&
+        !target.endDate?.trim() &&
+        plainText(target.description) === "";
+      if (isEmpty) {
+        const remaining = (sec.items || []).filter((it) => it.id !== editingSubheadingId);
+        if (remaining.length === 0) {
+          updateActiveResume((r) => ({
+            ...r,
+            sections: r.sections.filter((s) => s.id !== sec.id),
+          }));
+          removedEmptySection = true;
+        } else {
+          updateActiveResume((r) => ({
+            ...r,
+            sections: r.sections.map((s) => (s.id === sec.id ? { ...s, items: remaining } : s)),
+          }));
+        }
+      }
+    }
+    return removedEmptySection;
+  };
+
   const closeCurrentEditor = () => {
     if (headingEditorOpen) {
       setHeadingEditorOpen(false);
       return;
     }
     if (editingSubheadingId && editingSectionId) {
-      const sec = activeResume.sections.find((s) => s.id === editingSectionId);
-      if (sec) {
-        const plainText = (v: string | null | undefined) =>
-          parseInlineMarks(v || "")
-            .map((run) => run.text)
-            .join("")
-            .trim();
-        let removedEmptySection = false;
-        if (sec.type === "summary") {
-          if (plainText(sec.summaryText) === "") {
-            updateActiveResume((r) => ({
-              ...r,
-              sections: r.sections.filter((s) => s.id !== sec.id),
-            }));
-            removedEmptySection = true;
-          }
-        } else if (sec.type === "skills") {
-          const target = (sec.skills || []).find((g) => g.id === editingSubheadingId);
-          const isEmpty = target && !target.group?.trim() && plainText(target.items) === "";
-          if (isEmpty) {
-            const remaining = (sec.skills || []).filter((g) => g.id !== editingSubheadingId);
-            if (remaining.length === 0) {
-              updateActiveResume((r) => ({
-                ...r,
-                sections: r.sections.filter((s) => s.id !== sec.id),
-              }));
-              removedEmptySection = true;
-            } else {
-              updateActiveResume((r) => ({
-                ...r,
-                sections: r.sections.map((s) =>
-                  s.id === sec.id ? { ...s, skills: remaining } : s,
-                ),
-              }));
-            }
-          }
-        } else {
-          const target = (sec.items || []).find((it) => it.id === editingSubheadingId);
-          const isEmpty =
-            target &&
-            !target.role?.trim() &&
-            !target.org?.trim() &&
-            !target.location?.trim() &&
-            !target.startDate?.trim() &&
-            !target.endDate?.trim() &&
-            plainText(target.description) === "";
-          if (isEmpty) {
-            const remaining = (sec.items || []).filter((it) => it.id !== editingSubheadingId);
-            if (remaining.length === 0) {
-              updateActiveResume((r) => ({
-                ...r,
-                sections: r.sections.filter((s) => s.id !== sec.id),
-              }));
-              removedEmptySection = true;
-            } else {
-              updateActiveResume((r) => ({
-                ...r,
-                sections: r.sections.map((s) => (s.id === sec.id ? { ...s, items: remaining } : s)),
-              }));
-            }
-          }
-        }
-        setEditingSubheadingId(null);
-        if (removedEmptySection) setEditingSectionId(null);
-        return;
-      }
+      const removedEmptySection = pruneEmptyEditingSubheading();
       setEditingSubheadingId(null);
+      if (removedEmptySection) setEditingSectionId(null);
       return;
     }
     setEditingSectionId(null);
+  };
+
+  const handleSwitchView = (nextView: StudioView) => {
+    fromPopStateRef.current = false;
+    if (editingSubheadingId && editingSectionId) {
+      pruneEmptyEditingSubheading();
+    }
+    if (headingEditorOpen) setHeadingEditorOpen(false);
+    if (editingSubheadingId !== null) setEditingSubheadingId(null);
+    if (editingSectionId !== null) setEditingSectionId(null);
+    if (nextView !== "ai" && aiHubScreen !== "home") {
+      setAiHubScreen("home");
+    }
+    setView(nextView);
   };
 
   const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -4519,10 +4538,7 @@ function ResumeFlowStudio() {
       {view !== "overview" && (
         <MobileEditorBars
           view={view}
-          onChangeView={(next) => {
-            setView(next);
-            if (next === "overview") setEditingSectionId(null);
-          }}
+          onChangeView={handleSwitchView}
           activeResume={activeResume}
           resumes={resumes}
           onSelectResume={(id) => {
@@ -4561,10 +4577,7 @@ function ResumeFlowStudio() {
         <header className="no-print hidden lg:flex sticky top-0 z-40 h-16 bg-white/95 backdrop-blur border-b border-[#ECE7E4] px-4 sm:px-6 items-center justify-between gap-3">
           <div className="flex items-center gap-2 sm:gap-3">
             <button
-              onClick={() => {
-                setView("overview");
-                setEditingSectionId(null);
-              }}
+              onClick={() => handleSwitchView("overview")}
               aria-label="Overview"
               className="px-3.5 py-2 rounded-xl text-sm font-semibold border transition flex items-center gap-2 bg-white border-slate-200 text-[#18152B] hover:bg-slate-50"
             >
@@ -4575,7 +4588,7 @@ function ResumeFlowStudio() {
             <div className="h-5 w-[1px] bg-slate-200 hidden sm:block" />
 
             <button
-              onClick={() => setView("content")}
+              onClick={() => handleSwitchView("content")}
               className={`px-3.5 py-2 rounded-xl text-sm font-semibold transition flex items-center gap-2 ${
                 view === "content"
                   ? "bg-[#FDF2F8] text-[#BE185D]"
@@ -4587,7 +4600,7 @@ function ResumeFlowStudio() {
             </button>
 
             <button
-              onClick={() => setView("customize")}
+              onClick={() => handleSwitchView("customize")}
               className={`px-3.5 py-2 rounded-xl text-sm font-semibold transition flex items-center gap-2 ${
                 view === "customize"
                   ? "bg-[#FDF2F8] text-[#BE185D]"
@@ -4599,7 +4612,7 @@ function ResumeFlowStudio() {
             </button>
 
             <button
-              onClick={() => setView("ai")}
+              onClick={() => handleSwitchView("ai")}
               className={`px-3.5 py-2 rounded-xl text-sm font-semibold transition flex items-center gap-2 ${
                 view === "ai"
                   ? "bg-[#FDF2F8] text-[#BE185D]"

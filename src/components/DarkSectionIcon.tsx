@@ -185,6 +185,24 @@ export function DarkSectionIcon({ type, className = "w-5 h-5" }: DarkSectionIcon
   }
 }
 
+export function DarkAccountIcon({ className = "w-4 h-4" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
+      <circle cx="12" cy="8" r="4.25" />
+      <path d="M4.25 19.25C4.25 15.66 7.72 13.5 12 13.5C16.28 13.5 19.75 15.66 19.75 19.25C19.75 20.08 19.08 20.75 18.25 20.75H5.75C4.92 20.75 4.25 20.08 4.25 19.25Z" />
+    </svg>
+  );
+}
+
+export function DarkLogOutIcon({ className = "w-4 h-4" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
+      <path d="M5.75 3.5C4.51 3.5 3.5 4.51 3.5 5.75V18.25C3.5 19.49 4.51 20.5 5.75 20.5H11.5C12.33 20.5 13 19.83 13 19V16.75C13 16.2 12.55 15.75 12 15.75C11.45 15.75 11 16.2 11 16.75V18H6V6H11V7.25C11 7.8 11.45 8.25 12 8.25C12.55 8.25 13 7.8 13 7.25V5C13 4.17 12.33 3.5 11.5 3.5H5.75Z" />
+      <path d="M16 7.75C16 7.12 16.74 6.79 17.21 7.21L21.02 11.44C21.33 11.76 21.33 12.24 21.02 12.56L17.21 16.79C16.74 17.21 16 16.88 16 16.25V13.5H10C9.31 13.5 8.75 12.94 8.75 12.25V11.75C8.75 11.06 9.31 10.5 10 10.5H16V7.75Z" />
+    </svg>
+  );
+}
+
 export function PersonalDetailsIcon({ className = "w-5 h-5" }: { className?: string }) {
   return (
     <svg

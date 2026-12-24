@@ -1,7 +1,8 @@
 import { Link } from "@tanstack/react-router";
-import { Briefcase, FileText, LogOut, User } from "lucide-react";
+import { Briefcase, FileText } from "lucide-react";
 
 import BrandMark from "@/components/BrandMark";
+import { DarkAccountIcon, DarkLogOutIcon } from "@/components/DarkSectionIcon";
 import { resetStudioNavToOverview } from "@/lib/studio-nav-state";
 
 export interface SidebarUser {
@@ -86,10 +87,10 @@ export function AppSidebar({
       {/* Bottom account section */}
       <div className="flex items-center gap-1.5 shrink-0 lg:flex-col lg:items-stretch lg:border-t lg:border-[#E2DDD6] lg:pt-4">
         {user ? (
-          <div className="flex items-center justify-between gap-2 rounded-xl px-1.5 sm:px-2 py-1">
+          <div className="flex items-center justify-between gap-2 rounded-xl px-2 sm:px-3 py-1.5">
             <div className="flex min-w-0 items-center gap-2.5">
-              <span className="flex h-9 w-9 lg:h-8 lg:w-8 shrink-0 items-center justify-center rounded-lg bg-[#DDD7CF] text-[#4A4658]">
-                <User className="h-4 w-4" />
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[7px] bg-[#18152B] text-xs font-bold uppercase text-white">
+                {(user.name || user.email).charAt(0) || <DarkAccountIcon className="h-3.5 w-3.5" />}
               </span>
               <div className="hidden min-w-0 lg:block">
                 <div className="truncate text-xs font-bold text-[#18152B]">
@@ -105,9 +106,9 @@ export function AppSidebar({
               onClick={onLogout}
               title="Log out"
               aria-label="Log out"
-              className="touch-target inline-flex h-10 w-10 lg:h-8 lg:w-8 items-center justify-center rounded-lg text-slate-500 transition hover:bg-white hover:text-rose-600 cursor-pointer"
+              className="touch-target inline-flex h-10 w-10 lg:h-8 lg:w-8 items-center justify-center rounded-lg text-[#18152B] transition hover:bg-white hover:text-rose-600 cursor-pointer"
             >
-              <LogOut className="h-4 w-4" />
+              <DarkLogOutIcon className="h-4 w-4" />
             </button>
           </div>
         ) : (
@@ -115,11 +116,9 @@ export function AppSidebar({
             type="button"
             onClick={onLogin}
             aria-label="My account"
-            className="touch-target flex items-center gap-2 rounded-xl px-2 py-1.5 text-left text-sm font-medium text-[#4A4658] transition hover:bg-white/70 hover:text-[#18152B] cursor-pointer"
+            className="touch-target flex items-center justify-center lg:justify-start gap-2 rounded-xl px-3 sm:px-4 py-2.5 text-left text-xs sm:text-sm font-medium text-[#4A4658] transition hover:bg-white/60 hover:text-[#18152B] cursor-pointer whitespace-nowrap"
           >
-            <span className="flex h-9 w-9 lg:h-8 lg:w-8 shrink-0 items-center justify-center rounded-lg bg-[#DDD7CF] text-[#7A7485]">
-              <User className="h-4 w-4" />
-            </span>
+            <DarkAccountIcon className="h-4 w-4 shrink-0 text-[#18152B]" />
             <span className="hidden sm:inline">My account</span>
           </button>
         )}

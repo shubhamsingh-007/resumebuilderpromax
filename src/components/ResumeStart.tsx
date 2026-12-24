@@ -11,7 +11,6 @@ import {
   GraduationCap,
   Heart,
   Languages,
-  LayoutGrid,
   Loader2,
   Newspaper,
   PenLine,
@@ -253,34 +252,39 @@ export function StartScreen<T extends StartTemplate>({
       className="no-print fixed inset-0 h-dvh z-[45] flex flex-col bg-[#FBF8F6] text-[#18152B] lg:flex-row"
       data-testid="start-screen"
     >
-      <aside className="flex shrink-0 items-center justify-between gap-3 border-b border-[#ECE7E4] bg-[#EFECE7] px-4 py-3 pt-safe lg:w-60 lg:flex-col lg:items-stretch lg:border-b-0 lg:border-r lg:px-4 lg:py-6">
-        <div className="lg:space-y-6">
-          <div className="flex items-center gap-2.5 px-1.5">
+      <aside className="flex shrink-0 flex-row items-center justify-between gap-2 sm:gap-3 border-b border-[#E7E2DC] bg-[#EFECE7] px-3 sm:px-4 py-2.5 sm:py-3 pt-[calc(var(--safe-top)+0.625rem)] lg:sticky lg:top-0 lg:h-dvh lg:w-60 lg:flex-col lg:items-stretch lg:border-b-0 lg:border-r lg:px-4 lg:py-6">
+        <div className="flex items-center gap-2 sm:gap-4 min-w-0 lg:flex-col lg:items-stretch lg:gap-6">
+          <div className="flex items-center gap-2.5 px-1 sm:px-1.5 shrink-0">
             <BrandMark className="h-9 w-9" />
-            <span className="text-[17px] font-bold tracking-tight text-[#18152B] font-display">
+            <span className="whitespace-nowrap text-[17px] font-bold tracking-tight text-[#18152B] font-display">
               Resume <span className="text-[#BE185D]">Typeset</span>
             </span>
           </div>
-          <nav aria-label="Main navigation" className="hidden flex-col gap-1 lg:flex">
+          <nav
+            aria-label="Main navigation"
+            className="hidden lg:flex lg:flex-col lg:items-stretch lg:gap-1"
+          >
             {onClose && (
               <button
                 type="button"
                 onClick={onClose}
-                className="flex w-full items-center gap-2.5 rounded-[10px] bg-white border border-[#ECE7E4] px-3.5 py-2.5 text-left text-sm font-semibold text-[#18152B] shadow-xs hover:bg-[#F3F2F7] transition-colors cursor-pointer"
+                className="touch-target flex items-center justify-center lg:justify-start gap-2 rounded-xl px-3 sm:px-4 py-2.5 text-xs sm:text-sm transition cursor-pointer whitespace-nowrap bg-white font-bold text-[#18152B] shadow-xs"
               >
-                <LayoutGrid className="h-4 w-4 shrink-0 text-[#BE185D]" /> Resume
+                <FileText className="h-4 w-4 shrink-0" />
+                <span>Resume</span>
               </button>
             )}
             <Link
               to="/jobs"
-              className="flex w-full items-center gap-2.5 rounded-[10px] px-3.5 py-2.5 text-left text-sm font-medium text-slate-600 transition-colors hover:bg-white/65 hover:text-[#18152B]"
+              className="touch-target flex items-center justify-center lg:justify-start gap-2 rounded-xl px-3 sm:px-4 py-2.5 text-xs sm:text-sm transition cursor-pointer whitespace-nowrap font-medium text-[#4A4658] hover:bg-white/60 hover:text-[#18152B]"
             >
-              <Briefcase className="h-4 w-4 shrink-0" /> Job Tracker
+              <Briefcase className="h-4 w-4 shrink-0" />
+              <span>Job Tracker</span>
             </Link>
           </nav>
         </div>
 
-        <div className="flex items-center gap-2 lg:flex-col lg:items-stretch lg:gap-3 lg:border-t lg:border-[#ECE7E4] lg:pt-4">
+        <div className="flex items-center gap-2 shrink-0 lg:flex-col lg:items-stretch lg:gap-3 lg:border-t lg:border-[#E2DDD6] lg:pt-4">
           <Link
             to="/jobs"
             aria-label="Job Tracker"

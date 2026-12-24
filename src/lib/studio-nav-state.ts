@@ -112,7 +112,7 @@ export function readStudioNavStateFromUrl(availableResumeIds: string[]): StudioN
  */
 export function writeStudioNavState(
   state: StudioNavState,
-  options?: { push?: boolean },
+  options?: { push?: boolean; stripModal?: boolean },
 ): void {
   try {
     if (typeof window !== "undefined" && window.sessionStorage) {
@@ -144,18 +144,33 @@ export function writeStudioNavState(
       }
       const nextUrl = `${url.pathname}${url.search}${url.hash}`;
       const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+      const rawState = window.history.state;
+      const shouldStrip = Boolean(options?.push || options?.stripModal);
+      const hasModalMarkers =
+        rawState !== null &&
+        typeof rawState === "object" &&
+        ("__rfModal" in (rawState as Record<string, unknown>) ||
+          "__rfModalStack" in (rawState as Record<string, unknown>));
+
+      const buildNextState = () => {
+        if (!shouldStrip) return rawState;
+        const copy =
+          rawState && typeof rawState === "object"
+            ? { ...(rawState as Record<string, unknown>) }
+            : {};
+        delete copy["__rfModal"];
+        delete copy["__rfModalStack"];
+        return copy;
+      };
+
       if (nextUrl !== currentUrl) {
         if (options?.push && typeof window.history.pushState === "function") {
-          const currentState =
-            window.history.state && typeof window.history.state === "object"
-              ? { ...(window.history.state as Record<string, unknown>) }
-              : {};
-          delete currentState["__rfModal"];
-          delete currentState["__rfModalStack"];
-          window.history.pushState(currentState, "", nextUrl);
+          window.history.pushState(buildNextState(), "", nextUrl);
         } else {
-          window.history.replaceState(window.history.state, "", nextUrl);
+          window.history.replaceState(buildNextState(), "", nextUrl);
         }
+      } else if (options?.stripModal && hasModalMarkers) {
+        window.history.replaceState(buildNextState(), "", nextUrl);
       }
     }
   } catch {

@@ -17,11 +17,11 @@ import {
   Sliders,
   Undo2,
   Upload,
-  User,
   Wand2,
 } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 
+import { DarkAccountIcon } from "@/components/DarkSectionIcon";
 import { ResponsiveModal } from "@/components/ui/responsive-modal";
 
 export interface MobileResumeItem {
@@ -330,7 +330,7 @@ export function MobileEditorBars({
             className="touch-target w-full flex items-center justify-between gap-3 px-3.5 py-3 rounded-xl text-sm font-medium text-foreground hover:bg-muted transition cursor-pointer"
           >
             <span className="flex items-center gap-3 min-w-0">
-              <User className="w-4 h-4 text-muted-foreground shrink-0" />
+              <DarkAccountIcon className="w-4 h-4 text-[#18152B] dark:text-foreground shrink-0" />
               <span className="truncate">{userLabel}</span>
             </span>
             <span className="text-xs font-semibold text-rose-600 shrink-0">Log out</span>
@@ -342,9 +342,9 @@ export function MobileEditorBars({
               setMoreSheetOpen(false);
               onOpenAccount();
             }}
-            className="touch-target w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-semibold text-[#BE185D] hover:bg-[#FDF2F8] transition cursor-pointer"
+            className="touch-target w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-semibold text-[#18152B] dark:text-foreground hover:bg-muted transition cursor-pointer"
           >
-            <User className="w-4 h-4" />
+            <DarkAccountIcon className="w-4 h-4 text-[#18152B] dark:text-foreground shrink-0" />
             <span>Log in / Create Account</span>
           </button>
         )}
