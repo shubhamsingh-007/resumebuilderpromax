@@ -3157,6 +3157,7 @@ function ResumeFlowStudio() {
   const [aiSubTab, setAiSubTab] = useState<AiToolId>("audit");
   const [aiHubScreen, setAiHubScreen] = useState<"home" | "tool">("home");
   const [byokConfig, setByokConfig] = useState(() => loadByokConfig());
+  const [byokDraft, setByokDraft] = useState<ByokConfig>(() => byokConfig);
   const [byokOpen, setByokOpen] = useState(false);
   const [byokSaving, setByokSaving] = useState(false);
   const [byokTestStatus, setByokTestStatus] = useState<ByokTestStatus | null>(null);
@@ -3868,8 +3869,9 @@ function ResumeFlowStudio() {
     setByokSaving(true);
     setByokTestStatus(null);
     try {
-      const result = await testByokConnection(byokConfig);
-      saveByokConfig(byokConfig);
+      const result = await testByokConnection(byokDraft);
+      saveByokConfig(byokDraft);
+      setByokConfig(byokDraft);
       setByokTestStatus({ type: "success", message: result.message });
       showToast(result.message);
       setByokOpen(false);
@@ -5903,10 +5905,14 @@ function ResumeFlowStudio() {
                   <h2 className="text-lg font-extrabold text-[#18152B]">Document Settings</h2>
                   <div className="space-y-3">
                     <div>
-                      <label className="block text-xs font-bold text-[#18152B] mb-1">
+                      <label
+                        htmlFor="cust-doc-language"
+                        className="block text-xs font-bold text-[#18152B] mb-1"
+                      >
                         Language
                       </label>
                       <select
+                        id="cust-doc-language"
                         value={c.document.language}
                         onChange={(e) => patchCustomize("document", { language: e.target.value })}
                         className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:border-[#5B45FF]"
@@ -5919,10 +5925,14 @@ function ResumeFlowStudio() {
                       </select>
                     </div>
                     <div>
-                      <label className="block text-xs font-bold text-[#18152B] mb-1">
+                      <label
+                        htmlFor="cust-doc-date-format"
+                        className="block text-xs font-bold text-[#18152B] mb-1"
+                      >
                         Date Format
                       </label>
                       <select
+                        id="cust-doc-date-format"
                         value={c.document.dateFormat}
                         onChange={(e) => patchCustomize("document", { dateFormat: e.target.value })}
                         className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:border-[#5B45FF]"
@@ -5935,10 +5945,14 @@ function ResumeFlowStudio() {
                       </select>
                     </div>
                     <div>
-                      <label className="block text-xs font-bold text-[#18152B] mb-1">
+                      <label
+                        htmlFor="cust-doc-page-format"
+                        className="block text-xs font-bold text-[#18152B] mb-1"
+                      >
                         Page Format
                       </label>
                       <select
+                        id="cust-doc-page-format"
                         value={c.document.pageFormat}
                         onChange={(e) => patchCustomize("document", { pageFormat: e.target.value })}
                         className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:border-[#5B45FF]"
@@ -6270,6 +6284,7 @@ function ResumeFlowStudio() {
                       type="color"
                       value={c.colors.primary}
                       onChange={(e) => patchCustomize("colors", { primary: e.target.value })}
+                      aria-label="Custom accent color"
                       title="Custom color"
                       className="w-8 h-8 rounded-full border border-slate-200 cursor-pointer p-0 overflow-hidden"
                     />
@@ -6395,6 +6410,7 @@ function ResumeFlowStudio() {
                   </label>
                   <input
                     type="text"
+                    aria-label="Optional footer text"
                     placeholder="Optional footer text..."
                     value={c.footer.customText}
                     onChange={(e) => patchCustomize("footer", { customText: e.target.value })}
@@ -6642,18 +6658,28 @@ function ResumeFlowStudio() {
                 <aside className="editor-panel no-print w-full lg:w-[500px] xl:w-[540px] shrink-0 flex-1 lg:flex-none lg:h-full overflow-y-auto overscroll-contain thin-scroll p-4 sm:p-5 pb-mobile-bar lg:pb-5 space-y-4">
                   <ByokSettingsCard
                     mode={byokReady ? "pill" : "gate"}
-                    config={byokConfig}
+                    config={byokDraft}
                     open={byokOpen}
-                    onToggleOpen={() => setByokOpen((o) => !o)}
+                    onToggleOpen={() =>
+                      setByokOpen((o) => {
+                        if (o) {
+                          setByokDraft(byokConfig);
+                          setByokTestStatus(null);
+                        }
+                        return !o;
+                      })
+                    }
                     onChange={(next) => {
-                      setByokConfig(next);
+                      setByokDraft(next);
                       setByokTestStatus(null);
                     }}
                     onSave={saveByokSettings}
                     saving={byokSaving}
                     testStatus={byokTestStatus}
                     onClear={() => {
-                      setByokConfig(defaultByokConfig(byokConfig.provider));
+                      const cleared = defaultByokConfig(byokConfig.provider);
+                      setByokConfig(cleared);
+                      setByokDraft(cleared);
                       setByokTestStatus(null);
                       setAiHubScreen("home");
                       showToast("Cleared custom API key");
