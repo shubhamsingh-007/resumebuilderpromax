@@ -1,4 +1,4 @@
-import type { ComponentType } from "react";
+import type { ComponentType, ReactNode } from "react";
 import { ChevronDown, Link2, Smile } from "lucide-react";
 
 import {
@@ -77,17 +77,23 @@ export function ContactIconBadge({
 }
 
 interface HeaderCustomizerProps {
+  id?: string | null | undefined;
   header: Record<string, unknown>;
   linksShowIcons?: boolean;
   advancedOpen: boolean;
+  hideAdvancedSettings?: boolean;
+  scopeBadge?: ReactNode | undefined;
   onToggleAdvanced: () => void;
   onPatchHeader: (patch: Partial<NormalizedHeaderConfig>) => void;
 }
 
 export function HeaderCustomizer({
+  id = "cust-header",
   header,
   linksShowIcons = false,
   advancedOpen,
+  hideAdvancedSettings = false,
+  scopeBadge,
   onToggleAdvanced,
   onPatchHeader,
 }: HeaderCustomizerProps) {
@@ -123,10 +129,13 @@ export function HeaderCustomizer({
 
   return (
     <div
-      id="cust-header"
+      id={id ?? undefined}
       className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-4"
     >
-      <h2 className="text-lg font-extrabold text-[#18152B]">Header</h2>
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-lg font-extrabold text-[#18152B]">Header</h2>
+        {scopeBadge}
+      </div>
 
       {/* Text Alignment */}
       <div>
@@ -376,6 +385,7 @@ export function HeaderCustomizer({
       )}
 
       {/* Advanced Settings */}
+      {!hideAdvancedSettings && (
       <div className="rounded-xl bg-[#F8F7FA] border border-[#ECE7E4]/80 overflow-hidden">
         <button
           type="button"
@@ -496,6 +506,7 @@ export function HeaderCustomizer({
           </div>
         )}
       </div>
+      )}
     </div>
   );
 }

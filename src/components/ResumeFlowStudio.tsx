@@ -177,11 +177,18 @@ import { DATE_FORMAT_OPTIONS, formatDateRange } from "@/lib/resume-dates";
 import { useClickOutside } from "@/hooks/use-click-outside";
 import { AppSelect } from "@/components/ui/select";
 import { FontPicker } from "@/components/FontPicker";
-import { SectionHeadingStylePicker } from "@/components/SectionHeadingStylePicker";
 import { ContactIconBadge, HeaderCustomizer } from "@/components/HeaderCustomizer";
+import { InlineSectionCustomizations } from "@/components/InlineSectionCustomizations";
+import {
+  BulletStyleCard,
+  EntryLayoutCard,
+  HeadingsCustomizerCard,
+  LinksCustomizerCard,
+  PhotoCustomizerCard,
+  SectionOptionsCard,
+} from "@/components/customizers/SectionCustomizerCards";
 import { DarkSectionIcon } from "@/components/DarkSectionIcon";
 import { LayoutEditor } from "@/components/LayoutEditor";
-import { EntryLayoutEditor } from "@/components/EntryLayoutEditor";
 import {
   DEFAULT_COLUMNS_LEFT_LEFT,
   DEFAULT_COLUMNS_RIGHT_LEFT,
@@ -3943,6 +3950,17 @@ function ResumeFlowStudio() {
     if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
+  const openCustomizeAt = (id: string) => {
+    setView("customize");
+    setActiveCustomizeNav(id);
+    if (typeof requestAnimationFrame !== "undefined") {
+      requestAnimationFrame(() => {
+        const el = document.getElementById(`cust-${id}`);
+        if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    }
+  };
+
   const patchSectionOptions = (sectionId: string, patch: Partial<SectionOptions>) => {
     updateActiveResume((r) => ({
       ...r,
@@ -5305,7 +5323,7 @@ function ResumeFlowStudio() {
                   })()}
                 </div>
               ) : editingSectionId === "personal" ? (
-                <div className="bg-white rounded-2xl border border-[#ECE7E4] shadow-sm p-5 pb-20 space-y-5">
+                <div className="bg-white rounded-2xl border border-[#ECE7E4] shadow-sm p-5 space-y-5">
                   <h2 className="text-lg font-extrabold text-[#18152B]">Edit Personal Details</h2>
                   <div className="flex items-start gap-4">
                     <div className="flex-1 space-y-3">
@@ -5566,7 +5584,7 @@ function ResumeFlowStudio() {
                   };
 
                   return (
-                    <div className="space-y-4 pb-20">
+                    <div className="space-y-4">
                       <button
                         type="button"
                         onClick={closeCurrentEditor}
@@ -6200,15 +6218,49 @@ function ResumeFlowStudio() {
               )}
 
               {editingSectionId !== null && (
-                <div className="sticky bottom-3 left-0 right-0 flex justify-center pt-3 pointer-events-none">
+                <div className="mt-3 bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-3.5 flex justify-center">
                   <button
+                    type="button"
                     onClick={closeCurrentEditor}
-                    className="pointer-events-auto px-12 py-3 rounded-2xl bg-[#292524] hover:bg-[#1C1917] text-white font-bold text-sm shadow-lg shadow-[#292524]/30 flex items-center gap-2 transition active:scale-[0.98]"
+                    className="w-full sm:w-auto sm:min-w-[200px] px-10 py-3 rounded-2xl bg-[#292524] hover:bg-[#1C1917] text-white font-bold text-sm shadow-sm flex items-center justify-center gap-2 transition active:scale-[0.98] cursor-pointer"
                   >
                     <Check className="w-4 h-4 stroke-[2.5]" /> Done
                   </button>
                 </div>
               )}
+
+              {editingSectionId !== null &&
+                (editingSectionId === "personal" || (!headingEditorOpen && !editingSubheadingId)) &&
+                (() => {
+                  const inlineTarget =
+                    editingSectionId === "personal"
+                      ? ("personal" as const)
+                      : activeResume.sections.find((s) => s.id === editingSectionId);
+                  if (!inlineTarget) return null;
+                  return (
+                    <InlineSectionCustomizations
+                      target={inlineTarget}
+                      hasPhoto={Boolean(activeResume.personal.photo)}
+                      customize={c}
+                      defaultPhotoSize={sliderDefaults.photo.size}
+                      onPatchHeader={(patch) => patchCustomize("header", patch)}
+                      onPatchPhoto={(patch) => patchCustomize("photo", patch)}
+                      onPatchLinks={(patch) => patchCustomize("links", patch)}
+                      onPatchEntries={(patch) => patchCustomize("entries", patch)}
+                      onPatchHeadings={(patch) => patchCustomize("headings", patch)}
+                      onPatchDateFormat={(dateFormat) =>
+                        patchCustomize("document", { dateFormat })
+                      }
+                      onPatchBulletStyle={(bulletStyle) =>
+                        patchCustomize("sections", { bulletStyle })
+                      }
+                      onSelectNameFont={(font) => patchCustomize("font", { name: font })}
+                      onPreviewNameFont={(font) => setFontPreview(font ? { name: font } : null)}
+                      onPatchSectionOptions={patchSectionOptions}
+                      onOpenCustomizeAnchor={openCustomizeAt}
+                    />
+                  );
+                })()}
             </aside>
           )}
 
@@ -6508,65 +6560,25 @@ function ResumeFlowStudio() {
                 </div>
 
                 {/* 6. ENTRIES */}
-                <div
+                <EntryLayoutCard
                   id="cust-entries"
-                  className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-4"
-                >
-                  <h2 className="text-lg font-extrabold text-[#18152B]">Entry Layout</h2>
-                  <EntryLayoutEditor
-                    entries={normalizeEntryLayoutConfig(c.entries)}
-                    hasNarrowColumn={hasNarrowResumeColumn(normalizeLayoutConfig(c.layout))}
-                    onPatchEntries={(patch) => patchCustomize("entries", patch)}
-                    onSyncBulletStyle={(glyph) =>
-                      patchCustomize("sections", { bulletStyle: glyph })
-                    }
-                    onJumpToColumnWidth={() => scrollToCustomize("layout")}
-                  />
-                </div>
+                  headingTag="h2"
+                  entries={normalizeEntryLayoutConfig(c.entries)}
+                  hasNarrowColumn={hasNarrowResumeColumn(normalizeLayoutConfig(c.layout))}
+                  onPatchEntries={(patch) => patchCustomize("entries", patch)}
+                  onSyncBulletStyle={(glyph) =>
+                    patchCustomize("sections", { bulletStyle: glyph })
+                  }
+                  onJumpToColumnWidth={() => scrollToCustomize("layout")}
+                />
 
                 {/* 7. HEADINGS */}
-                <div
+                <HeadingsCustomizerCard
                   id="cust-headings"
-                  className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-4"
-                >
-                  <h2 className="text-lg font-extrabold text-[#18152B]">Section Headings</h2>
-                  <SectionHeadingStylePicker
-                    value={c.headings.style}
-                    onChange={(style) => patchCustomize("headings", { style })}
-                  />
-                  <div>
-                    <span className="block text-xs font-bold text-[#18152B] mb-2">
-                      Capitalization
-                    </span>
-                    <div className="grid grid-cols-2 gap-2">
-                      {["capitalize", "uppercase"].map((cap) => (
-                        <button
-                          key={cap}
-                          type="button"
-                          onClick={() => patchCustomize("headings", { capitalization: cap })}
-                          className={`py-2 rounded-xl border text-xs font-semibold capitalize transition cursor-pointer ${c.headings.capitalization === cap ? "border-[#BE185D] bg-[#FDF2F8] text-[#BE185D]" : "border-slate-200 text-slate-600 hover:bg-slate-50"}`}
-                        >
-                          {cap}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                  <div>
-                    <span className="block text-xs font-bold text-[#18152B] mb-2">Icons</span>
-                    <div className="grid grid-cols-3 gap-2">
-                      {["none", "outline", "filled"].map((ic) => (
-                        <button
-                          key={ic}
-                          type="button"
-                          onClick={() => patchCustomize("headings", { icons: ic })}
-                          className={`py-2 rounded-xl border text-xs font-semibold capitalize transition cursor-pointer ${c.headings.icons === ic ? "border-[#BE185D] bg-[#FDF2F8] text-[#BE185D]" : "border-slate-200 text-slate-600 hover:bg-slate-50"}`}
-                        >
-                          {ic}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                </div>
+                  headingTag="h2"
+                  headings={c.headings}
+                  onPatchHeadings={(patch) => patchCustomize("headings", patch)}
+                />
 
                 {/* 8. FONT */}
                 <div
@@ -6646,95 +6658,26 @@ function ResumeFlowStudio() {
                 />
 
                 {/* 11. PHOTO */}
-                <div
+                <PhotoCustomizerCard
                   id="cust-photo"
-                  className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-3"
-                >
-                  <h2 className="text-lg font-extrabold text-[#18152B]">Photo</h2>
-                  {!activeResume.personal.photo ? (
-                    <p className="text-xs text-slate-600 leading-relaxed">
-                      Photo design options appear once you add a photo in{" "}
-                      <button
-                        onClick={() => {
-                          setView("content");
-                          setEditingSectionId("personal");
-                        }}
-                        className="font-bold text-[#BE185D] underline"
-                      >
-                        Content → Personal Details
-                      </button>
-                      .
-                    </p>
-                  ) : (
-                    <div className="space-y-4">
-                      <PillSlider
-                        label="Photo Size"
-                        value={c.photo.size}
-                        defaultValue={sliderDefaults.photo.size}
-                        unit="px"
-                        min={48}
-                        max={112}
-                        step={8}
-                        onChange={(v) => patchCustomize("photo", { size: v })}
-                      />
-                      <div className="grid grid-cols-3 gap-2">
-                        {["circle", "rounded", "square"].map((sh) => (
-                          <button
-                            key={sh}
-                            onClick={() => patchCustomize("photo", { shape: sh })}
-                            className={`py-2 rounded-xl border text-xs font-semibold capitalize ${c.photo.shape === sh ? "border-[#BE185D] bg-[#FDF2F8] text-[#BE185D]" : "border-slate-200 text-slate-600"}`}
-                          >
-                            {sh}
-                          </button>
-                        ))}
-                      </div>
-                      <label className="flex items-center justify-between text-xs cursor-pointer">
-                        <span className="font-semibold text-slate-700">Grayscale</span>
-                        <input
-                          type="checkbox"
-                          checked={c.photo.grayscale}
-                          onChange={(e) => patchCustomize("photo", { grayscale: e.target.checked })}
-                          className="accent-[#BE185D]"
-                        />
-                      </label>
-                    </div>
-                  )}
-                </div>
+                  headingTag="h2"
+                  hasPhoto={Boolean(activeResume.personal.photo)}
+                  photo={c.photo}
+                  defaultSize={sliderDefaults.photo.size}
+                  onPatchPhoto={(patch) => patchCustomize("photo", patch)}
+                  onGoToPersonalDetails={() => {
+                    setView("content");
+                    setEditingSectionId("personal");
+                  }}
+                />
 
                 {/* 12. LINKS */}
-                <div
+                <LinksCustomizerCard
                   id="cust-links"
-                  className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-3"
-                >
-                  <h2 className="text-lg font-extrabold text-[#18152B]">Links</h2>
-                  <label className="flex items-center justify-between text-xs cursor-pointer">
-                    <span className="font-medium text-slate-700">Clickable PDF hyperlinks</span>
-                    <input
-                      type="checkbox"
-                      checked={c.links.clickable}
-                      onChange={(e) => patchCustomize("links", { clickable: e.target.checked })}
-                      className="accent-[#BE185D]"
-                    />
-                  </label>
-                  <label className="flex items-center justify-between text-xs cursor-pointer">
-                    <span className="font-medium text-slate-700">Hide https:// prefix</span>
-                    <input
-                      type="checkbox"
-                      checked={c.links.hideHttps}
-                      onChange={(e) => patchCustomize("links", { hideHttps: e.target.checked })}
-                      className="accent-[#BE185D]"
-                    />
-                  </label>
-                  <label className="flex items-center justify-between text-xs cursor-pointer">
-                    <span className="font-medium text-slate-700">Always show contact icons</span>
-                    <input
-                      type="checkbox"
-                      checked={c.links.showIcons}
-                      onChange={(e) => patchCustomize("links", { showIcons: e.target.checked })}
-                      className="accent-[#BE185D]"
-                    />
-                  </label>
-                </div>
+                  headingTag="h2"
+                  links={c.links}
+                  onPatchLinks={(patch) => patchCustomize("links", patch)}
+                />
 
                 {/* 13. FOOTER */}
                 <div
@@ -6783,155 +6726,21 @@ function ResumeFlowStudio() {
                     <>
                       {activeResume.sections
                         .filter((sec) => hasSectionControls(sec.type))
-                        .map((sec) => {
-                          const controls = sectionControls(sec.type);
-                          const opts = resolveSectionOptions(sec, c.sections.skillsFormat);
-                          const choice = (on: boolean) =>
-                            `rounded-xl border text-xs font-semibold transition ${on ? "border-[#BE185D] bg-[#FDF2F8] text-[#BE185D]" : "border-slate-200 text-slate-600 hover:bg-slate-50"}`;
-                          const check = (
-                            label: string,
-                            checked: boolean,
-                            key: "inHeader" | "showHeading" | "groupPromotions",
-                          ) => (
-                            <label className="flex items-center gap-2.5 text-xs cursor-pointer">
-                              <input
-                                type="checkbox"
-                                checked={checked}
-                                onChange={(e) =>
-                                  patchSectionOptions(sec.id, { [key]: e.target.checked })
-                                }
-                                className="w-4 h-4 rounded accent-[#BE185D]"
-                              />
-                              <span className="font-medium text-slate-700">{label}</span>
-                            </label>
-                          );
-                          return (
-                            <div
-                              key={sec.id}
-                              role="group"
-                              aria-label={`${sec.title} customisations`}
-                              className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-3"
-                            >
-                              <h3 className="text-lg font-extrabold text-[#18152B] wrap-break-word">
-                                {sec.title}
-                              </h3>
+                        .map((sec) => (
+                          <SectionOptionsCard
+                            key={sec.id}
+                            section={sec}
+                            legacySkillsFormat={c.sections.skillsFormat}
+                            onPatchSectionOptions={patchSectionOptions}
+                          />
+                        ))}
 
-                              {controls.summary && (
-                                <div className="space-y-2.5">
-                                  {check(
-                                    "Display summary as part of header",
-                                    opts.inHeader,
-                                    "inHeader",
-                                  )}
-                                  {check("Show summary heading", opts.showHeading, "showHeading")}
-                                </div>
-                              )}
-
-                              {controls.order && (
-                                <div>
-                                  <span className="block text-xs font-bold text-[#18152B] mb-2">
-                                    {controls.order.label}
-                                  </span>
-                                  <div className="grid grid-cols-2 gap-2">
-                                    {[
-                                      {
-                                        id: "title-first" as const,
-                                        label: controls.order.titleFirst,
-                                      },
-                                      { id: "org-first" as const, label: controls.order.orgFirst },
-                                    ].map((opt) => (
-                                      <button
-                                        key={opt.id}
-                                        type="button"
-                                        aria-pressed={opts.order === opt.id}
-                                        onClick={() =>
-                                          patchSectionOptions(sec.id, { order: opt.id })
-                                        }
-                                        className={`py-2 px-1 ${choice(opts.order === opt.id)}`}
-                                      >
-                                        {opt.label}
-                                      </button>
-                                    ))}
-                                  </div>
-                                </div>
-                              )}
-
-                              {controls.promotions && (
-                                <div>
-                                  <span className="block text-xs font-bold text-[#18152B] mb-2">
-                                    Employment History
-                                  </span>
-                                  {check(
-                                    "Group promotions",
-                                    opts.groupPromotions,
-                                    "groupPromotions",
-                                  )}
-                                  <p className="mt-1.5 text-[11px] text-slate-600 leading-snug">
-                                    Roles that follow each other at the same employer are shown
-                                    under one employer name.
-                                  </p>
-                                </div>
-                              )}
-
-                              {controls.formats.length > 0 && (
-                                <div className="flex flex-wrap gap-2">
-                                  {controls.formats.map((format) => (
-                                    <button
-                                      key={format}
-                                      type="button"
-                                      aria-pressed={opts.format === format}
-                                      onClick={() => patchSectionOptions(sec.id, { format })}
-                                      className={`py-2 px-3 ${choice(opts.format === format)}`}
-                                    >
-                                      {FORMAT_LABELS[format]}
-                                    </button>
-                                  ))}
-                                </div>
-                              )}
-
-                              {(opts.format === "grid" || opts.format === "level") && (
-                                <div className="grid grid-cols-4 gap-2">
-                                  {[1, 2, 3, 4].map((n) => (
-                                    <button
-                                      key={n}
-                                      type="button"
-                                      aria-pressed={opts.columns === n}
-                                      aria-label={`${n} ${n === 1 ? "column" : "columns"}`}
-                                      title={`${n} ${n === 1 ? "column" : "columns"}`}
-                                      onClick={() => patchSectionOptions(sec.id, { columns: n })}
-                                      className={`py-2.5 flex items-center justify-center gap-[2px] ${choice(opts.columns === n)}`}
-                                    >
-                                      {Array.from({ length: n }, (_, i) => (
-                                        <span
-                                          key={i}
-                                          className="h-3 rounded-[1px] bg-current"
-                                          style={{ width: `${Math.max(4, 18 / n - 1)}px` }}
-                                        />
-                                      ))}
-                                    </button>
-                                  ))}
-                                </div>
-                              )}
-                            </div>
-                          );
-                        })}
-
-                      <div className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5">
-                        <span className="block text-xs font-bold text-[#18152B] mb-2">
-                          Bullet Style
-                        </span>
-                        <div className="grid grid-cols-4 gap-2">
-                          {["•", "▪", "–", "▸"].map((b) => (
-                            <button
-                              key={b}
-                              onClick={() => patchCustomize("sections", { bulletStyle: b })}
-                              className={`py-2 rounded-xl border text-sm font-bold transition ${c.sections.bulletStyle === b ? "border-[#BE185D] bg-[#FDF2F8] text-[#BE185D]" : "border-slate-200 text-slate-600"}`}
-                            >
-                              {b}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
+                      <BulletStyleCard
+                        bulletStyle={c.sections.bulletStyle}
+                        onChangeBulletStyle={(bulletStyle) =>
+                          patchCustomize("sections", { bulletStyle })
+                        }
+                      />
                     </>
                   )}
                 </div>
