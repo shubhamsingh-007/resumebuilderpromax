@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
+import { useWebMCP } from "use-webmcp-tool";
 import {
   DndContext,
   DragOverlay,
@@ -56,6 +57,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { accountUserFromSupabase, type AccountUser } from "@/hooks/use-resume-account";
 import { supabase } from "@/integrations/supabase/client";
+import { runWebMCPTool } from "@/lib/webmcp-telemetry";
 import {
   clearDevTestAccountData,
   DEV_AUTH_EVENT,
@@ -681,6 +683,51 @@ export function JobTrackerBoard() {
         : orderedStages.filter((s) => s.id === filters.stageId),
     [orderedStages, filters.stageId],
   );
+
+  // Browser-agent tools for the board that is on screen.
+  useWebMCP({
+    name: "list_board_jobs",
+    description:
+      "List the jobs currently shown on the Job Tracker board, respecting the active filters, with their id, stage, company and priority.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { readOnlyHint: true, untrustedContentHint: true },
+    execute: () =>
+      runWebMCPTool("list_board_jobs", () => {
+        if (loading) return "The board is still loading; try again in a moment.";
+        if (activeTab !== "board") return "The board is not shown; the Resumes tab is open.";
+        if (filteredJobs.length === 0) return "No jobs shown.";
+        const stageNames = new Map(stages.map((s) => [s.id, s.name]));
+        return filteredJobs
+          .map(
+            (j) =>
+              `${j.id}: ${j.title} at ${j.company} — ${stageNames.get(j.stage_id) ?? "No stage"} (${j.priority} priority)`,
+          )
+          .join("\n");
+      }),
+  });
+
+  useWebMCP({
+    name: "open_job_details",
+    description:
+      "Open the details panel for one job currently shown on the Job Tracker board, using an id from list_board_jobs.",
+    inputSchema: {
+      type: "object",
+      properties: { id: { type: "string", description: "Job id from list_board_jobs." } },
+      required: ["id"],
+      additionalProperties: false,
+    },
+    annotations: { untrustedContentHint: true },
+    execute: ({ id }: { id: string }) =>
+      runWebMCPTool("open_job_details", () => {
+        if (typeof id !== "string") throw new Error("id must be a string.");
+        if (loading) throw new Error("The board is still loading; try again in a moment.");
+        if (activeTab !== "board") throw new Error("The board is not shown.");
+        const job = filteredJobs.find((j) => j.id === id);
+        if (!job) throw new Error("That job is not in the current view.");
+        setDetailJobId(job.id);
+        return `Opened details for "${job.title}" at ${job.company}.`;
+      }),
+  });
 
   const hasActiveFilters =
     filters.search.trim() !== "" ||

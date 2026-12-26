@@ -46,6 +46,7 @@ import {
   setLocalAppAccent,
   type AppAccentId,
 } from "@/lib/app-accent";
+import { oauthReturnPath } from "@/lib/oauth-return-path";
 import { DEV_TEST_USER, isDevTestAuthEnabled, signInDevTestUser } from "@/lib/dev-test-auth";
 import { checkIsTelemetryAdmin, trackEvent } from "@/lib/telemetry";
 
@@ -103,6 +104,7 @@ export function AccountDialog({
   onOpenChange,
   initialMode = "login",
   prompt,
+  returnTo,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -110,6 +112,8 @@ export function AccountDialog({
   initialMode?: "login" | "signup";
   /** Optional context message shown above the form (e.g. when gated by download). */
   prompt?: string | undefined;
+  /** Same-site path the confirmation email should bring a new account back to. */
+  returnTo?: string | undefined;
 }) {
   useModalHistory(open, () => onOpenChange(false), "account-dialog");
   const [mode, setMode] = useState<Mode>(initialMode);
@@ -150,7 +154,9 @@ export function AccountDialog({
           email: address,
           password,
           options: {
-            emailRedirectTo: window.location.origin,
+            emailRedirectTo: returnTo
+              ? new URL(oauthReturnPath(returnTo), window.location.origin).href
+              : window.location.origin,
             data: { display_name: name.trim() },
           },
         });
