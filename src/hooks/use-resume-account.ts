@@ -16,6 +16,8 @@ import {
   signOutDevTestUser,
   updateDevTestUserName,
 } from "@/lib/dev-test-auth";
+import { consumeOAuthSignInStarted } from "@/lib/pending-download";
+import { trackEvent } from "@/lib/telemetry";
 import {
   fetchAccountResume,
   fetchAccountResumes,
@@ -227,6 +229,13 @@ export function useResumeAccount(options: Options) {
       const next = session?.user;
       if (next) {
         signOutDevTestUser();
+        const pendingOAuth = consumeOAuthSignInStarted();
+        if (pendingOAuth) {
+          trackEvent("auth_completed", {
+            method: pendingOAuth === "linkedin_oidc" ? "linkedin" : "google",
+            action: "oauth",
+          });
+        }
         setUser((prev) => accountUserFromSupabase(next, prev?.id === next.id ? prev.name : ""));
         return;
       }

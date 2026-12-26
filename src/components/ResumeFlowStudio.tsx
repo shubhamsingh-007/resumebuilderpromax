@@ -135,6 +135,11 @@ import {
   type AiToolBadgeInfo,
 } from "@/components/AiToolsHub";
 import { usePagedLayout } from "@/lib/resume-pagination";
+import {
+  consumePendingDownload,
+  readAuthRedirectError,
+  savePendingDownload,
+} from "@/lib/pending-download";
 import { trackEvent, trackEventOncePerSession } from "@/lib/telemetry";
 import { AppSidebar } from "@/components/AppSidebar";
 import { LandingHero } from "@/components/LandingHero";
@@ -1050,13 +1055,18 @@ function ResumeFlowStudio() {
     (format: "pdf" | "docx") => {
       if (account.user) return true;
       trackEvent("download_gate_shown", { format });
+      savePendingDownload(format, activeResume?.id);
       setMobilePreviewOpen(false);
       setAccountMode("login");
-      setAccountPrompt("Log in or create a free account to download your resume.");
+      setAccountPrompt(
+        format === "pdf"
+          ? "Your PDF is ready. Sign in once and your download starts automatically—no work lost."
+          : "Your Word file is ready. Sign in once and your download starts automatically—no work lost.",
+      );
       setAccountOpen(true);
       return false;
     },
-    [account.user],
+    [account.user, activeResume?.id],
   );
 
   const handleDownloadPdf = useCallback(() => {
@@ -1101,6 +1111,31 @@ function ResumeFlowStudio() {
       showToast("Could not generate Word file. Please try again.");
     }
   }, [requireLoginForDownload, activeResume, showToast]);
+
+  // Surface any OAuth redirect cancellation/error cleanly and strip error params from the URL.
+  useEffect(() => {
+    const authError = readAuthRedirectError(window.location.search, window.location.hash);
+    if (!authError) return;
+    showToast(authError);
+    const url = new URL(window.location.href);
+    url.searchParams.delete("error");
+    url.searchParams.delete("error_code");
+    url.searchParams.delete("error_description");
+    const nextHash = url.hash.includes("error=") ? "" : url.hash;
+    window.history.replaceState(window.history.state, "", url.pathname + url.search + nextHash);
+  }, [showToast]);
+
+  // Auto-resume a download that was gated behind login (works across both in-modal auth and OAuth redirects).
+  useEffect(() => {
+    if (!account.user || account.status === "loading") return;
+    const pending = consumePendingDownload();
+    if (!pending) return;
+    const timer = window.setTimeout(() => {
+      if (pending.format === "pdf") handleDownloadPdf();
+      else handleDownloadDocx();
+    }, 150);
+    return () => window.clearTimeout(timer);
+  }, [account.user, account.status, handleDownloadPdf, handleDownloadDocx]);
 
   // Landing hero page: shown on a fresh visit to / until the visitor enters the studio.
   const [showLanding, setShowLanding] = useState<boolean>(() => !hasEnteredStudio());
