@@ -71,6 +71,13 @@
       "when": 1798278785620,
       "tag": "0009_restrict_telemetry_event_inserts",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798279403091,
+      "tag": "0010_lock_down_telemetry_prune",
+      "breakpoints": true
     }
   ]
 }
