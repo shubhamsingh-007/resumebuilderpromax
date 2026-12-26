@@ -33,6 +33,22 @@ export type Database = {
         }
         Relationships: []
       }
+      app_admins: {
+        Row: {
+          created_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       job_activity_events: {
         Row: {
           created_at: string
@@ -520,12 +536,60 @@ export type Database = {
         }
         Relationships: []
       }
+      telemetry_events: {
+        Row: {
+          active_seconds: number
+          created_at: string
+          device: string
+          event_name: string
+          id: number
+          is_signed_in: boolean
+          props: NonNullable<Json>
+          route: string
+          session_id: string
+          visitor_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          active_seconds?: number
+          created_at?: string
+          device?: string
+          event_name: string
+          id?: never
+          is_signed_in?: boolean
+          props?: NonNullable<Json>
+          route?: string
+          session_id: string
+          visitor_id: string
+        }
+        Update: {
+          active_seconds?: number
+          created_at?: string
+          device?: string
+          event_name?: string
+          id?: never
+          is_signed_in?: boolean
+          props?: NonNullable<Json>
+          route?: string
+          session_id?: string
+          visitor_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      get_telemetry_dashboard: {
+        Args: { p_audience?: string; p_days?: number }
+        Returns: Json
+      }
+      is_telemetry_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
+      prune_old_telemetry_events: {
+        Args: { p_retain_days?: number }
+        Returns: number
+      }
     }
     Enums: {
       [_ in never]: never
