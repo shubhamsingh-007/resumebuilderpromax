@@ -1,6 +1,6 @@
 import * as React from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Download, Palette, RotateCcw, X, ZoomIn, ZoomOut } from "lucide-react";
+import { Download, FileText, Palette, RotateCcw, X, ZoomIn, ZoomOut } from "lucide-react";
 
 import { ResponsiveModal } from "@/components/ui/responsive-modal";
 
@@ -12,6 +12,7 @@ export interface MobilePreviewModalProps {
   resumeName: string;
   pageFormat?: "A4" | "Letter" | string;
   onDownload: () => void;
+  onDownloadDocx?: () => void;
   onOpenTemplates?: () => void;
   /** Return focus to the Preview button when closing. */
   returnFocusRef?: React.RefObject<HTMLButtonElement | null>;
@@ -41,6 +42,7 @@ export function MobilePreviewModal({
   resumeName,
   pageFormat = "A4",
   onDownload,
+  onDownloadDocx,
   onOpenTemplates,
   returnFocusRef,
   renderPreview,
@@ -238,13 +240,28 @@ export function MobilePreviewModal({
             </button>
           )}
 
+          {onDownloadDocx && (
+            <button
+              type="button"
+              onClick={onDownloadDocx}
+              aria-label="Download Word (.docx — ATS Single-Column)"
+              title="Download Word (.docx — ATS Single-Column)"
+              data-testid="mobile-preview-download-docx"
+              className="touch-target inline-flex h-11 items-center justify-center gap-1.5 rounded-xl border border-border bg-card px-3 text-xs font-semibold text-foreground hover:bg-muted transition-colors cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-primary"
+            >
+              <FileText className="h-4 w-4 text-[#2563EB]" />
+              <span>Word</span>
+            </button>
+          )}
+
           <button
             type="button"
             onClick={onDownload}
+            data-testid="mobile-preview-download-pdf"
             className="touch-target inline-flex h-11 items-center justify-center gap-1.5 rounded-xl bg-[#18152B] dark:bg-primary px-3.5 text-xs font-semibold text-white dark:text-primary-foreground hover:opacity-95 transition cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-primary"
           >
             <Download className="h-4 w-4" />
-            <span>Download</span>
+            <span>PDF</span>
           </button>
 
           <button

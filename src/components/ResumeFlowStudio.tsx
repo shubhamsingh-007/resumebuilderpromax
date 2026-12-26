@@ -135,11 +135,7 @@ import {
   type AiToolBadgeInfo,
 } from "@/components/AiToolsHub";
 import { usePagedLayout } from "@/lib/resume-pagination";
-import {
-  consumePendingDownload,
-  readAuthRedirectError,
-  savePendingDownload,
-} from "@/lib/pending-download";
+import { consumePendingDownload, readAuthRedirectError } from "@/lib/pending-download";
 import { trackEvent, trackEventOncePerSession } from "@/lib/telemetry";
 import { AppSidebar } from "@/components/AppSidebar";
 import { LandingHero } from "@/components/LandingHero";
@@ -1051,44 +1047,26 @@ function ResumeFlowStudio() {
     notify: showToast,
   });
 
-  const requireLoginForDownload = useCallback(
-    (format: "pdf" | "docx") => {
-      if (account.user) return true;
-      trackEvent("download_gate_shown", { format });
-      savePendingDownload(format, activeResume?.id);
-      setMobilePreviewOpen(false);
-      setAccountMode("login");
-      setAccountPrompt(
-        format === "pdf"
-          ? "Your PDF is ready. Sign in once and your download starts automatically—no work lost."
-          : "Your Word file is ready. Sign in once and your download starts automatically—no work lost.",
-      );
-      setAccountOpen(true);
-      return false;
-    },
-    [account.user, activeResume?.id],
-  );
+  const [postDownloadFormat, setPostDownloadFormat] = useState<"pdf" | "docx" | null>(null);
 
   const handleDownloadPdf = useCallback(() => {
-    if (!requireLoginForDownload("pdf")) return;
     trackEvent("export_completed", {
       format: "pdf",
       page_format: activeResume?.customize?.document?.pageFormat ?? "A4",
     });
+    const onAfterPrint = () => {
+      window.removeEventListener("afterprint", onAfterPrint);
+      setPostDownloadFormat("pdf");
+    };
+    window.addEventListener("afterprint", onAfterPrint, { once: true });
     if (isDesktop || mobilePreviewOpen) {
       window.print();
       return;
     }
     setMobilePrintPending(true);
-  }, [
-    requireLoginForDownload,
-    isDesktop,
-    mobilePreviewOpen,
-    activeResume?.customize?.document?.pageFormat,
-  ]);
+  }, [isDesktop, mobilePreviewOpen, activeResume?.customize?.document?.pageFormat]);
 
   const handleDownloadDocx = useCallback(() => {
-    if (!requireLoginForDownload("docx")) return;
     try {
       const fileName = buildResumeFileName(
         activeResume?.personal?.fullName,
@@ -1105,12 +1083,13 @@ function ResumeFlowStudio() {
         format: "docx",
         page_format: activeResume?.customize?.document?.pageFormat ?? "A4",
       });
-      showToast(`Downloaded ${fileName}`);
+      showToast(`Downloaded ${fileName} (ATS Single-Column)`);
+      setPostDownloadFormat("docx");
     } catch (err) {
       console.error("DOCX export failed:", err);
       showToast("Could not generate Word file. Please try again.");
     }
-  }, [requireLoginForDownload, activeResume, showToast]);
+  }, [activeResume, showToast]);
 
   // Surface any OAuth redirect cancellation/error cleanly and strip error params from the URL.
   useEffect(() => {
@@ -5325,6 +5304,7 @@ function ResumeFlowStudio() {
           resumeName={activeResume.name}
           pageFormat={c.document.pageFormat}
           onDownload={handleDownloadPdf}
+          onDownloadDocx={handleDownloadDocx}
           onOpenTemplates={() => setTemplateModalOpen(true)}
           returnFocusRef={previewButtonRef}
           renderPreview={({ zoom: modalZoom, onPageCountChange }) => (
@@ -5525,6 +5505,81 @@ function ResumeFlowStudio() {
           >
             {confirmState?.confirmLabel || "Confirm"}
           </button>
+        </div>
+      </ResponsiveModal>
+
+      {/* POST-DOWNLOAD NEXT STEPS MODAL (non-blocking save, track & share) */}
+      <ResponsiveModal
+        open={Boolean(postDownloadFormat)}
+        onOpenChange={(next) => !next && setPostDownloadFormat(null)}
+        title={postDownloadFormat === "docx" ? "Word file downloaded" : "Your resume is ready"}
+        variant="dialog"
+        contentClassName="p-5 space-y-4"
+      >
+        <p className="text-sm text-muted-foreground leading-relaxed">
+          {postDownloadFormat === "docx"
+            ? "Your single-column ATS-safe Word (.docx) resume has been saved to your device."
+            : "Tip: in the print dialog, choose 'Save as PDF' and turn off headers & footers for a clean page."}
+        </p>
+
+        {!account.user && (
+          <div className="rounded-2xl border border-[#ECE7E4] bg-[#FBF8F6] p-4 space-y-2.5">
+            <div className="text-sm font-bold text-[#18152B]">
+              Keep this resume synced across devices
+            </div>
+            <p className="text-xs text-slate-600 leading-relaxed">
+              Right now this resume lives only in this browser. Create a free account to back it up,
+              edit from your phone, or attach snapshots in the Job Tracker.
+            </p>
+            <button
+              type="button"
+              data-testid="post-download-save-cta"
+              onClick={() => {
+                setPostDownloadFormat(null);
+                setAccountMode("signup");
+                setAccountPrompt("Create a free account to back up your resumes to the cloud.");
+                setAccountOpen(true);
+              }}
+              className="w-full h-10 rounded-xl bg-[#292524] hover:bg-[#1C1917] text-white text-xs font-bold transition cursor-pointer"
+            >
+              Save to Free Account
+            </button>
+          </div>
+        )}
+
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-100">
+          <Link
+            to="/jobs"
+            onClick={() => setPostDownloadFormat(null)}
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-primary hover:underline"
+          >
+            <Briefcase className="w-3.5 h-3.5" />
+            <span>Track this application</span>
+          </Link>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                const shareUrl = window.location.origin;
+                if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+                  navigator
+                    .share({
+                      title: "Resume Typeset",
+                      text: "Free resume builder with zero watermarks and no sign-up required.",
+                      url: shareUrl,
+                    })
+                    .catch(() => {});
+                  return;
+                }
+                navigator.clipboard?.writeText(shareUrl).catch(() => {});
+                showToast("Link copied to clipboard");
+              }}
+              className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-[#18152B] transition cursor-pointer"
+            >
+              Share / Copy link
+            </button>
+          </div>
         </div>
       </ResponsiveModal>
 

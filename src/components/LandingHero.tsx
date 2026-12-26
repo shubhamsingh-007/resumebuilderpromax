@@ -77,7 +77,7 @@ const FEATURES = [
   {
     icon: Download,
     title: "Clean PDF & Word Exports",
-    desc: "Download crisp, text-based A4 or US Letter PDFs and editable .docx files with zero watermarks.",
+    desc: "Download crisp, text-based A4 or US Letter PDFs and single-column ATS-safe .docx files with zero watermarks and no sign-up required.",
   },
   {
     icon: Upload,
@@ -86,19 +86,19 @@ const FEATURES = [
   },
   {
     icon: Cloud,
-    title: "Sync Across Devices",
-    desc: "Start editing right away in your browser, then sign in for free to save your resumes and download anytime.",
+    title: "Optional Cloud Sync",
+    desc: "Build and download right away in your browser. Sign in for free anytime if you want to sync resumes across devices.",
   },
 ];
 
 const FAQS = [
   {
     q: "Is Resume Typeset really free with no watermarks?",
-    a: "Yes. You can build, customize, and export crisp A4 or US Letter PDFs and editable Word (.docx) files with zero watermarks. Creating a free account unlocks downloads and keeps your resumes synced across devices.",
+    a: "Yes. You can build, customize, and download crisp A4 or US Letter PDFs and editable single-column Word (.docx) files with zero watermarks and no account required. Creating a free account is optional and syncs your resumes across devices.",
   },
   {
-    q: "Do I need to create an account before I start?",
-    a: "No. You can jump straight into the editor as a guest and try any template. When you are ready to download your PDF or Word file—or save your Job Tracker pipeline—you can sign in for free.",
+    q: "Do I need to create an account to download?",
+    a: "No. You can import an old resume or start from scratch and download your PDF or Word file right away as a guest. Sign in for free only if you want cloud sync across devices or to save applications in the Job Tracker.",
   },
   {
     q: "Are the templates ATS-friendly?",
@@ -259,50 +259,40 @@ export function LandingHero<T extends StartTemplate>({
                 </div>
 
                 <h1 className="text-4xl sm:text-5xl lg:text-[3.35rem] font-extrabold tracking-tight text-[#18152B] leading-[1.08] font-display">
-                  Build a job-winning resume for free
+                  Build a clean, ATS-ready resume in minutes
                 </h1>
 
                 <p className="text-base sm:text-lg text-[#4A4658] leading-relaxed max-w-xl">
-                  Create a polished, ATS-friendly resume in minutes, sharpen bullets with AI, and
-                  organize every application on a visual Kanban job board.
+                  Import your existing PDF or Word file—or start from a professionally typeset
+                  template—and download with zero watermarks and no sign-up required.
                 </p>
 
                 <div className="flex flex-wrap items-center gap-3 pt-1">
                   <button
                     type="button"
-                    onClick={onStartResume}
-                    className="h-12 px-6 rounded-xl bg-[#292524] hover:bg-[#1C1917] text-white text-sm sm:text-base font-bold inline-flex items-center gap-2 shadow-sm transition-colors cursor-pointer"
-                  >
-                    <FileText className="w-4 h-4" />
-                    <span>Start Building Free</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </button>
-
-                  <Link
-                    to="/jobs"
-                    className="h-12 px-6 rounded-xl border border-slate-200 bg-white hover:bg-[#F3F2F7] text-[#18152B] text-sm sm:text-base font-bold inline-flex items-center gap-2 shadow-xs transition-colors"
-                  >
-                    <Briefcase className="w-4 h-4 text-brand-primary" />
-                    <span>Open Job Tracker</span>
-                  </Link>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-1 text-xs sm:text-sm text-[#4A4658]">
-                  <button
-                    type="button"
                     disabled={importing}
                     onClick={onImportResume}
-                    className="inline-flex items-center gap-1.5 font-semibold text-[#18152B] underline decoration-slate-300 underline-offset-4 hover:decoration-brand-primary hover:text-brand-primary transition-colors cursor-pointer disabled:opacity-50"
+                    data-testid="hero-import-cta"
+                    className="h-12 px-6 rounded-xl bg-[#292524] hover:bg-[#1C1917] text-white text-sm sm:text-base font-bold inline-flex items-center gap-2 shadow-sm transition-colors cursor-pointer disabled:opacity-50"
                   >
-                    <Upload className="w-3.5 h-3.5" />
-                    <span>
-                      {importing ? "Reading resume…" : "Import existing PDF or Word file"}
-                    </span>
+                    <Upload className="w-4 h-4" />
+                    <span>{importing ? "Reading resume…" : "Import PDF / Word (.docx)"}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={onStartResume}
+                    data-testid="hero-start-cta"
+                    className="h-12 px-6 rounded-xl border border-slate-200 bg-white hover:bg-[#F3F2F7] text-[#18152B] text-sm sm:text-base font-bold inline-flex items-center gap-2 shadow-xs transition-colors cursor-pointer"
+                  >
+                    <FileText className="w-4 h-4 text-brand-primary" />
+                    <span>Start from Scratch</span>
+                    <ArrowRight className="w-4 h-4" />
                   </button>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3 max-w-xl">
-                  {["ATS-friendly layouts", "Zero watermarks", "PDF & Word (.docx)"].map((item) => (
+                  {["No login to download", "Zero watermarks", "PDF & Word (.docx)"].map((item) => (
                     <div
                       key={item}
                       className="flex items-center gap-2 rounded-xl border border-[#ECE7E4] bg-white/80 px-3 py-2 text-xs font-semibold text-[#18152B]"

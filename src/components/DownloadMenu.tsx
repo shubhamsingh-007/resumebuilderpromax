@@ -64,7 +64,9 @@ export function DownloadMenu({ onDownloadPdf, onDownloadDocx }: DownloadMenuProp
             <Download className="w-4 h-4 text-brand-primary shrink-0 mt-0.5" />
             <div>
               <div className="text-xs font-bold text-[#18152B]">Download as PDF</div>
-              <div className="text-[11px] text-slate-600">Save as PDF via print dialog</div>
+              <div className="text-[11px] text-slate-600">
+                Exact visual layout via print dialog
+              </div>
             </div>
           </button>
 
@@ -80,8 +82,12 @@ export function DownloadMenu({ onDownloadPdf, onDownloadDocx }: DownloadMenuProp
           >
             <FileText className="w-4 h-4 text-[#2563EB] shrink-0 mt-0.5" />
             <div>
-              <div className="text-xs font-bold text-[#18152B]">Download as Word (.docx)</div>
-              <div className="text-[11px] text-slate-600">Editable, ATS-safe Word file</div>
+              <div className="text-xs font-bold text-[#18152B]">
+                Word (.docx — ATS Single-Column)
+              </div>
+              <div className="text-[11px] text-slate-600">
+                Clean single-column Word file for ATS &amp; recruiters
+              </div>
             </div>
           </button>
         </div>
