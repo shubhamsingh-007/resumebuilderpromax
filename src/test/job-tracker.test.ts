@@ -476,6 +476,7 @@ describe("Job Tracker — Resume Snapshot Immutability & Outcomes", () => {
 
 describe("Job Tracker — Attachment Limits & SSRF-Safe URL Parsing", () => {
   it("enforces file size, MIME type, and per-user storage quota limits", () => {
+    expect(ATTACHMENT_MAX_USER_BYTES).toBe(25 * 1024 * 1024);
     expect(
       validateAttachmentUpload({
         fileName: "cover-letter.pdf",
@@ -507,7 +508,10 @@ describe("Job Tracker — Attachment Limits & SSRF-Safe URL Parsing", () => {
       sizeBytes: 2 * 1024 * 1024,
       currentUserBytes: ATTACHMENT_MAX_USER_BYTES - 1024,
     });
-    expect(overCap.ok).toBe(false);
+    expect(overCap).toEqual({
+      ok: false,
+      error: "Uploading this file would exceed your 25 MB attachment storage cap.",
+    });
     expect(ATTACHMENT_MAX_BASE64_CHARS).toBeGreaterThan(ATTACHMENT_MAX_FILE_BYTES);
   });
 

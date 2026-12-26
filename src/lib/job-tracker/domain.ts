@@ -467,7 +467,7 @@ export function validateAttachmentUpload(params: {
   if (currentUserBytes + sizeBytes > ATTACHMENT_MAX_USER_BYTES) {
     return {
       ok: false,
-      error: "Uploading this file would exceed your 50 MB attachment storage cap.",
+      error: "Uploading this file would exceed your 25 MB attachment storage cap.",
     };
   }
   return { ok: true };

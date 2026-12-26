@@ -586,6 +586,10 @@ export type Database = {
         Returns: Json
       }
       is_telemetry_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
+      job_attachment_storage_used: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       prune_old_telemetry_events: {
         Args: { p_retain_days?: number }
         Returns: number

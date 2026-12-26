@@ -92,7 +92,7 @@ export const STAGE_COLORS = [
 ] as const;
 
 export const ATTACHMENT_MAX_FILE_BYTES = 10 * 1024 * 1024; // 10 MB per file
-export const ATTACHMENT_MAX_USER_BYTES = 50 * 1024 * 1024; // 50 MB per user
+export const ATTACHMENT_MAX_USER_BYTES = 25 * 1024 * 1024; // 25 MB per user
 export const ATTACHMENT_ALLOWED_MIME_TYPES = [
   "application/pdf",
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document",

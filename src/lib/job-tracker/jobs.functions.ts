@@ -90,16 +90,13 @@ async function assertJobOwnedByUser(db: UntypedDb, userId: string, jobId: string
   if (!job) throw new Error("Job not found.");
 }
 
-async function getUserStorageUsedBytes(db: UntypedDb, userId: string): Promise<number> {
-  const { data, error } = await db
-    .from("job_attachments")
-    .select("size_bytes")
-    .eq("user_id", userId);
-  if (error || !Array.isArray(data)) return 0;
-  return data.reduce(
-    (sum: number, row: { size_bytes?: number }) => sum + Number(row.size_bytes ?? 0),
-    0,
-  );
+async function getUserStorageUsedBytes(db: UntypedDb, _userId: string): Promise<number> {
+  // Count the actual stored objects, including files uploaded outside the app UI.
+  const { data, error } = await db.rpc("job_attachment_storage_used");
+  if (error) throw new Error(error.message);
+  const total = Number(data);
+  if (!Number.isFinite(total) || total < 0) throw new Error("Could not read attachment storage usage.");
+  return total;
 }
 
 export const fetchJobBoard = createServerFn({ method: "GET" })

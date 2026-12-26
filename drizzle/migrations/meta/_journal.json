@@ -85,6 +85,13 @@
       "when": 1798279551805,
       "tag": "0011_harden_job_tracker_ownership",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798280072156,
+      "tag": "0012_enforce_25mb_job_attachment_storage_quota",
+      "breakpoints": true
     }
   ]
 }
