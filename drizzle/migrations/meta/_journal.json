@@ -36,6 +36,13 @@
       "when": 1797797027848,
       "tag": "0004_apply_job_tracker_schema",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798275778454,
+      "tag": "0005_create_ai_model_catalog",
+      "breakpoints": true
     }
   ]
 }

@@ -191,9 +191,9 @@ function AppSelect({
 
   return (
     <Select
-      value={hasMatch ? encodedValue : undefined}
+      {...(hasMatch ? { value: encodedValue } : {})}
       onValueChange={(next) => onValueChange(next === EMPTY_VALUE_SENTINEL ? "" : next)}
-      disabled={disabled}
+      disabled={disabled ?? false}
     >
       <SelectTrigger
         id={id}
@@ -211,7 +211,7 @@ function AppSelect({
             <SelectItem
               key={itemValue}
               value={itemValue}
-              disabled={opt.disabled}
+              disabled={opt.disabled ?? false}
               className={itemClassName}
             >
               {opt.label}

@@ -14,6 +14,25 @@ export type Database = {
   }
   public: {
     Tables: {
+      ai_model_catalog: {
+        Row: {
+          catalog: NonNullable<Json>
+          id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          catalog: NonNullable<Json>
+          id: string
+          updated_at?: string
+        }
+        Update: {
+          catalog?: NonNullable<Json>
+          id?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       job_activity_events: {
         Row: {
           created_at: string
