@@ -41,6 +41,12 @@ import {
   type TextRun,
 } from "@/lib/rich-text";
 import {
+  looksLikeUrl,
+  normalizeCustomLinks,
+  resolveContactLink,
+  type CustomContactLink,
+} from "@/lib/contact-links";
+import {
   LayoutGrid,
   FileText,
   Sliders,
@@ -95,6 +101,7 @@ import {
   GripVertical,
   ArrowDown,
   ExternalLink,
+  Link2,
 } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { useModalHistory } from "@/hooks/use-modal-history";
@@ -825,7 +832,10 @@ interface ResumePersonal {
   phone: string;
   location: string;
   linkedin: string;
+  linkedinLabel?: string;
   website: string;
+  websiteLabel?: string;
+  customLinks?: CustomContactLink[];
   photo: string;
   contactOrder: ContactFieldKey[];
   [key: string]: unknown;
@@ -1144,6 +1154,11 @@ export function deepMergeResume(
     personal: {
       ...base.personal,
       ...(rawObj.personal || {}),
+      linkedinLabel:
+        typeof rawObj.personal?.linkedinLabel === "string" ? rawObj.personal.linkedinLabel : "",
+      websiteLabel:
+        typeof rawObj.personal?.websiteLabel === "string" ? rawObj.personal.websiteLabel : "",
+      customLinks: normalizeCustomLinks(rawObj.personal?.customLinks),
       photo: sanitizeResumePhotoUrl(rawObj.personal?.photo),
       contactOrder: Array.isArray(rawObj.personal?.contactOrder)
         ? rawObj.personal.contactOrder
@@ -1172,14 +1187,6 @@ export function deepMergeResume(
   };
 }
 
-function cleanUrlDisplay(url: string | null | undefined, hideHttps = true): string {
-  if (!url) return "";
-  let out = String(url).trim();
-  if (hideHttps) {
-    out = out.replace(/^https?:\/\/(www\.)?/i, "");
-  }
-  return out.replace(/\/$/, "");
-}
 
 function getSectionIcon(type: string, className = "w-4 h-4") {
   return <DarkSectionIcon type={type} className={className} />;
@@ -1349,6 +1356,9 @@ interface SortableContactFieldRowProps {
   id: ContactFieldKey;
   label: string;
   value: string;
+  isLinkField?: boolean;
+  displayLabel?: string;
+  onDisplayLabelChange?: (label: string) => void;
   error?: string | undefined;
   onChange: (value: string) => void;
   onMove: (direction: -1 | 1) => void;
@@ -1358,6 +1368,9 @@ function SortableContactFieldRow({
   id,
   label,
   value,
+  isLinkField = false,
+  displayLabel = "",
+  onDisplayLabelChange,
   error,
   onChange,
   onMove,
@@ -1365,6 +1378,39 @@ function SortableContactFieldRow({
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id,
   });
+  const [linkPanelOpen, setLinkPanelOpen] = useState(false);
+  const urlInputRef = useRef<HTMLInputElement>(null);
+
+  const hasShortLabel = isLinkField && displayLabel.trim().length > 0;
+  const hasAttachedUrl = isLinkField && looksLikeUrl(value);
+  const showUrlRow = isLinkField && (linkPanelOpen || hasShortLabel);
+
+  const handleToggleLinkPanel = () => {
+    if (!isLinkField) return;
+    if (!showUrlRow) {
+      // If the user typed a short form like "LinkedIn" into the main box before clicking Link,
+      // promote it to the display label and clear the URL field so they can paste the link.
+      if (!hasShortLabel && value.trim() && !looksLikeUrl(value) && onDisplayLabelChange) {
+        onDisplayLabelChange(value.trim());
+        onChange("");
+      }
+      setLinkPanelOpen(true);
+      window.setTimeout(() => urlInputRef.current?.focus(), 0);
+    } else {
+      setLinkPanelOpen(false);
+    }
+  };
+
+  const mainInputValue = showUrlRow ? displayLabel : value;
+  const mainPlaceholder = showUrlRow
+    ? id === "linkedin"
+      ? "Short form (e.g. LinkedIn)"
+      : "Short form (e.g. Portfolio)"
+    : isLinkField
+      ? id === "linkedin"
+        ? "Type LinkedIn or paste URL..."
+        : "Type Portfolio or paste URL..."
+      : `Enter ${label.toLowerCase()}...`;
 
   return (
     <div
@@ -1395,15 +1441,67 @@ function SortableContactFieldRow({
         </button>
         <input
           type="text"
-          value={value}
+          aria-label={showUrlRow ? `${label} short form` : label}
+          value={mainInputValue}
           aria-invalid={error ? true : undefined}
-          placeholder={`Enter ${label.toLowerCase()}...`}
-          onChange={(e) => onChange(e.target.value)}
-          className={`flex-1 px-3.5 py-2.5 rounded-xl bg-[#F3F2F7] text-sm focus:outline-none focus:ring-2 ${
+          placeholder={mainPlaceholder}
+          onChange={(e) => {
+            if (showUrlRow && onDisplayLabelChange) {
+              onDisplayLabelChange(e.target.value);
+            } else {
+              onChange(e.target.value);
+            }
+          }}
+          className={`flex-1 min-w-0 px-3.5 py-2.5 rounded-xl bg-[#F3F2F7] text-sm focus:outline-none focus:ring-2 ${
             error ? "ring-1 ring-rose-300 focus:ring-rose-500" : "focus:ring-brand-primary"
           }`}
         />
+        {isLinkField && (
+          <button
+            type="button"
+            aria-label={`Add or edit ${label} link URL`}
+            aria-expanded={showUrlRow}
+            title="Attach a clickable URL for this short form"
+            onClick={handleToggleLinkPanel}
+            className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
+              showUrlRow || hasAttachedUrl
+                ? "bg-brand-primary/12 text-brand-primary ring-1 ring-brand-primary/30 hover:bg-brand-primary/20"
+                : "bg-[#F3F2F7] text-slate-600 hover:text-[#18152B] hover:bg-slate-200/70"
+            }`}
+          >
+            <Link2 className="w-3.5 h-3.5" />
+            <span>Link</span>
+          </button>
+        )}
       </div>
+      {showUrlRow && (
+        <div className="mt-1.5 ml-7 flex items-center gap-2">
+          <input
+            ref={urlInputRef}
+            type="url"
+            aria-label={`${label} link URL`}
+            value={value}
+            placeholder={
+              id === "linkedin" ? "https://linkedin.com/in/your-name" : "https://yourwebsite.com"
+            }
+            onChange={(e) => onChange(e.target.value)}
+            className="flex-1 min-w-0 px-3 py-2 rounded-lg bg-white border border-slate-200 text-xs text-[#18152B] focus:outline-none focus:ring-2 focus:ring-brand-primary"
+          />
+          {hasShortLabel && (
+            <button
+              type="button"
+              onClick={() => {
+                onDisplayLabelChange?.("");
+                setLinkPanelOpen(false);
+              }}
+              title="Clear short form and show URL directly"
+              className="shrink-0 px-2 py-1.5 rounded-lg text-[11px] font-medium text-slate-500 hover:text-[#18152B] hover:bg-slate-100 cursor-pointer"
+            >
+              Reset
+            </button>
+          )}
+        </div>
+      )}
       {error && (
         <p role="alert" className="mt-1 ml-7 text-[11px] font-medium text-rose-600">
           {error}
@@ -1746,28 +1844,65 @@ export function ResumePreview({
 
   const safePhoto = sanitizeResumePhotoUrl(personal.photo);
 
+  const linkedinResolved = resolveContactLink(
+    personal.linkedin,
+    personal.linkedinLabel,
+    c.links.hideHttps,
+  );
+  const websiteResolved = resolveContactLink(
+    personal.website,
+    personal.websiteLabel,
+    c.links.hideHttps,
+  );
+
   const contactMeta = {
-    email: { value: personal.email, href: toSafeContactHref(personal.email, "email"), icon: Mail },
-    phone: { value: personal.phone, href: toSafeContactHref(personal.phone, "phone"), icon: Phone },
-    location: { value: personal.location, href: "", icon: MapPin },
+    email: {
+      value: personal.email,
+      href: toSafeContactHref(personal.email, "email"),
+      icon: Mail,
+      isCustomLink: false,
+    },
+    phone: {
+      value: personal.phone,
+      href: toSafeContactHref(personal.phone, "phone"),
+      icon: Phone,
+      isCustomLink: false,
+    },
+    location: { value: personal.location, href: "", icon: MapPin, isCustomLink: false },
     linkedin: {
-      value: cleanUrlDisplay(personal.linkedin, c.links.hideHttps),
-      href: toSafeContactHref(personal.linkedin, "url"),
+      value: linkedinResolved.displayText,
+      href: linkedinResolved.href,
       icon: Linkedin,
+      isCustomLink: false,
     },
     website: {
-      value: cleanUrlDisplay(personal.website, c.links.hideHttps),
-      href: toSafeContactHref(personal.website, "url"),
+      value: websiteResolved.displayText,
+      href: websiteResolved.href,
       icon: Globe,
+      isCustomLink: false,
     },
   };
 
-  const activeContacts = (
-    personal.contactOrder ||
-    (["email", "phone", "location", "linkedin", "website"] as ContactFieldKey[])
-  )
-    .map((key) => ({ key, ...contactMeta[key] }))
+  const customContactItems = normalizeCustomLinks(personal.customLinks)
+    .map((item) => {
+      const resolved = resolveContactLink(item.url, item.label, c.links.hideHttps);
+      return {
+        key: `custom-${item.id}`,
+        value: resolved.displayText,
+        href: resolved.href,
+        icon: Link2,
+        isCustomLink: true,
+      };
+    })
     .filter((item) => item.value && item.value.trim() !== "");
+
+  const activeContacts = [
+    ...(personal.contactOrder ||
+      (["email", "phone", "location", "linkedin", "website"] as ContactFieldKey[]))
+      .map((key) => ({ key: key as string, ...contactMeta[key] }))
+      .filter((item) => item.value && item.value.trim() !== ""),
+    ...customContactItems,
+  ];
 
   const renderHeading = (sec: ResumeSection, inverted = false) => {
     const styleIdx = normalizeHeadingStyle(c.headings.style);
@@ -3106,7 +3241,8 @@ export function ResumePreview({
                         ? "•"
                         : ""
                     : "";
-                const isLinkContact = item.key === "linkedin" || item.key === "website";
+                const isLinkContact =
+                  item.key === "linkedin" || item.key === "website" || item.isCustomLink;
                 const headerLinkAllowed =
                   item.key === "email"
                     ? linksCfg.headerApply.email
@@ -3114,7 +3250,7 @@ export function ResumePreview({
                       ? linksCfg.headerApply.phone
                       : item.key === "linkedin"
                         ? linksCfg.headerApply.linkedin
-                        : item.key === "website"
+                        : item.key === "website" || item.isCustomLink
                           ? linksCfg.headerApply.website
                           : false;
                 const applyHeaderUnderline = headerLinkAllowed && linksCfg.underline;
@@ -5700,6 +5836,18 @@ function ResumeFlowStudio() {
                           <div className="space-y-3 pt-2">
                             {contactOrder.map((fieldKey) => {
                               const rawValue = activeResume.personal[fieldKey] || "";
+                              const isLinkField =
+                                fieldKey === "linkedin" || fieldKey === "website";
+                              const labelFieldKey =
+                                fieldKey === "linkedin"
+                                  ? "linkedinLabel"
+                                  : fieldKey === "website"
+                                    ? "websiteLabel"
+                                    : null;
+                              const displayLabelValue =
+                                labelFieldKey && typeof activeResume.personal[labelFieldKey] === "string"
+                                  ? activeResume.personal[labelFieldKey]
+                                  : "";
                               const fieldError =
                                 fieldKey === "email" &&
                                 rawValue.trim().length > 0 &&
@@ -5712,6 +5860,17 @@ function ResumeFlowStudio() {
                                   id={fieldKey}
                                   label={labels[fieldKey]}
                                   value={rawValue}
+                                  isLinkField={isLinkField}
+                                  displayLabel={displayLabelValue}
+                                  onDisplayLabelChange={(
+                                    labelVal,
+                                  ) => {
+                                    if (!labelFieldKey) return;
+                                    updateActiveResume((r) => ({
+                                      ...r,
+                                      personal: { ...r.personal, [labelFieldKey]: labelVal },
+                                    }));
+                                  }}
                                   error={fieldError}
                                   onChange={(val) =>
                                     updateActiveResume((r) => ({
@@ -5728,6 +5887,106 @@ function ResumeFlowStudio() {
                       </DndContext>
                     );
                   })()}
+
+                  {/* Additional custom links with short forms */}
+                  <div className="pt-4 mt-4 border-t border-[#ECE7E4] space-y-3">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <h3 className="text-xs font-bold text-[#18152B]">Additional Links</h3>
+                        <p className="text-[11px] text-slate-500">
+                          Add short forms like GitHub, Portfolio, or Behance with their clickable URL.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateActiveResume((r) => ({
+                            ...r,
+                            personal: {
+                              ...r.personal,
+                              customLinks: [
+                                ...normalizeCustomLinks(r.personal.customLinks),
+                                { id: createUniqueId("link"), label: "", url: "" },
+                              ],
+                            },
+                          }))
+                        }
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#F3F2F7] hover:bg-brand-primary/10 text-xs font-semibold text-[#18152B] hover:text-brand-primary transition-colors cursor-pointer"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>Add link</span>
+                      </button>
+                    </div>
+                    {normalizeCustomLinks(activeResume.personal.customLinks).map((linkItem, idx) => (
+                      <div
+                        key={linkItem.id}
+                        className="p-3 rounded-xl bg-[#F8F7FA] border border-[#ECE7E4] space-y-2"
+                      >
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="text"
+                            aria-label={`Custom link ${idx + 1} short form`}
+                            value={linkItem.label}
+                            placeholder="Short form (e.g. GitHub, Portfolio)"
+                            onChange={(e) => {
+                              const nextLabel = e.target.value;
+                              updateActiveResume((r) => ({
+                                ...r,
+                                personal: {
+                                  ...r.personal,
+                                  customLinks: normalizeCustomLinks(r.personal.customLinks).map(
+                                    (item) =>
+                                      item.id === linkItem.id
+                                        ? { ...item, label: nextLabel }
+                                        : item,
+                                  ),
+                                },
+                              }));
+                            }}
+                            className="flex-1 min-w-0 px-3 py-2 rounded-lg bg-white border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary"
+                          />
+                          <button
+                            type="button"
+                            aria-label={`Remove custom link ${idx + 1}`}
+                            onClick={() =>
+                              updateActiveResume((r) => ({
+                                ...r,
+                                personal: {
+                                  ...r.personal,
+                                  customLinks: normalizeCustomLinks(
+                                    r.personal.customLinks,
+                                  ).filter((item) => item.id !== linkItem.id),
+                                },
+                              }))
+                            }
+                            className="p-2 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                        <input
+                          type="url"
+                          aria-label={`Custom link ${idx + 1} URL`}
+                          value={linkItem.url}
+                          placeholder="https://github.com/your-username"
+                          onChange={(e) => {
+                            const nextUrl = e.target.value;
+                            updateActiveResume((r) => ({
+                              ...r,
+                              personal: {
+                                ...r.personal,
+                                customLinks: normalizeCustomLinks(r.personal.customLinks).map(
+                                  (item) =>
+                                    item.id === linkItem.id ? { ...item, url: nextUrl } : item,
+                                ),
+                              },
+                            }));
+                          }}
+                          className="w-full px-3 py-2 rounded-lg bg-white border border-slate-200 text-xs text-[#18152B] focus:outline-none focus:ring-2 focus:ring-brand-primary"
+                        />
+                      </div>
+                    ))}
+                  </div>
                 </div>
               ) : (
                 (() => {
@@ -6884,7 +7143,13 @@ function ResumeFlowStudio() {
                   id="cust-links"
                   headingTag="h2"
                   links={c.links}
-                  hasWebsite={Boolean(activeResume.personal.website?.trim())}
+                  hasWebsite={Boolean(
+                    activeResume.personal.website?.trim() ||
+                      activeResume.personal.websiteLabel?.trim() ||
+                      normalizeCustomLinks(activeResume.personal.customLinks).some(
+                        (item) => item.url.trim() || item.label.trim(),
+                      ),
+                  )}
                   onPatchLinks={(patch) => patchCustomize("links", patch)}
                 />
 

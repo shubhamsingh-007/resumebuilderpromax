@@ -191,7 +191,10 @@ export function blankPersonal() {
     phone: "",
     location: "",
     linkedin: "",
+    linkedinLabel: "",
     website: "",
+    websiteLabel: "",
+    customLinks: [] as Array<{ id: string; label: string; url: string }>,
   };
 }
 
@@ -199,6 +202,19 @@ interface BlankCheck {
   started?: boolean;
   personal?: Record<string, unknown>;
   sections?: unknown[];
+}
+
+function hasAnyCustomLink(personal: Record<string, unknown>): boolean {
+  const links = personal["customLinks"];
+  if (!Array.isArray(links)) return false;
+  return links.some((entry) => {
+    if (!entry || typeof entry !== "object") return false;
+    const rec = entry as Record<string, unknown>;
+    return (
+      (typeof rec["label"] === "string" && rec["label"].trim() !== "") ||
+      (typeof rec["url"] === "string" && rec["url"].trim() !== "")
+    );
+  });
 }
 
 /**
@@ -209,18 +225,37 @@ export function isUntouchedBlank(resume: BlankCheck): boolean {
   if (resume.started === true) return false;
   if ((resume.sections ?? []).length > 0) return false;
   const personal = resume.personal ?? {};
-  return ["fullName", "title", "photo", "email", "phone", "location", "linkedin", "website"].every(
-    (key) => !personal[key],
-  );
+  if (hasAnyCustomLink(personal)) return false;
+  return [
+    "fullName",
+    "title",
+    "photo",
+    "email",
+    "phone",
+    "location",
+    "linkedin",
+    "linkedinLabel",
+    "website",
+    "websiteLabel",
+  ].every((key) => !personal[key]);
 }
 
 /** True while a resume holds nothing the person wrote: no sections and no personal details (a photo aside). */
 export function isEmptyResume(resume: BlankCheck): boolean {
   if ((resume.sections ?? []).length > 0) return false;
   const personal = resume.personal ?? {};
-  return ["fullName", "title", "email", "phone", "location", "linkedin", "website"].every(
-    (key) => !personal[key],
-  );
+  if (hasAnyCustomLink(personal)) return false;
+  return [
+    "fullName",
+    "title",
+    "email",
+    "phone",
+    "location",
+    "linkedin",
+    "linkedinLabel",
+    "website",
+    "websiteLabel",
+  ].every((key) => !personal[key]);
 }
 
 /** The made-up person every template preview is filled with. */

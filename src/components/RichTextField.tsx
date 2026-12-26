@@ -15,8 +15,8 @@ import {
   domToRuns,
   markdownToHtml,
   runsToMarkdown,
-  safeLink,
 } from "@/lib/rich-text";
+import { cleanUrlDisplay, normalizeLinkAddress } from "@/lib/contact-links";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 
@@ -50,10 +50,12 @@ export function RichTextField({
   const [empty, setEmpty] = useState(value === "");
   const [alignment, setAlignment] = useState("left");
   const [linkOpen, setLinkOpen] = useState(false);
+  const [linkText, setLinkText] = useState("");
   const [linkUrl, setLinkUrl] = useState("");
   const [linkError, setLinkError] = useState("");
   const [existingLink, setExistingLink] = useState(false);
   const linkRange = useRef<Range | null>(null);
+  const existingAnchor = useRef<HTMLAnchorElement | null>(null);
 
   // Redraw only when the text changed somewhere else (AI, undo, import), so typing keeps its cursor.
   useEffect(() => {
@@ -75,6 +77,7 @@ export function RichTextField({
       );
       return;
     }
+    if (typeof document.queryCommandState !== "function") return;
     const next = {
       bold: document.queryCommandState("bold"),
       italic: document.queryCommandState("italic"),
@@ -132,18 +135,29 @@ export function RichTextField({
 
   const openLink = () => {
     const el = editorRef.current;
+    if (!el) return;
     const sel = document.getSelection();
-    if (!el || !sel || !sel.anchorNode || !el.contains(sel.anchorNode) || !sel.rangeCount) return;
-    const anchor = (
-      sel.anchorNode instanceof HTMLElement ? sel.anchorNode : sel.anchorNode.parentElement
-    )?.closest("a");
-    const range = sel.getRangeAt(0).cloneRange();
-    if (anchor && el.contains(anchor)) range.selectNodeContents(anchor);
-    if (range.collapsed) {
-      setLinkError("Select the text you want to link first.");
-      return;
+    let range: Range;
+    let anchor: HTMLAnchorElement | null = null;
+
+    if (sel && sel.anchorNode && el.contains(sel.anchorNode) && sel.rangeCount > 0) {
+      const foundAnchor = (
+        sel.anchorNode instanceof HTMLElement ? sel.anchorNode : sel.anchorNode.parentElement
+      )?.closest("a");
+      anchor = foundAnchor && el.contains(foundAnchor) ? foundAnchor : null;
+      range = sel.getRangeAt(0).cloneRange();
+      if (anchor) range.selectNodeContents(anchor);
+    } else {
+      // Allow inserting a link even when no caret is currently inside the editor.
+      range = document.createRange();
+      range.selectNodeContents(el);
+      range.collapse(false);
     }
+
     linkRange.current = range;
+    existingAnchor.current = anchor;
+    const initialText = anchor ? (anchor.textContent ?? "") : range.toString();
+    setLinkText(initialText);
     setLinkUrl(anchor?.getAttribute("href") ?? "");
     setExistingLink(!!anchor);
     setLinkError("");
@@ -151,24 +165,67 @@ export function RichTextField({
   };
 
   const applyLink = (remove = false) => {
-    const href = safeLink(linkUrl);
-    if (!remove && !href) {
-      setLinkError("Enter a full https:// or http:// address, or a mailto: or tel: link.");
-      return;
-    }
     const el = editorRef.current;
     const range = linkRange.current;
-    if (!el || !range || !el.contains(range.startContainer) || !el.contains(range.endContainer))
+    if (!el) return;
+
+    if (remove) {
+      const anchor = existingAnchor.current;
+      if (anchor && el.contains(anchor)) {
+        const textNode = document.createTextNode(anchor.textContent ?? "");
+        anchor.replaceWith(textNode);
+      } else if (range && el.contains(range.startContainer) && el.contains(range.endContainer)) {
+        el.focus();
+        const sel = document.getSelection();
+        sel?.removeAllRanges();
+        sel?.addRange(range);
+        document.execCommand("unlink");
+      }
+      emit();
+      setLinkOpen(false);
+      refreshActive();
       return;
-    el.focus();
-    const sel = document.getSelection();
-    sel?.removeAllRanges();
-    sel?.addRange(range);
-    document.execCommand(remove ? "unlink" : "createLink", false, href ?? "");
-    el.querySelectorAll("a").forEach((a) => {
-      a.target = "_blank";
-      a.rel = "noopener noreferrer";
-    });
+    }
+
+    const href = normalizeLinkAddress(linkUrl);
+    if (!href) {
+      setLinkError(
+        "Enter a valid website address (e.g. linkedin.com/in/name or https://...), mailto:, or tel: link.",
+      );
+      return;
+    }
+
+    const displayLabel = linkText.trim() || cleanUrlDisplay(href, true) || href;
+
+    const anchor = existingAnchor.current;
+    if (anchor && el.contains(anchor)) {
+      anchor.href = href;
+      anchor.target = "_blank";
+      anchor.rel = "noopener noreferrer";
+      anchor.style.textDecoration = "underline";
+      anchor.textContent = displayLabel;
+    } else {
+      const newAnchor = document.createElement("a");
+      newAnchor.href = href;
+      newAnchor.target = "_blank";
+      newAnchor.rel = "noopener noreferrer";
+      newAnchor.style.textDecoration = "underline";
+      newAnchor.textContent = displayLabel;
+
+      if (range && el.contains(range.startContainer) && el.contains(range.endContainer)) {
+        range.deleteContents();
+        range.insertNode(newAnchor);
+        const after = document.createRange();
+        after.setStartAfter(newAnchor);
+        after.collapse(true);
+        const sel = document.getSelection();
+        sel?.removeAllRanges();
+        sel?.addRange(after);
+      } else {
+        el.appendChild(newAnchor);
+      }
+    }
+
     emit();
     setLinkOpen(false);
     refreshActive();
@@ -293,7 +350,9 @@ export function RichTextField({
           }}
         >
           <DialogTitle>{existingLink ? "Edit link" : "Insert link"}</DialogTitle>
-          <DialogDescription>Add an address for your selected resume text.</DialogDescription>
+          <DialogDescription>
+            Choose the short display text shown on your resume and the link address it opens.
+          </DialogDescription>
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -302,13 +361,28 @@ export function RichTextField({
             className="space-y-4"
           >
             <label className="block text-sm font-medium">
+              Display text (short form)
+              <Input
+                aria-label="Display text"
+                value={linkText}
+                onChange={(e) => setLinkText(e.target.value)}
+                placeholder="e.g. LinkedIn, Live Demo, GitHub"
+                className="mt-1"
+                autoFocus={!linkText}
+              />
+            </label>
+            <label className="block text-sm font-medium">
               Link address
               <Input
                 aria-label="Link address"
                 value={linkUrl}
-                onChange={(e) => setLinkUrl(e.target.value)}
-                placeholder="https://example.com"
-                autoFocus
+                onChange={(e) => {
+                  setLinkUrl(e.target.value);
+                  if (linkError) setLinkError("");
+                }}
+                placeholder="https://linkedin.com/in/your-name"
+                className="mt-1"
+                autoFocus={Boolean(linkText)}
               />
             </label>
             {linkError && (

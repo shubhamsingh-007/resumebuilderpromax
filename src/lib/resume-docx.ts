@@ -13,6 +13,7 @@ import {
   type TextAlign,
   type TextRun,
 } from "@/lib/rich-text";
+import { normalizeCustomLinks, resolveContactLink } from "@/lib/contact-links";
 import { isSectionVisible, isSubheadingVisible } from "@/lib/resume-content";
 import { normalizeHeadingStyle } from "@/lib/section-heading-styles";
 import { normalizeHeaderConfig } from "@/lib/header-style";
@@ -484,6 +485,24 @@ export function generateResumeDocxBytes(resume: any): Uint8Array {
     }
   }
 
+  const hideHttps = customize.links?.hideHttps !== false;
+  const linkedinResolved = resolveContactLink(
+    personal.linkedin,
+    personal.linkedinLabel,
+    hideHttps,
+  );
+  const websiteResolved = resolveContactLink(personal.website, personal.websiteLabel, hideHttps);
+  const githubResolved = resolveContactLink(personal.github, personal.githubLabel, hideHttps);
+  const customLinkEntries = normalizeCustomLinks(personal.customLinks)
+    .map((item) => {
+      const resolved = resolveContactLink(item.url, item.label, hideHttps);
+      return {
+        text: resolved.displayText,
+        href: resolved.href || null,
+      };
+    })
+    .filter((entry) => entry.text.trim() !== "");
+
   const contactEntries: Array<{ text: string; href: string | null }> = [
     {
       text: personal.email,
@@ -493,22 +512,18 @@ export function generateResumeDocxBytes(resume: any): Uint8Array {
     { text: personal.phone, href: null },
     { text: personal.location, href: null },
     {
-      text: personal.linkedin,
-      href:
-        typeof personal.linkedin === "string"
-          ? normalizeContactHref(personal.linkedin, "url")
-          : null,
+      text: linkedinResolved.displayText,
+      href: linkedinResolved.href || null,
     },
     {
-      text: personal.website,
-      href:
-        typeof personal.website === "string" ? normalizeContactHref(personal.website, "url") : null,
+      text: websiteResolved.displayText,
+      href: websiteResolved.href || null,
     },
     {
-      text: personal.github,
-      href:
-        typeof personal.github === "string" ? normalizeContactHref(personal.github, "url") : null,
+      text: githubResolved.displayText,
+      href: githubResolved.href || null,
     },
+    ...customLinkEntries,
   ].filter((entry) => typeof entry.text === "string" && entry.text.trim() !== "");
 
   if (contactEntries.length > 0) {
