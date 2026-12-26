@@ -28,6 +28,11 @@
 ### Changed
 
 - Replaced all remaining native `<select>` dropdowns with custom Radix `Select` components for consistent styling.
+- **Codebase cleanup & modularization (`chore/codebase-cleanup`)** (`src/lib/resume-templates.ts`, `src/components/ResumePreview.tsx`, `src/lib/resume-rich-text-render.tsx`, `src/components/ResumeFlowStudio.tsx`, `src/components/job-tracker/JobDetailSheet.tsx`, `src/hooks/use-resume-account.ts`, `src/lib/oauth-return-path.ts`, `eslint.config.js`): Extracted resume templates, types, defaults, and `deepMergeResume` into `src/lib/resume-templates.ts` and extracted `ResumePreview` + inline rich-text rendering into `src/components/ResumePreview.tsx` and `src/lib/resume-rich-text-render.tsx` (reducing `ResumeFlowStudio.tsx` from 8,295 to 5,515 lines); moved `src/lib/entry-layout.test.ts` into `src/test/`; formatted the repository with Prettier; replaced the control-char regex in `oauth-return-path.ts`; ignored `qa/` in ESLint; and resolved all 9 `react-hooks/exhaustive-deps` warnings (ESLint errors: 871 → 0, warnings: 19 → 9).
+
+### Removed
+
+- **Unused files, dependencies, and scratch artifacts (`chore/codebase-cleanup`)**: Deleted 37 unused files (`src/lib/resume-export-html.ts`, `src/components/SectionOrderList.tsx`, `src/hooks/use-mobile.tsx`, and 34 unused `src/components/ui/*` components including `chart.tsx`), pruned 29 unused production dependencies from `package.json` (67 packages from `package-lock.json`), and removed stale `roadmap.md`, `src/routes/README.md`, and generated `qa/` output artifacts.
 
 ### Fixed
 
