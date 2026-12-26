@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FileText, Lock, Printer, ZoomIn, ZoomOut } from "lucide-react";
 
-import { deepMergeResume, ResumePreview } from "@/components/ResumeFlowStudio";
+import { ResumePreview } from "@/components/ResumeFlowStudio";
+import { deepMergeResume } from "@/lib/resume-templates";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
