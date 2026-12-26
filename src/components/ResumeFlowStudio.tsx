@@ -885,6 +885,14 @@ function ResumeFlowStudio() {
   const [advancedHeaderOpen, setAdvancedHeaderOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [confirmState, setConfirmState] = useState<ConfirmState | null>(null);
+  const [inlinePolishDraft, setInlinePolishDraft] = useState<{
+    secId: string;
+    itemId: string;
+    isSummary: boolean;
+    contextLabel: string;
+    before: string;
+    after: string;
+  } | null>(null);
 
   const [history, setHistory] = useState<{ past: ResumeData[]; future: ResumeData[] }>({
     past: [],
@@ -1848,7 +1856,7 @@ function ResumeFlowStudio() {
     }
   };
 
-  const addKeywordToSkills = (keyword: string) => {
+  const commitKeywordToSkills = (keyword: string) => {
     updateActiveResume((r) => {
       const hasSkillsSec = r.sections.some((s) => s.type === "skills");
       if (!hasSkillsSec) {
@@ -1897,6 +1905,18 @@ function ResumeFlowStudio() {
     showToast(`Added "${keyword}" to Skills`);
   };
 
+  const addKeywordToSkills = (keyword: string) => {
+    setConfirmState({
+      title: `Add "${keyword}" to your Skills?`,
+      message: `Only add skills you actually have and can back up in an interview. This will add "${keyword}" to your Skills section.`,
+      confirmLabel: "Yes, I have this skill",
+      onConfirm: () => {
+        commitKeywordToSkills(keyword);
+        setConfirmState(null);
+      },
+    });
+  };
+
   const runBulletPolisher = async () => {
     const entry = experienceEntries.find((e) => e.key === selectedEntryKey);
     if (!entry || !entry.description.trim()) {
@@ -1908,7 +1928,7 @@ function ResumeFlowStudio() {
     try {
       const text = await callGeminiAPI({
         systemPrompt:
-          'You are an executive resume writer. Rewrite resume bullets using strong action verbs, quantified impact, and **bold** markdown around key metrics. Return ONLY bullet lines starting with "• ".',
+          'You are an executive resume writer. Rewrite resume bullets using strong action verbs and clear impact, using **bold** markdown around existing metrics. STRICT TRUTHFULNESS RULE: NEVER invent, estimate, or fabricate numbers, percentages, dollar/rupee amounts, tools, technologies, titles, or dates that are not in the original text. If a bullet would benefit from a metric not provided by the user, use an explicit placeholder like [X%] or [$Y] so they can fill in their real figure. Return ONLY bullet lines starting with "• ".',
         prompt: `Role: ${entry.role} at ${entry.org}\nTone: ${bulletTone}\n${bulletTargetRole ? `Target Role: ${bulletTargetRole}\n` : ""}\nOriginal Bullets:\n${entry.description}`,
         byokConfig,
         tool: "bullet_polisher",
@@ -2102,36 +2122,49 @@ function ResumeFlowStudio() {
     setInlineAiLoadingId(loadKey);
     try {
       const isSummary = itemId === "summary";
+      const truthfulnessRule =
+        "STRICT TRUTHFULNESS RULE: NEVER invent, estimate, or fabricate numbers, percentages, currency amounts, tools, titles, or dates not present in the original text. If a metric is missing, use an explicit placeholder like [X%] so the user can fill in their real figure.";
       const polished = String(
         await callGeminiAPI({
           systemPrompt: isSummary
-            ? "Tighten and elevate this professional summary for maximum impact, using **bold** around key metrics. Return ONLY the improved paragraph."
-            : 'Improve these resume bullets with strong action verbs and **bold** around key metrics. Return ONLY bullet lines starting with "• ".',
+            ? `Tighten and elevate this professional summary for clarity and impact, using **bold** around existing metrics. ${truthfulnessRule} Return ONLY the improved paragraph.`
+            : `Improve these resume bullets with strong action verbs and **bold** around existing metrics. ${truthfulnessRule} Return ONLY bullet lines starting with "• ".`,
           prompt: `Context: ${contextLabel}\n\nOriginal:\n${sourceText}`,
           byokConfig,
           tool: "inline_polish",
         }),
       ).trim();
-      updateActiveResume((r) => ({
-        ...r,
-        sections: r.sections.map((s) => {
-          if (s.id !== secId) return s;
-          if (isSummary)
-            return { ...s, summaryText: polished, visible: true, summaryVisible: true };
-          return {
-            ...s,
-            items: (s.items || []).map((it) =>
-              it.id === itemId ? { ...it, description: polished } : it,
-            ),
-          };
-        }),
-      }));
-      showToast("Polished with AI! (Cmd/Ctrl+Z to undo)");
+      setInlinePolishDraft({
+        secId,
+        itemId,
+        isSummary,
+        contextLabel,
+        before: sourceText,
+        after: polished,
+      });
     } catch (err) {
       showToast(err instanceof Error ? err.message : "AI polish failed");
     } finally {
       setInlineAiLoadingId(null);
     }
+  };
+
+  const acceptInlinePolishDraft = () => {
+    if (!inlinePolishDraft) return;
+    const { secId, itemId, isSummary, after } = inlinePolishDraft;
+    updateActiveResume((r) => ({
+      ...r,
+      sections: r.sections.map((s) => {
+        if (s.id !== secId) return s;
+        if (isSummary) return { ...s, summaryText: after, visible: true, summaryVisible: true };
+        return {
+          ...s,
+          items: (s.items || []).map((it) => (it.id === itemId ? { ...it, description: after } : it)),
+        };
+      }),
+    }));
+    setInlinePolishDraft(null);
+    showToast("Applied AI polish (Cmd/Ctrl+Z to undo)");
   };
 
   const c = activeResume.customize;
@@ -5477,6 +5510,57 @@ function ResumeFlowStudio() {
             className="touch-target px-5 py-2.5 rounded-xl text-sm font-semibold bg-[#292524] text-white hover:bg-[#1C1917] cursor-pointer"
           >
             Save
+          </button>
+        </div>
+      </ResponsiveModal>
+
+      {/* AI INLINE POLISH REVIEW MODAL (Compare / Accept / Discard) */}
+      <ResponsiveModal
+        open={Boolean(inlinePolishDraft)}
+        onOpenChange={(next) => !next && setInlinePolishDraft(null)}
+        title="Review AI suggestion"
+        description={inlinePolishDraft?.contextLabel}
+        variant="dialog"
+        contentClassName="p-5 space-y-4 max-w-2xl"
+      >
+        <p className="text-xs text-muted-foreground">
+          Verify every detail before accepting—never keep metrics or skills you cannot back up in an
+          interview.
+        </p>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-1.5">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              Original
+            </div>
+            <div className="text-xs text-slate-700 whitespace-pre-wrap leading-relaxed max-h-60 overflow-y-auto">
+              {inlinePolishDraft?.before}
+            </div>
+          </div>
+          <div className="rounded-xl border border-brand-primary/30 bg-brand-selected-bg/40 p-3 space-y-1.5">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-brand-primary">
+              Suggested
+            </div>
+            <div className="text-xs text-[#18152B] whitespace-pre-wrap leading-relaxed max-h-60 overflow-y-auto">
+              {inlinePolishDraft?.after}
+            </div>
+          </div>
+        </div>
+        <div className="flex justify-end gap-2 pt-1">
+          <button
+            type="button"
+            data-testid="inline-polish-discard"
+            onClick={() => setInlinePolishDraft(null)}
+            className="touch-target px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer"
+          >
+            Discard
+          </button>
+          <button
+            type="button"
+            data-testid="inline-polish-accept"
+            onClick={acceptInlinePolishDraft}
+            className="touch-target px-4 py-2 rounded-xl text-xs font-bold bg-[#292524] text-white hover:bg-[#1C1917] cursor-pointer"
+          >
+            Accept changes
           </button>
         </div>
       </ResponsiveModal>
