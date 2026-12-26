@@ -12,10 +12,7 @@ export default defineConfig({
   expect: {
     timeout: 10_000,
   },
-  reporter: [
-    ["list"],
-    ["html", { outputFolder: "./playwright-report", open: "never" }],
-  ],
+  reporter: [["list"], ["html", { outputFolder: "./playwright-report", open: "never" }]],
   use: {
     baseURL,
     trace: "retain-on-failure",

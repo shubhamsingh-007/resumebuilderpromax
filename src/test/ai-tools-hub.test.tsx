@@ -174,9 +174,7 @@ describe("ByokSettingsCard (gate vs pill mode)", () => {
     );
 
     fireEvent.click(checkbox);
-    expect(onChange).toHaveBeenCalledWith(
-      expect.objectContaining({ autoModelFallback: false }),
-    );
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ autoModelFallback: false }));
 
     rerender(
       <ByokSettingsCard

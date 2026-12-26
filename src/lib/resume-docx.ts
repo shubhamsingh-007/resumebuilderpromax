@@ -486,11 +486,7 @@ export function generateResumeDocxBytes(resume: any): Uint8Array {
   }
 
   const hideHttps = customize.links?.hideHttps !== false;
-  const linkedinResolved = resolveContactLink(
-    personal.linkedin,
-    personal.linkedinLabel,
-    hideHttps,
-  );
+  const linkedinResolved = resolveContactLink(personal.linkedin, personal.linkedinLabel, hideHttps);
   const websiteResolved = resolveContactLink(personal.website, personal.websiteLabel, hideHttps);
   const githubResolved = resolveContactLink(personal.github, personal.githubLabel, hideHttps);
   const customLinkEntries = normalizeCustomLinks(personal.customLinks)

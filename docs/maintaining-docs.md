@@ -10,15 +10,15 @@
 
 Treat documentation updates as part of the same commit or pull request as the code change:
 
-| When You Change... | Must Update in the Same PR / Commit |
-|---|---|
-| Add, modify, gate, or remove a user-facing feature | `docs/product/feature-inventory.md` (assign next `F-###` ID or update status/files) **and** `docs/CHANGELOG.md` (under `[Unreleased]`) |
-| Change product scope, user journeys, or confirm a `DRAFT` intent section | `docs/product/prd.md` (remove `DRAFT, needs confirmation` tag once confirmed by product owner) |
-| Add/change a route, state store, export pipeline, env var, or third-party integration | `docs/architecture/overview.md` (names and purposes only for env vars—never values) |
-| Add or modify a database migration, table, column, RLS policy, or Resume JSON field | `docs/architecture/data-model.md` (including ERD and PII column markers) |
-| Add, upgrade, or remove a dependency, font, icon pack, template, or static asset | `docs/legal/third-party-licenses.md` |
-| Collect a new personal data field, add a cookie/`localStorage` key, or send data to a new third party | `docs/legal/data-and-privacy-notes.md` |
-| Add a new doc file under `/docs` | `docs/README.md` (add link + confidence report row) |
+| When You Change...                                                                                    | Must Update in the Same PR / Commit                                                                                                    |
+| ----------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Add, modify, gate, or remove a user-facing feature                                                    | `docs/product/feature-inventory.md` (assign next `F-###` ID or update status/files) **and** `docs/CHANGELOG.md` (under `[Unreleased]`) |
+| Change product scope, user journeys, or confirm a `DRAFT` intent section                              | `docs/product/prd.md` (remove `DRAFT, needs confirmation` tag once confirmed by product owner)                                         |
+| Add/change a route, state store, export pipeline, env var, or third-party integration                 | `docs/architecture/overview.md` (names and purposes only for env vars—never values)                                                    |
+| Add or modify a database migration, table, column, RLS policy, or Resume JSON field                   | `docs/architecture/data-model.md` (including ERD and PII column markers)                                                               |
+| Add, upgrade, or remove a dependency, font, icon pack, template, or static asset                      | `docs/legal/third-party-licenses.md`                                                                                                   |
+| Collect a new personal data field, add a cookie/`localStorage` key, or send data to a new third party | `docs/legal/data-and-privacy-notes.md`                                                                                                 |
+| Add a new doc file under `/docs`                                                                      | `docs/README.md` (add link + confidence report row)                                                                                    |
 
 ---
 
@@ -33,7 +33,7 @@ Treat documentation updates as part of the same commit or pull request as the co
 
 ## 3. Ready-to-Paste Snippet for AI Coding Tools
 
-Paste the snippet below into your root-level AI instruction file (for example, `AGENTS.md`, `CLAUDE.md`, or `.cursorrules`) when you are ready for AI coding assistants to enforce these rules automatically. *(Note: This snippet has NOT been added to any root-level file automatically.)*
+Paste the snippet below into your root-level AI instruction file (for example, `AGENTS.md`, `CLAUDE.md`, or `.cursorrules`) when you are ready for AI coding assistants to enforce these rules automatically. _(Note: This snippet has NOT been added to any root-level file automatically.)_
 
 ```markdown
 ## Documentation Maintenance Rules

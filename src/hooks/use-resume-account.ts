@@ -75,9 +75,7 @@ export function accountUserFromSupabase(raw: User, existingName = ""): AccountUs
     (typeof userMeta["name"] === "string" && userMeta["name"].trim()) ||
     "";
 
-  const appAccent = isValidAppAccentId(userMeta["app_accent"])
-    ? userMeta["app_accent"]
-    : undefined;
+  const appAccent = isValidAppAccentId(userMeta["app_accent"]) ? userMeta["app_accent"] : undefined;
 
   return {
     id: raw.id,

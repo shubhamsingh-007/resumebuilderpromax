@@ -16,12 +16,18 @@ test.describe("Group 4: Customize Design & Live Paged Preview", () => {
     await pickFirstTemplate(page);
 
     // Add personal name so we can verify template switching preserves user data
-    await page.getByText(/Your name/i).first().click();
+    await page
+      .getByText(/Your name/i)
+      .first()
+      .click();
     await page.locator("aside input[type='text']").first().fill("Rohan Mehta");
     await page.getByRole("button", { name: /^Done$/i }).click();
 
     // Open Customize tab
-    await page.getByRole("button", { name: /^Customize$/i }).first().click();
+    await page
+      .getByRole("button", { name: /^Customize$/i })
+      .first()
+      .click();
     await expect(page.getByRole("heading", { name: /Document Settings/i })).toBeVisible({
       timeout: 10_000,
     });
@@ -47,14 +53,22 @@ test.describe("Group 4: Customize Design & Live Paged Preview", () => {
     await expect(modal).toBeHidden();
 
     if (!isMobile) {
-      await expect(page.locator("#resume-print-area").getByTestId("sidebar-panel-left")).toBeVisible();
+      await expect(
+        page.locator("#resume-print-area").getByTestId("sidebar-panel-left"),
+      ).toBeVisible();
       await expect(page.locator("#resume-print-area")).toContainText("Rohan Mehta");
     }
 
     // 3. Switch back to CLASSIC CLEAR (standard 1-col) so we can verify footer & border color
     await page.getByRole("button", { name: /Browse templates/i }).click();
-    await page.getByRole("dialog").getByRole("button", { name: /All Templates/i }).click();
-    await page.getByRole("dialog").getByRole("button", { name: /CLASSIC CLEAR/i }).click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: /All Templates/i })
+      .click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: /CLASSIC CLEAR/i })
+      .click();
     await expect(page.getByRole("dialog")).toBeHidden();
 
     // 4. Colors: select Border mode & Royal Blue swatch

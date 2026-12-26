@@ -10,12 +10,7 @@ import {
   AlignJustify,
   Link,
 } from "lucide-react";
-import {
-  domToMarkdown,
-  domToRuns,
-  markdownToHtml,
-  runsToMarkdown,
-} from "@/lib/rich-text";
+import { domToMarkdown, domToRuns, markdownToHtml, runsToMarkdown } from "@/lib/rich-text";
 import { cleanUrlDisplay, normalizeLinkAddress } from "@/lib/contact-links";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";

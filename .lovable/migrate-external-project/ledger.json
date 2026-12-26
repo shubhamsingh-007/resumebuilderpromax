@@ -1,100 +1,100 @@
 [
- {
-  "capability": "code",
-  "source": "single-file React app (resumeflow_studio.tsx): resume editor, templates, customize panel, live preview",
-  "outcome": "migrate",
-  "status": "verified",
-  "next_action": null
- },
- {
-  "capability": "schema",
-  "source": "none (no database in source)",
-  "outcome": "not_applicable",
-  "status": "verified",
-  "next_action": null
- },
- {
-  "capability": "records",
-  "source": "browser localStorage key resumeflow_studio_v1 (per-visitor resumes); JSON import/export in app",
-  "outcome": "preserve",
-  "status": "verified",
-  "next_action": "resumes saved in the old site stay in that browser; bring them over with Export JSON there and Import JSON here"
- },
- {
-  "capability": "auth identities",
-  "source": "none (no accounts in source)",
-  "outcome": "not_applicable",
-  "status": "verified",
-  "next_action": null
- },
- {
-  "capability": "authorization",
-  "source": "none",
-  "outcome": "not_applicable",
-  "status": "verified",
-  "next_action": null
- },
- {
-  "capability": "uploaded file bytes",
-  "source": "profile photo stored inline as data URL inside the resume in localStorage",
-  "outcome": "preserve",
-  "status": "migrated_unverified",
-  "next_action": "upload a photo in the preview to confirm"
- },
- {
-  "capability": "external providers: AI (built-in)",
-  "source": "Google Gemini generateContent called from the browser with an empty key supplied by the source platform runtime",
-  "outcome": "replace with Lovable AI Gateway via server function",
-  "status": "verified",
-  "next_action": null
- },
- {
-  "capability": "external providers: AI (bring your own Gemini key)",
-  "source": "optional user Gemini key kept in browser localStorage, direct browser call",
-  "outcome": "preserve",
-  "status": "migrated_unverified",
-  "next_action": "needs the user's own Gemini key entered in the app to confirm"
- },
- {
-  "capability": "external providers: fonts",
-  "source": "Google Fonts via CSS @import",
-  "outcome": "preserve via <link> in root head",
-  "status": "verified",
-  "next_action": null
- },
- {
-  "capability": "PDF export",
-  "source": "window.print with print stylesheet",
-  "outcome": "preserve",
-  "status": "migrated_unverified",
-  "next_action": "click Download in the preview to confirm the print dialog"
- },
- {
-  "capability": "public endpoints / callbacks / webhooks / schedules",
-  "source": "none",
-  "outcome": "not_applicable",
-  "status": "verified",
-  "next_action": null
- },
- {
-  "capability": "secrets",
-  "source": "none user-owned",
-  "outcome": "LOVABLE_API_KEY auto-provisioned",
-  "status": "verified",
-  "next_action": null
- },
- {
-  "capability": "cutover",
-  "source": "no external URLs to update",
-  "outcome": "not_applicable",
-  "status": "verified",
-  "next_action": null
- },
- {
-  "capability": "verification",
-  "source": "-",
-  "outcome": "loaded app, saved an edit across reload, generated AI summaries via built-in AI",
-  "status": "partial",
-  "next_action": "photo upload, PDF download, own-key AI"
- }
+  {
+    "capability": "code",
+    "source": "single-file React app (resumeflow_studio.tsx): resume editor, templates, customize panel, live preview",
+    "outcome": "migrate",
+    "status": "verified",
+    "next_action": null
+  },
+  {
+    "capability": "schema",
+    "source": "none (no database in source)",
+    "outcome": "not_applicable",
+    "status": "verified",
+    "next_action": null
+  },
+  {
+    "capability": "records",
+    "source": "browser localStorage key resumeflow_studio_v1 (per-visitor resumes); JSON import/export in app",
+    "outcome": "preserve",
+    "status": "verified",
+    "next_action": "resumes saved in the old site stay in that browser; bring them over with Export JSON there and Import JSON here"
+  },
+  {
+    "capability": "auth identities",
+    "source": "none (no accounts in source)",
+    "outcome": "not_applicable",
+    "status": "verified",
+    "next_action": null
+  },
+  {
+    "capability": "authorization",
+    "source": "none",
+    "outcome": "not_applicable",
+    "status": "verified",
+    "next_action": null
+  },
+  {
+    "capability": "uploaded file bytes",
+    "source": "profile photo stored inline as data URL inside the resume in localStorage",
+    "outcome": "preserve",
+    "status": "migrated_unverified",
+    "next_action": "upload a photo in the preview to confirm"
+  },
+  {
+    "capability": "external providers: AI (built-in)",
+    "source": "Google Gemini generateContent called from the browser with an empty key supplied by the source platform runtime",
+    "outcome": "replace with Lovable AI Gateway via server function",
+    "status": "verified",
+    "next_action": null
+  },
+  {
+    "capability": "external providers: AI (bring your own Gemini key)",
+    "source": "optional user Gemini key kept in browser localStorage, direct browser call",
+    "outcome": "preserve",
+    "status": "migrated_unverified",
+    "next_action": "needs the user's own Gemini key entered in the app to confirm"
+  },
+  {
+    "capability": "external providers: fonts",
+    "source": "Google Fonts via CSS @import",
+    "outcome": "preserve via <link> in root head",
+    "status": "verified",
+    "next_action": null
+  },
+  {
+    "capability": "PDF export",
+    "source": "window.print with print stylesheet",
+    "outcome": "preserve",
+    "status": "migrated_unverified",
+    "next_action": "click Download in the preview to confirm the print dialog"
+  },
+  {
+    "capability": "public endpoints / callbacks / webhooks / schedules",
+    "source": "none",
+    "outcome": "not_applicable",
+    "status": "verified",
+    "next_action": null
+  },
+  {
+    "capability": "secrets",
+    "source": "none user-owned",
+    "outcome": "LOVABLE_API_KEY auto-provisioned",
+    "status": "verified",
+    "next_action": null
+  },
+  {
+    "capability": "cutover",
+    "source": "no external URLs to update",
+    "outcome": "not_applicable",
+    "status": "verified",
+    "next_action": null
+  },
+  {
+    "capability": "verification",
+    "source": "-",
+    "outcome": "loaded app, saved an edit across reload, generated AI summaries via built-in AI",
+    "status": "partial",
+    "next_action": "photo upload, PDF download, own-key AI"
+  }
 ]

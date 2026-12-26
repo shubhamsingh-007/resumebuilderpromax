@@ -143,7 +143,11 @@ export function ColorsCustomizer({
   };
 
   const renderSwatchGrid = () => (
-    <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Accent color swatches">
+    <div
+      className="flex flex-wrap items-center gap-2"
+      role="group"
+      aria-label="Accent color swatches"
+    >
       {/* None / neutral swatch */}
       <button
         type="button"
@@ -207,7 +211,10 @@ export function ColorsCustomizer({
           className="absolute inset-0 opacity-0 w-full h-full cursor-pointer"
         />
         {isCustomSingleColor && (
-          <Check className="w-3.5 h-3.5 text-white drop-shadow-xs pointer-events-none" strokeWidth={3} />
+          <Check
+            className="w-3.5 h-3.5 text-white drop-shadow-xs pointer-events-none"
+            strokeWidth={3}
+          />
         )}
       </label>
     </div>
@@ -233,10 +240,7 @@ export function ColorsCustomizer({
             { key: "accent", label: "Accent" },
           ] as const
         ).map((item) => (
-          <label
-            key={item.key}
-            className="flex flex-col items-center gap-1.5 cursor-pointer group"
-          >
+          <label key={item.key} className="flex flex-col items-center gap-1.5 cursor-pointer group">
             <span className="text-xs font-medium text-slate-700">{item.label}</span>
             <span
               className="relative w-9 h-9 rounded-full border border-slate-200 shadow-xs group-hover:scale-105 transition block"
@@ -393,7 +397,10 @@ export function ColorsCustomizer({
                       </span>
                       <span
                         className="w-3.5 h-[2px] mt-0.5 rounded-full"
-                        style={{ color: active ? cfg.bodyPalette.accent : "#94A3B8", backgroundColor: active ? cfg.bodyPalette.accent : "#94A3B8" }}
+                        style={{
+                          color: active ? cfg.bodyPalette.accent : "#94A3B8",
+                          backgroundColor: active ? cfg.bodyPalette.accent : "#94A3B8",
+                        }}
                       />
                     </span>
                     <span
@@ -538,8 +545,7 @@ export function ColorsCustomizer({
             Custom
           </button>
 
-          {cfg.multiCustom &&
-            renderTripletPickers("Page", cfg.bodyPalette, handlePatchBodyPalette)}
+          {cfg.multiCustom && renderTripletPickers("Page", cfg.bodyPalette, handlePatchBodyPalette)}
         </div>
       )}
 

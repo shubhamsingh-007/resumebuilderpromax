@@ -10,19 +10,19 @@
 
 > **Stack clarification:** The project is built on **React 19 + TanStack Start + Vite + Nitro**, not Next.js.
 
-| Layer | Technology | Version (`package.json`) | Notes |
-|---|---|---|---|
-| **UI Framework** | React / React DOM | `^19.2.0` | Client & SSR rendering |
-| **Full-Stack Router & SSR** | TanStack Start / TanStack Router | `1.168.61` / `1.170.42` | File-based routing in `src/routes/`, server functions (`createServerFn`) |
-| **Server Runtime / Bundler** | Vite / Nitro | `8.1.7` / `3.0.260603-beta` | Configured via `@lovable.dev/vite-tanstack-config` `2.31.0` (Cloudflare Workers target) |
-| **Language** | TypeScript | `^5.8.3` | Strict checking via `tsc --noEmit` |
-| **Styling & Components** | Tailwind CSS v4 (`@tailwindcss/vite`), Radix UI primitives, Lucide React | `^4.3.5`, Radix `1.x`–`2.x`, `^0.575.0` | Custom design tokens in `src/styles.css` |
-| **Drag & Drop** | `@dnd-kit/core`, `@dnd-kit/sortable` | `^6.3.1`, `^10.0.0` | Used for Kanban board, section order, entry order, and contact fields |
-| **Server State & Validation** | TanStack React Query, Zod | `^5.101.1`, `^4.6.7` | Zod runs in `jitless: true` mode (`src/router.tsx`, `src/lib/job-tracker/jobs.functions.ts`) for strict CSP |
-| **Backend / Auth / DB / Storage** | `@supabase/supabase-js` | `^2.120.1` | Supabase Auth, Postgres with RLS, and private Storage bucket `job-attachments` |
-| **Migrations** | `drizzle-kit` / `drizzle-orm` | `0.x` | SQL migrations stored in `drizzle/migrations/`; `drizzle/schema.ts` is blank |
-| **Client Document Processing** | `pdfjs-dist`, `fflate` | `^6.5.438`, `^0.8.4` | PDF text import (`pdfjs-dist`), DOCX import & OOXML export (`fflate`) |
-| **Testing & Linting** | Vitest, Testing Library, Playwright, ESLint, Prettier | `^4.1.12`, `^16.0.0`, `^1.66.1`, `^9.32.0`, `^3.7.3` | 27 Vitest suites (221 tests) + Playwright E2E smoke & QA suites |
+| Layer                             | Technology                                                               | Version (`package.json`)                             | Notes                                                                                                       |
+| --------------------------------- | ------------------------------------------------------------------------ | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| **UI Framework**                  | React / React DOM                                                        | `^19.2.0`                                            | Client & SSR rendering                                                                                      |
+| **Full-Stack Router & SSR**       | TanStack Start / TanStack Router                                         | `1.168.61` / `1.170.42`                              | File-based routing in `src/routes/`, server functions (`createServerFn`)                                    |
+| **Server Runtime / Bundler**      | Vite / Nitro                                                             | `8.1.7` / `3.0.260603-beta`                          | Configured via `@lovable.dev/vite-tanstack-config` `2.31.0` (Cloudflare Workers target)                     |
+| **Language**                      | TypeScript                                                               | `^5.8.3`                                             | Strict checking via `tsc --noEmit`                                                                          |
+| **Styling & Components**          | Tailwind CSS v4 (`@tailwindcss/vite`), Radix UI primitives, Lucide React | `^4.3.5`, Radix `1.x`–`2.x`, `^0.575.0`              | Custom design tokens in `src/styles.css`                                                                    |
+| **Drag & Drop**                   | `@dnd-kit/core`, `@dnd-kit/sortable`                                     | `^6.3.1`, `^10.0.0`                                  | Used for Kanban board, section order, entry order, and contact fields                                       |
+| **Server State & Validation**     | TanStack React Query, Zod                                                | `^5.101.1`, `^4.6.7`                                 | Zod runs in `jitless: true` mode (`src/router.tsx`, `src/lib/job-tracker/jobs.functions.ts`) for strict CSP |
+| **Backend / Auth / DB / Storage** | `@supabase/supabase-js`                                                  | `^2.120.1`                                           | Supabase Auth, Postgres with RLS, and private Storage bucket `job-attachments`                              |
+| **Migrations**                    | `drizzle-kit` / `drizzle-orm`                                            | `0.x`                                                | SQL migrations stored in `drizzle/migrations/`; `drizzle/schema.ts` is blank                                |
+| **Client Document Processing**    | `pdfjs-dist`, `fflate`                                                   | `^6.5.438`, `^0.8.4`                                 | PDF text import (`pdfjs-dist`), DOCX import & OOXML export (`fflate`)                                       |
+| **Testing & Linting**             | Vitest, Testing Library, Playwright, ESLint, Prettier                    | `^4.1.12`, `^16.0.0`, `^1.66.1`, `^9.32.0`, `^3.7.3` | 27 Vitest suites (221 tests) + Playwright E2E smoke & QA suites                                             |
 
 ---
 
@@ -153,16 +153,16 @@ flowchart TB
 
 ## 6. Third-Party Services
 
-| Service | Purpose | Direction | Data Sent |
-|---|---|---|---|
-| **Supabase** (Auth, Postgres, Storage) | User accounts, password-reset emails, cloud resume sync, Job Tracker DB & file attachments | Client & Server -> Supabase | Account email/password, resume JSON, job applications, contacts, offers, attachments |
-| **Google Fonts CDN** | Loads 7 bundled + 26 lazy-loaded body fonts & 20 Name fonts (`src/lib/resume-fonts.ts`) | Browser -> `fonts.googleapis.com` / `fonts.gstatic.com` | Standard HTTP font stylesheet/file requests (IP, User-Agent) |
-| **User's BYOK AI Provider** (Gemini, OpenAI, Anthropic, OpenRouter, Cloudflare Workers AI, Custom) | ATS scoring, bullet rewrites, summaries, skill suggestions, cover letters (`src/lib/byok-ai.ts`) | **Browser directly -> Provider** (no backend proxy) | User's API key + resume text + pasted job description |
-| **External Job Websites** | Server-side HTML scraping for "Add job by URL" (`url-scraper.server.ts`) | Server -> Target job URL | GET request with `ResumeTypesetJobBot/1.0` User-Agent (no user PII) |
-| **Cloudflare DoH (`1.1.1.1`)** | Edge DNS resolution fallback for SSRF IP checks (`url-scraper.server.ts`) | Server -> `https://1.1.1.1/dns-query` | Target job posting hostname only |
-| **Lovable Error Reporting** | Optional client error hook (`src/lib/lovable-error-reporting.ts`) | Browser -> parent/host if configured | Runtime error details |
+| Service                                                                                            | Purpose                                                                                          | Direction                                               | Data Sent                                                                            |
+| -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| **Supabase** (Auth, Postgres, Storage)                                                             | User accounts, password-reset emails, cloud resume sync, Job Tracker DB & file attachments       | Client & Server -> Supabase                             | Account email/password, resume JSON, job applications, contacts, offers, attachments |
+| **Google Fonts CDN**                                                                               | Loads 7 bundled + 26 lazy-loaded body fonts & 20 Name fonts (`src/lib/resume-fonts.ts`)          | Browser -> `fonts.googleapis.com` / `fonts.gstatic.com` | Standard HTTP font stylesheet/file requests (IP, User-Agent)                         |
+| **User's BYOK AI Provider** (Gemini, OpenAI, Anthropic, OpenRouter, Cloudflare Workers AI, Custom) | ATS scoring, bullet rewrites, summaries, skill suggestions, cover letters (`src/lib/byok-ai.ts`) | **Browser directly -> Provider** (no backend proxy)     | User's API key + resume text + pasted job description                                |
+| **External Job Websites**                                                                          | Server-side HTML scraping for "Add job by URL" (`url-scraper.server.ts`)                         | Server -> Target job URL                                | GET request with `ResumeTypesetJobBot/1.0` User-Agent (no user PII)                  |
+| **Cloudflare DoH (`1.1.1.1`)**                                                                     | Edge DNS resolution fallback for SSRF IP checks (`url-scraper.server.ts`)                        | Server -> `https://1.1.1.1/dns-query`                   | Target job posting hostname only                                                     |
+| **Lovable Error Reporting**                                                                        | Optional client error hook (`src/lib/lovable-error-reporting.ts`)                                | Browser -> parent/host if configured                    | Runtime error details                                                                |
 
-*Not used in this codebase:* No Stripe/payment processor, no Google Analytics/PostHog/Mixpanel, no third-party transactional email service (Resend/SendGrid/Postmark) beyond Supabase Auth's built-in recovery emails.
+_Not used in this codebase:_ No Stripe/payment processor, no Google Analytics/PostHog/Mixpanel, no third-party transactional email service (Resend/SendGrid/Postmark) beyond Supabase Auth's built-in recovery emails.
 
 ---
 
@@ -254,19 +254,19 @@ sequenceDiagram
 
 ## 9. Environment Variables
 
-*Names and purposes only; values are never documented.*
+_Names and purposes only; values are never documented._
 
-| Variable Name | Scope | Committed in `.env`? | Purpose |
-|---|---|---|---|
-| `SUPABASE_URL` | Server | Yes (public URL) | Supabase project API URL for server functions and auth middleware. |
-| `SUPABASE_PUBLISHABLE_KEY` | Server | Yes (public anon/publishable key) | Supabase client-safe publishable key used by `auth-middleware.ts` to create user-JWT-scoped RLS clients. |
-| `SUPABASE_PROJECT_ID` | Server | Yes (public ID) | Supabase project reference identifier. |
-| `VITE_SUPABASE_URL` | Client | Yes (public URL) | Exposed to browser bundle by Vite for `src/integrations/supabase/client.ts`. |
-| `VITE_SUPABASE_PUBLISHABLE_KEY` | Client | Yes (public anon/publishable key) | Exposed to browser bundle by Vite for Supabase Auth & RLS queries. |
-| `VITE_SUPABASE_PROJECT_ID` | Client | Yes (public ID) | Exposed to browser bundle by Vite for project reference. |
-| `SUPABASE_SERVICE_ROLE_KEY` | Server only | **No** | Used by `src/lib/account.functions.ts` (via `src/integrations/supabase/client.server.ts`) for self-serve account deletion (`deleteAccount`). Must NEVER be committed or exposed to client. |
-| `LOVABLE_CRON_SECRET` | Server only | **No** | Referenced only in unused `src/integrations/supabase/cron-auth.ts` for future scheduled job authentication. |
-| `LOVABLE_CRON_SECRET_PREVIOUS` | Server only | **No** | Optional rotation secret referenced in unused `src/integrations/supabase/cron-auth.ts`. |
+| Variable Name                   | Scope       | Committed in `.env`?              | Purpose                                                                                                                                                                                    |
+| ------------------------------- | ----------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `SUPABASE_URL`                  | Server      | Yes (public URL)                  | Supabase project API URL for server functions and auth middleware.                                                                                                                         |
+| `SUPABASE_PUBLISHABLE_KEY`      | Server      | Yes (public anon/publishable key) | Supabase client-safe publishable key used by `auth-middleware.ts` to create user-JWT-scoped RLS clients.                                                                                   |
+| `SUPABASE_PROJECT_ID`           | Server      | Yes (public ID)                   | Supabase project reference identifier.                                                                                                                                                     |
+| `VITE_SUPABASE_URL`             | Client      | Yes (public URL)                  | Exposed to browser bundle by Vite for `src/integrations/supabase/client.ts`.                                                                                                               |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | Client      | Yes (public anon/publishable key) | Exposed to browser bundle by Vite for Supabase Auth & RLS queries.                                                                                                                         |
+| `VITE_SUPABASE_PROJECT_ID`      | Client      | Yes (public ID)                   | Exposed to browser bundle by Vite for project reference.                                                                                                                                   |
+| `SUPABASE_SERVICE_ROLE_KEY`     | Server only | **No**                            | Used by `src/lib/account.functions.ts` (via `src/integrations/supabase/client.server.ts`) for self-serve account deletion (`deleteAccount`). Must NEVER be committed or exposed to client. |
+| `LOVABLE_CRON_SECRET`           | Server only | **No**                            | Referenced only in unused `src/integrations/supabase/cron-auth.ts` for future scheduled job authentication.                                                                                |
+| `LOVABLE_CRON_SECRET_PREVIOUS`  | Server only | **No**                            | Optional rotation secret referenced in unused `src/integrations/supabase/cron-auth.ts`.                                                                                                    |
 
 > **Security check:** `.env` is intentionally tracked in git for Lovable Cloud publishing (`32fcf0e`) and contains **only** the 6 public client-safe Supabase variables above. No private secrets or service-role keys are committed in the repository.
 
@@ -275,6 +275,7 @@ sequenceDiagram
 ## 10. Build, Deployment & Running Locally
 
 ### Local Development
+
 ```bash
 # 1. Install dependencies
 npm install
@@ -285,17 +286,19 @@ npm run dev
 ```
 
 ### Verification & Build Scripts
-| Command | Purpose |
-|---|---|
-| `npm run dev` | Starts local Vite dev server with HMR |
-| `npm run build` | Production SSR + client build (`vite build` + Nitro) |
-| `npm run preview` | Preview built output locally |
-| `npm test` | Run all 27 Vitest unit/component test suites (`vitest run`) |
-| `npm run test:e2e` | Run Playwright desktop & mobile E2E smoke tests |
-| `npm run lint` | Run ESLint across the repository |
-| `npm run format` | Format codebase with Prettier |
+
+| Command            | Purpose                                                     |
+| ------------------ | ----------------------------------------------------------- |
+| `npm run dev`      | Starts local Vite dev server with HMR                       |
+| `npm run build`    | Production SSR + client build (`vite build` + Nitro)        |
+| `npm run preview`  | Preview built output locally                                |
+| `npm test`         | Run all 27 Vitest unit/component test suites (`vitest run`) |
+| `npm run test:e2e` | Run Playwright desktop & mobile E2E smoke tests             |
+| `npm run lint`     | Run ESLint across the repository                            |
+| `npm run format`   | Format codebase with Prettier                               |
 
 ### Deployment Setup
+
 - Configured via `@lovable.dev/vite-tanstack-config` (`vite.config.ts`) and Nitro (`3.0.260603-beta`), targeting edge deployment (Cloudflare Workers / Lovable Cloud).
 
 ---

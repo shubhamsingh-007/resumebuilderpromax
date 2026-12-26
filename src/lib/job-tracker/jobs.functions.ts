@@ -95,7 +95,8 @@ async function getUserStorageUsedBytes(db: UntypedDb, _userId: string): Promise<
   const { data, error } = await db.rpc("job_attachment_storage_used");
   if (error) throw new Error(error.message);
   const total = Number(data);
-  if (!Number.isFinite(total) || total < 0) throw new Error("Could not read attachment storage usage.");
+  if (!Number.isFinite(total) || total < 0)
+    throw new Error("Could not read attachment storage usage.");
   return total;
 }
 

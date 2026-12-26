@@ -59,10 +59,7 @@ describe("job-tracker nav-state URL & history persistence", () => {
 
   it("pushes a history entry when { push: true } for tab or archive switches", () => {
     const startLen = window.history.length;
-    writeJobTrackerNavState(
-      { tab: "resumes", filters: DEFAULT_BOARD_FILTERS },
-      { push: true },
-    );
+    writeJobTrackerNavState({ tab: "resumes", filters: DEFAULT_BOARD_FILTERS }, { push: true });
     expect(window.history.length).toBe(startLen + 1);
     expect(window.location.search).toBe("?tab=resumes");
   });

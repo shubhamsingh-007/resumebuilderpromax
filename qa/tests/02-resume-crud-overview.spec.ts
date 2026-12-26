@@ -18,7 +18,9 @@ test.describe("Group 2: Resume CRUD & Overview", () => {
     // Go to Overview
     const overviewBtn = page.getByRole("button", { name: /^(Back to )?Overview$/i }).first();
     await overviewBtn.click();
-    await expect(page.getByRole("heading", { name: /My Resumes/i })).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByRole("heading", { name: /My Resumes/i })).toBeVisible({
+      timeout: 10_000,
+    });
 
     // Open menu for Resume 1 and test Rename
     const moreBtn = page.getByRole("button", { name: /More actions for Resume 1/i });
@@ -38,11 +40,15 @@ test.describe("Group 2: Resume CRUD & Overview", () => {
     await nameInput.fill("Product Analyst 2026");
     await page.getByRole("button", { name: /^Save$/i }).click();
     await expect(nameInput).toBeHidden();
-    await expect(page.getByRole("button", { name: "Product Analyst 2026", exact: true })).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Product Analyst 2026", exact: true }),
+    ).toBeVisible();
 
     // Reload persistence check
     await page.reload({ waitUntil: "domcontentloaded" });
-    await expect(page.getByRole("button", { name: "Product Analyst 2026", exact: true })).toBeVisible({
+    await expect(
+      page.getByRole("button", { name: "Product Analyst 2026", exact: true }),
+    ).toBeVisible({
       timeout: 10_000,
     });
 
@@ -63,12 +69,18 @@ test.describe("Group 2: Resume CRUD & Overview", () => {
 
     // 4. Very long rename (220 chars) — check no horizontal overflow
     const longName = "Senior Staff Business Systems Analyst ".repeat(6).trim();
-    await page.getByRole("button", { name: new RegExp(`More actions for`) }).first().click();
+    await page
+      .getByRole("button", { name: new RegExp(`More actions for`) })
+      .first()
+      .click();
     await page.getByRole("menuitem", { name: /^Rename$/i }).click();
     await page.getByLabel("Resume name").fill(longName);
     await page.getByRole("button", { name: /^Save$/i }).click();
     await expect(page.getByRole("button", { name: longName, exact: true })).toBeVisible();
-    await assertNoHorizontalOverflow(page, `Overview with 220-char resume name (${isMobile ? "mobile" : "desktop"})`);
+    await assertNoHorizontalOverflow(
+      page,
+      `Overview with 220-char resume name (${isMobile ? "mobile" : "desktop"})`,
+    );
 
     expect(telemetry.pageErrors).toEqual([]);
     expect(telemetry.consoleErrors).toEqual([]);
@@ -82,14 +94,20 @@ test.describe("Group 2: Resume CRUD & Overview", () => {
     await pickFirstTemplate(page);
 
     // Edit Personal Details on Resume 1 so we can verify independence after duplication
-    await page.getByText(/Your name/i).first().click();
+    await page
+      .getByText(/Your name/i)
+      .first()
+      .click();
     await expect(page.getByRole("heading", { name: /Edit Personal Details/i })).toBeVisible();
     const fullNameInput = page.locator("input[type='text']").first();
     await fullNameInput.fill("Original Candidate");
     await page.getByRole("button", { name: /^Done$/i }).click();
 
     // Go to Overview
-    await page.getByRole("button", { name: /^(Back to )?Overview$/i }).first().click();
+    await page
+      .getByRole("button", { name: /^(Back to )?Overview$/i })
+      .first()
+      .click();
     await expect(page.getByRole("heading", { name: /My Resumes/i })).toBeVisible();
 
     // Duplicate Resume 1
@@ -104,16 +122,25 @@ test.describe("Group 2: Resume CRUD & Overview", () => {
     await page.getByRole("button", { name: /^Done$/i }).click();
 
     // Return to Overview and open original Resume 1 — must still have "Original Candidate"
-    await page.getByRole("button", { name: /^(Back to )?Overview$/i }).first().click();
+    await page
+      .getByRole("button", { name: /^(Back to )?Overview$/i })
+      .first()
+      .click();
     await page.getByRole("button", { name: "Resume 1", exact: true }).click();
     await expect(page.getByText("Original Candidate").first()).toBeVisible();
 
     // Back to Overview: create a 3rd resume via "+ New resume"
-    await page.getByRole("button", { name: /^(Back to )?Overview$/i }).first().click();
+    await page
+      .getByRole("button", { name: /^(Back to )?Overview$/i })
+      .first()
+      .click();
     await page.getByRole("button", { name: /New resume/i }).click();
     await expect(page.getByTestId("start-screen")).toBeVisible();
     await pickFirstTemplate(page);
-    await page.getByRole("button", { name: /^(Back to )?Overview$/i }).first().click();
+    await page
+      .getByRole("button", { name: /^(Back to )?Overview$/i })
+      .first()
+      .click();
     await expect(page.getByRole("button", { name: "Resume 3", exact: true })).toBeVisible();
 
     // Delete Resume 3: test Cancel first
@@ -152,7 +179,10 @@ test.describe("Group 2: Resume CRUD & Overview", () => {
     await pickFirstTemplate(page);
 
     // Go to Overview where Import JSON button is visible
-    await page.getByRole("button", { name: /^(Back to )?Overview$/i }).first().click();
+    await page
+      .getByRole("button", { name: /^(Back to )?Overview$/i })
+      .first()
+      .click();
 
     // 1. Invalid JSON file -> error toast, no crash
     const jsonInput = page.locator('input[type="file"][accept=".json"]');

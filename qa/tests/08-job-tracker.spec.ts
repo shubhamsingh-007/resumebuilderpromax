@@ -37,9 +37,9 @@ test.describe("Group 8: Job Tracker (/jobs)", () => {
     // 5. Guest quick stage change triggers optimistic preview move + toast
     const firstStageSelect = page.locator('select[aria-label^="Change stage for "]').first();
     const initialStage = await firstStageSelect.inputValue();
-    const options = await firstStageSelect.locator("option").evaluateAll((opts) =>
-      opts.map((o) => (o as HTMLOptionElement).value),
-    );
+    const options = await firstStageSelect
+      .locator("option")
+      .evaluateAll((opts) => opts.map((o) => (o as HTMLOptionElement).value));
     const otherStage = options.find((v) => v !== initialStage);
     if (otherStage) {
       await firstStageSelect.selectOption(otherStage);
@@ -146,12 +146,12 @@ test.describe("Group 8: Job Tracker (/jobs)", () => {
         async () =>
           page.evaluate(() => {
             const cols = Array.from(document.querySelectorAll('section[id^="stage-col-"]'));
-            return (
-              cols.length > 0 &&
-              cols.every((el) => !el.id.includes("preview-stage-"))
-            );
+            return cols.length > 0 && cols.every((el) => !el.id.includes("preview-stage-"));
           }),
-        { timeout: 20_000, message: "Waiting for real cloud stage columns to replace guest preview stages" },
+        {
+          timeout: 20_000,
+          message: "Waiting for real cloud stage columns to replace guest preview stages",
+        },
       )
       .toBe(true);
 
@@ -193,19 +193,27 @@ test.describe("Group 8: Job Tracker (/jobs)", () => {
     // View Archived and restore
     await page.getByRole("button", { name: /Archived \(/i }).click();
     await expect(page.getByText(uniqueTitle)).toBeVisible({ timeout: 10_000 });
-    await page.getByRole("button", { name: /^Restore$/i }).first().click();
+    await page
+      .getByRole("button", { name: /^Restore$/i })
+      .first()
+      .click();
     await expect(toastLoc).toContainText(/Restored/i, { timeout: 10_000 });
 
     // Switch back to active board and permanently delete all QA Staff Engineer jobs (cleanup)
     await page.getByRole("button", { name: /Viewing Archived/i }).click();
     await expect(page.getByText(uniqueTitle, { exact: true })).toBeVisible({ timeout: 10_000 });
-    const qaCheckboxes = page.locator('input[type="checkbox"][aria-label^="Select QA Staff Engineer "]');
+    const qaCheckboxes = page.locator(
+      'input[type="checkbox"][aria-label^="Select QA Staff Engineer "]',
+    );
     const qaCount = await qaCheckboxes.count();
     for (let i = 0; i < qaCount; i++) {
       await qaCheckboxes.nth(i).check();
     }
     await page.getByRole("button", { name: /^Delete$/i }).click();
-    await page.getByRole("dialog").getByRole("button", { name: /Delete Permanently/i }).click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: /Delete Permanently/i })
+      .click();
     await expect(toastLoc).toContainText(/Deleted \d+ job/i, { timeout: 10_000 });
     await expect(page.getByText(uniqueTitle, { exact: true })).toBeHidden();
 

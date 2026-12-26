@@ -317,7 +317,9 @@ function StageColumn({
       ref={setNodeRef}
       aria-label={`${stage.name} stage`}
       className={`snap-start w-[85vw] max-w-[320px] sm:w-[316px] shrink-0 flex flex-col rounded-2xl border transition ${
-        isOver ? "bg-brand-selected-bg/70 border-brand-primary/50" : "bg-[#F4F1EE]/80 border-[#ECE7E4]"
+        isOver
+          ? "bg-brand-selected-bg/70 border-brand-primary/50"
+          : "bg-[#F4F1EE]/80 border-[#ECE7E4]"
       }`}
     >
       <div className="px-3.5 py-3 flex items-center justify-between gap-2 border-b border-[#ECE7E4]/80">

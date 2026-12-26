@@ -63,9 +63,7 @@ function formatPercent(part: number, total: number): string {
 
 function formatFeatureLabel(key: string): string {
   const [group, rawName] = key.split(":");
-  const name = (rawName ?? key)
-    .replace(/_/g, " ")
-    .replace(/\b\w/g, (ch) => ch.toUpperCase());
+  const name = (rawName ?? key).replace(/_/g, " ").replace(/\b\w/g, (ch) => ch.toUpperCase());
   switch (group) {
     case "ai":
       return `AI · ${name}`;
@@ -348,7 +346,9 @@ function AdminAnalyticsPage() {
             label="Avg Active Duration"
             value={summary ? formatDuration(summary.avg_active_seconds) : "—"}
             sub={
-              summary ? `Median ${formatDuration(summary.median_active_seconds)}` : "Visible tab time"
+              summary
+                ? `Median ${formatDuration(summary.median_active_seconds)}`
+                : "Visible tab time"
             }
           />
           <KpiCard
@@ -441,9 +441,7 @@ function AdminAnalyticsPage() {
               </div>
               <div className="flex items-center justify-between text-[11px] text-slate-500">
                 <span>{formatShortDate(data.daily[0]!.day)}</span>
-                <span>
-                  {formatShortDate(data.daily[Math.floor(data.daily.length / 2)]!.day)}
-                </span>
+                <span>{formatShortDate(data.daily[Math.floor(data.daily.length / 2)]!.day)}</span>
                 <span>{formatShortDate(data.daily[data.daily.length - 1]!.day)}</span>
               </div>
             </div>
@@ -553,7 +551,9 @@ function AdminAnalyticsPage() {
                       className="inline-flex items-center gap-1.5 rounded-full border border-[#ECE7E4] bg-[#FBF8F6] px-3 py-1 text-xs font-medium text-[#18152B]"
                     >
                       <span>{tpl.template_id}</span>
-                      <span className="font-bold text-brand-primary tabular-nums">{tpl.starts}</span>
+                      <span className="font-bold text-brand-primary tabular-nums">
+                        {tpl.starts}
+                      </span>
                     </span>
                   ))}
                 </div>
@@ -635,8 +635,7 @@ function AdminAnalyticsPage() {
                   <strong className="tabular-nums">{aiHealth.error_types.quota_402}</strong>
                 </span>
                 <span className="rounded-lg border border-[#ECE7E4] bg-white px-2.5 py-1 text-slate-700">
-                  Timeout:{" "}
-                  <strong className="tabular-nums">{aiHealth.error_types.timeout}</strong>
+                  Timeout: <strong className="tabular-nums">{aiHealth.error_types.timeout}</strong>
                 </span>
               </div>
             )}
@@ -647,7 +646,9 @@ function AdminAnalyticsPage() {
                 Top Rate-Limited Models
               </h3>
               {!aiHealth?.rate_limited_models?.length ? (
-                <p className="text-xs text-slate-500">No rate-limit errors recorded in this window.</p>
+                <p className="text-xs text-slate-500">
+                  No rate-limit errors recorded in this window.
+                </p>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-xs">

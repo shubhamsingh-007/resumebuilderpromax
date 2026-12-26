@@ -391,8 +391,7 @@ export function initTelemetrySession(): () => void {
     return () => {};
   }
 
-  let visibleSinceMs: number | null =
-    document.visibilityState === "visible" ? Date.now() : null;
+  let visibleSinceMs: number | null = document.visibilityState === "visible" ? Date.now() : null;
   let cumulativeActiveSeconds = readStoredActiveSeconds();
   let lastReportedActiveSeconds = cumulativeActiveSeconds;
 
@@ -500,10 +499,12 @@ export async function checkIsTelemetryAdmin(forceRefresh = false): Promise<boole
       return adminCheckCache.isAdmin;
     }
 
-    const { data, error } = await (supabase.rpc as unknown as (
-      fn: string,
-      args?: Record<string, unknown>,
-    ) => Promise<{ data: unknown; error: { message: string } | null }>)("is_telemetry_admin");
+    const { data, error } = await (
+      supabase.rpc as unknown as (
+        fn: string,
+        args?: Record<string, unknown>,
+      ) => Promise<{ data: unknown; error: { message: string } | null }>
+    )("is_telemetry_admin");
 
     if (error) {
       return false;
@@ -520,10 +521,12 @@ export async function fetchTelemetryDashboard(
   days: number,
   audience: TelemetryAudience,
 ): Promise<TelemetryDashboardData> {
-  const { data, error } = await (supabase.rpc as unknown as (
-    fn: string,
-    args?: Record<string, unknown>,
-  ) => Promise<{ data: unknown; error: { message: string } | null }>)("get_telemetry_dashboard", {
+  const { data, error } = await (
+    supabase.rpc as unknown as (
+      fn: string,
+      args?: Record<string, unknown>,
+    ) => Promise<{ data: unknown; error: { message: string } | null }>
+  )("get_telemetry_dashboard", {
     p_days: days,
     p_audience: audience,
   });

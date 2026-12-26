@@ -101,10 +101,7 @@ export function NameCustomizerCard({
   }, [isCreative]);
 
   return (
-    <div
-      id={id}
-      className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-4"
-    >
+    <div id={id} className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-4">
       <CardHeader title="Name" scope={scope} as={headingTag} />
 
       {/* Name Style */}
@@ -141,7 +138,11 @@ export function NameCustomizerCard({
       {/* Name Font Family */}
       <div className="space-y-2.5">
         <span className="block text-xs font-bold text-[#18152B]">Font Family</span>
-        <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Name font family mode">
+        <div
+          className="grid grid-cols-2 gap-2"
+          role="radiogroup"
+          aria-label="Name font family mode"
+        >
           <button
             type="button"
             role="radio"
@@ -180,7 +181,8 @@ export function NameCustomizerCard({
 
         {!isCreative && (
           <p className="text-[11px] text-slate-500">
-            Using your resume body font (<span className="font-semibold text-slate-700">{bodyFont}</span>).
+            Using your resume body font (
+            <span className="font-semibold text-slate-700">{bodyFont}</span>).
           </p>
         )}
 
@@ -247,10 +249,7 @@ export function ProfessionalTitleCustomizerCard({
   const cfg = normalizeHeaderConfig(header);
 
   return (
-    <div
-      id={id}
-      className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-4"
-    >
+    <div id={id} className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-4">
       <CardHeader title="Professional Title" scope={scope} as={headingTag} />
 
       {/* Title Style */}
@@ -351,10 +350,7 @@ export function PhotoCustomizerCard({
   onGoToPersonalDetails,
 }: PhotoCustomizerCardProps) {
   return (
-    <div
-      id={id}
-      className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-3"
-    >
+    <div id={id} className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-3">
       <CardHeader title="Photo" scope={scope} as={headingTag} />
       {!hasPhoto ? (
         <p className="text-xs text-slate-600 leading-relaxed">
@@ -483,10 +479,7 @@ export function LinksCustomizerCard({
   };
 
   return (
-    <div
-      id={id}
-      className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-4"
-    >
+    <div id={id} className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-4">
       <CardHeader title="Link Styling" scope={scope} as={headingTag} />
 
       <div className="space-y-2.5">
@@ -592,10 +585,7 @@ export function FooterCustomizerCard({
   const [advancedOpen, setAdvancedOpen] = useState(true);
 
   return (
-    <div
-      id={id}
-      className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-4"
-    >
+    <div id={id} className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-4">
       <CardHeader title="Footer" scope={scope} as={headingTag} />
 
       <div className="space-y-2.5">
@@ -817,10 +807,7 @@ export function EntryLayoutCard({
   onJumpToColumnWidth,
 }: EntryLayoutCardProps) {
   return (
-    <div
-      id={id}
-      className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-4"
-    >
+    <div id={id} className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-4">
       <CardHeader title="Entry Layout" scope={scope} as={headingTag} />
       <EntryLayoutEditor
         entries={entries}
@@ -855,10 +842,7 @@ export function HeadingsCustomizerCard({
   onPatchHeadings,
 }: HeadingsCustomizerCardProps) {
   return (
-    <div
-      id={id}
-      className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-4"
-    >
+    <div id={id} className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-4">
       <CardHeader title="Section Headings" scope={scope} as={headingTag} />
       <SectionHeadingStylePicker
         value={headings.style}
@@ -950,11 +934,7 @@ interface BulletStyleCardProps {
   onChangeBulletStyle: (glyph: string) => void;
 }
 
-export function BulletStyleCard({
-  scope,
-  bulletStyle,
-  onChangeBulletStyle,
-}: BulletStyleCardProps) {
+export function BulletStyleCard({ scope, bulletStyle, onChangeBulletStyle }: BulletStyleCardProps) {
   return (
     <div className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-3">
       <CardHeader title="Bullet Style" scope={scope} as="h3" />

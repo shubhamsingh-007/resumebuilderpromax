@@ -69,9 +69,7 @@ export async function openFreshHome(page: Page, blockCloud = true): Promise<void
 
 /** Enter the studio by picking the first visible template on the Start Screen. */
 export async function pickFirstTemplate(page: Page): Promise<string> {
-  const firstTemplateBtn = page
-    .getByRole("button", { name: /^Use the .+ template$/i })
-    .first();
+  const firstTemplateBtn = page.getByRole("button", { name: /^Use the .+ template$/i }).first();
   await expect(firstTemplateBtn).toBeVisible({ timeout: 15_000 });
   const label = (await firstTemplateBtn.getAttribute("aria-label")) ?? "";
   await firstTemplateBtn.click();
@@ -110,7 +108,11 @@ export async function collectBasicA11yIssues(page: Page): Promise<string[]> {
       const rect = btn.getBoundingClientRect();
       if (rect.width === 0 || rect.height === 0) return;
       const text = (btn.textContent || "").trim();
-      const aria = btn.getAttribute("aria-label") || btn.getAttribute("aria-labelledby") || btn.getAttribute("title") || "";
+      const aria =
+        btn.getAttribute("aria-label") ||
+        btn.getAttribute("aria-labelledby") ||
+        btn.getAttribute("title") ||
+        "";
       if (!text && !aria) {
         issues.push(`Unlabeled button: ${btn.outerHTML.slice(0, 120)}`);
       }
@@ -164,7 +166,10 @@ export async function loginWithTestAccount(page: Page): Promise<void> {
   await expect(page.getByLabel("Email")).toBeVisible({ timeout: 5_000 });
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(password);
-  await page.getByRole("button", { name: /^Log in$/i }).last().click();
+  await page
+    .getByRole("button", { name: /^Log in$/i })
+    .last()
+    .click();
 
   // Wait for dialog to close
   await expect(page.getByRole("dialog")).toBeHidden({ timeout: 15_000 });

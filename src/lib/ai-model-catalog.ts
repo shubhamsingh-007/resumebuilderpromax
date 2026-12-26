@@ -7,12 +7,7 @@
  */
 
 export type CatalogProviderId =
-  | "gemini"
-  | "openai"
-  | "anthropic"
-  | "openrouter"
-  | "cloudflare"
-  | "custom";
+  "gemini" | "openai" | "anthropic" | "openrouter" | "cloudflare" | "custom";
 
 export interface AiModelOption {
   value: string;
@@ -151,7 +146,10 @@ export const BUNDLED_AI_MODEL_CATALOG: AiModelCatalog = {
           label: "Llama 4 Scout 17B 16E (Recommended)",
         },
         { value: "@cf/qwen/qwen3.8-27b", label: "Qwen 3.8 27B" },
-        { value: "@cf/meta/llama-3.3-70b-instruct-fp8-fast", label: "Llama 3.3 70B Instruct (Fast)" },
+        {
+          value: "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+          label: "Llama 3.3 70B Instruct (Fast)",
+        },
         { value: "@cf/mistralai/mistral-small-3.1-24b-instruct", label: "Mistral Small 3.1 24B" },
       ],
       fallbackChains: {
@@ -331,7 +329,9 @@ function notifyCatalogListeners(catalog: AiModelCatalog): void {
     }
   }
   if (typeof window !== "undefined") {
-    window.dispatchEvent(new CustomEvent<AiModelCatalog>(AI_MODEL_CATALOG_EVENT, { detail: catalog }));
+    window.dispatchEvent(
+      new CustomEvent<AiModelCatalog>(AI_MODEL_CATALOG_EVENT, { detail: catalog }),
+    );
   }
 }
 

@@ -31,12 +31,18 @@ test.describe("Group 7: Auth, Cloud Sync, Password Reset & Access Control", () =
       await route.fulfill({
         status: 400,
         contentType: "application/json",
-        body: JSON.stringify({ error: "invalid_grant", error_description: "Invalid login credentials" }),
+        body: JSON.stringify({
+          error: "invalid_grant",
+          error_description: "Invalid login credentials",
+        }),
       });
     });
 
     // Open Login dialog from Start Screen
-    await page.getByRole("button", { name: /^Login$/i }).first().click();
+    await page
+      .getByRole("button", { name: /^Login$/i })
+      .first()
+      .click();
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
 
@@ -96,7 +102,9 @@ test.describe("Group 7: Auth, Cloud Sync, Password Reset & Access Control", () =
       await route.fulfill({
         status: 422,
         contentType: "application/json",
-        body: JSON.stringify({ message: "New password should be different from the old password." }),
+        body: JSON.stringify({
+          message: "New password should be different from the old password.",
+        }),
       });
     });
 
@@ -150,11 +158,22 @@ test.describe("Group 7: Auth, Cloud Sync, Password Reset & Access Control", () =
     // if it landed on Overview, open the first resume to enter the editor.
     let createdTempResume = false;
     if (await startScreen.isVisible().catch(() => false)) {
-      await startScreen.getByRole("button", { name: /^Use the .+ template$/i }).first().click();
+      await startScreen
+        .getByRole("button", { name: /^Use the .+ template$/i })
+        .first()
+        .click();
       await expect(startScreen).toBeHidden({ timeout: 10_000 });
       createdTempResume = true;
-    } else if (await page.getByRole("heading", { name: /My Resumes/i }).isVisible().catch(() => false)) {
-      await page.getByRole("button", { name: /^Open /i }).first().click();
+    } else if (
+      await page
+        .getByRole("heading", { name: /My Resumes/i })
+        .isVisible()
+        .catch(() => false)
+    ) {
+      await page
+        .getByRole("button", { name: /^Open /i })
+        .first()
+        .click();
     }
 
     // Verify sync status indicator is visible and settled
@@ -196,9 +215,15 @@ test.describe("Group 7: Auth, Cloud Sync, Password Reset & Access Control", () =
     await expect(syncStatus).toHaveAttribute("data-status", "saved", { timeout: 15_000 });
 
     // Clean up temporary QA resume so the test account remains tidy
-    if (createdTempResume || (await page.locator("#resume-print-area").textContent())?.includes("QA Cloud Sync")) {
+    if (
+      createdTempResume ||
+      (await page.locator("#resume-print-area").textContent())?.includes("QA Cloud Sync")
+    ) {
       await page.getByRole("button", { name: /^Overview$/i }).click();
-      await page.getByRole("button", { name: /More actions for/i }).first().click();
+      await page
+        .getByRole("button", { name: /More actions for/i })
+        .first()
+        .click();
       await page.getByRole("menuitem", { name: /^Delete$/i }).click();
       await page.getByRole("button", { name: /^Confirm$/i }).click();
       // Wait briefly for cloud delete to settle

@@ -359,7 +359,9 @@ export function HeaderCustomizer({
                   title={style.label}
                   onClick={() => onPatchHeader({ iconStyle: style.id })}
                   className={`h-9 rounded-lg flex items-center justify-center transition cursor-pointer ${
-                    active ? "bg-brand-selected-bg ring-2 ring-brand-primary/30" : "hover:bg-slate-50"
+                    active
+                      ? "bg-brand-selected-bg ring-2 ring-brand-primary/30"
+                      : "hover:bg-slate-50"
                   }`}
                 >
                   <span
@@ -368,7 +370,11 @@ export function HeaderCustomizer({
                       width: style.variant === "plain" ? "20px" : "24px",
                       height: style.variant === "plain" ? "20px" : "24px",
                       borderRadius: radius,
-                      backgroundColor: isFilled ? (active ? "var(--brand-primary)" : "#94A3B8") : "transparent",
+                      backgroundColor: isFilled
+                        ? active
+                          ? "var(--brand-primary)"
+                          : "#94A3B8"
+                        : "transparent",
                       color: isFilled ? "#ffffff" : active ? "var(--brand-primary)" : "#64748B",
                       border: isOutline
                         ? `1.5px solid ${active ? "var(--brand-primary)" : "#CBD5E1"}`
@@ -386,126 +392,126 @@ export function HeaderCustomizer({
 
       {/* Advanced Settings */}
       {!hideAdvancedSettings && (
-      <div className="rounded-xl bg-[#F8F7FA] border border-[#ECE7E4]/80 overflow-hidden">
-        <button
-          type="button"
-          onClick={onToggleAdvanced}
-          aria-expanded={advancedOpen}
-          className="w-full px-3.5 py-2.5 text-xs font-bold text-[#18152B] flex items-center justify-between cursor-pointer hover:bg-[#F3F2F7] transition"
-        >
-          <span>Advanced Settings</span>
-          <ChevronDown
-            className={`w-4 h-4 transition-transform ${advancedOpen ? "rotate-180" : ""}`}
-          />
-        </button>
+        <div className="rounded-xl bg-[#F8F7FA] border border-[#ECE7E4]/80 overflow-hidden">
+          <button
+            type="button"
+            onClick={onToggleAdvanced}
+            aria-expanded={advancedOpen}
+            className="w-full px-3.5 py-2.5 text-xs font-bold text-[#18152B] flex items-center justify-between cursor-pointer hover:bg-[#F3F2F7] transition"
+          >
+            <span>Advanced Settings</span>
+            <ChevronDown
+              className={`w-4 h-4 transition-transform ${advancedOpen ? "rotate-180" : ""}`}
+            />
+          </button>
 
-        {advancedOpen && (
-          <div className="px-3.5 pb-3.5 pt-1 space-y-3.5">
-            {/* Name Style */}
-            <div>
-              <span className="block text-xs font-bold text-[#18152B] mb-1.5">Name Style</span>
-              <div className="flex items-center gap-2" role="radiogroup" aria-label="Name style">
-                {[
-                  { id: "normal" as HeaderNameStyle, label: "Normal", cls: "font-normal" },
-                  { id: "bold" as HeaderNameStyle, label: "Bold", cls: "font-bold" },
-                ].map((opt) => {
-                  const active = cfg.nameStyle === opt.id;
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      role="radio"
-                      aria-checked={active}
-                      aria-label={opt.label}
-                      title={opt.label}
-                      onClick={() => onPatchHeader({ nameStyle: opt.id })}
-                      className={`w-10 h-9 rounded-lg border text-sm transition cursor-pointer ${opt.cls} ${
-                        active
-                          ? "border-brand-primary bg-brand-selected-bg text-brand-primary"
-                          : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-                      }`}
-                    >
-                      Aa
-                    </button>
-                  );
-                })}
+          {advancedOpen && (
+            <div className="px-3.5 pb-3.5 pt-1 space-y-3.5">
+              {/* Name Style */}
+              <div>
+                <span className="block text-xs font-bold text-[#18152B] mb-1.5">Name Style</span>
+                <div className="flex items-center gap-2" role="radiogroup" aria-label="Name style">
+                  {[
+                    { id: "normal" as HeaderNameStyle, label: "Normal", cls: "font-normal" },
+                    { id: "bold" as HeaderNameStyle, label: "Bold", cls: "font-bold" },
+                  ].map((opt) => {
+                    const active = cfg.nameStyle === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={active}
+                        aria-label={opt.label}
+                        title={opt.label}
+                        onClick={() => onPatchHeader({ nameStyle: opt.id })}
+                        className={`w-10 h-9 rounded-lg border text-sm transition cursor-pointer ${opt.cls} ${
+                          active
+                            ? "border-brand-primary bg-brand-selected-bg text-brand-primary"
+                            : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                        }`}
+                      >
+                        Aa
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Professional Title Style */}
+              <div>
+                <span className="block text-xs font-bold text-[#18152B] mb-1.5">
+                  Professional Title Style
+                </span>
+                <div
+                  className="flex items-center gap-2"
+                  role="radiogroup"
+                  aria-label="Professional title style"
+                >
+                  {[
+                    { id: "normal" as HeaderTitleStyle, label: "Normal", cls: "not-italic" },
+                    { id: "italic" as HeaderTitleStyle, label: "Italic", cls: "italic" },
+                  ].map((opt) => {
+                    const active = cfg.titleStyle === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={active}
+                        aria-label={opt.label}
+                        title={opt.label}
+                        onClick={() => onPatchHeader({ titleStyle: opt.id })}
+                        className={`w-10 h-9 rounded-lg border text-sm transition cursor-pointer ${opt.cls} ${
+                          active
+                            ? "border-brand-primary bg-brand-selected-bg text-brand-primary"
+                            : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                        }`}
+                      >
+                        Aa
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Professional Title Position */}
+              <div>
+                <span className="block text-xs font-bold text-[#18152B] mb-1.5">
+                  Professional Title Position
+                </span>
+                <div
+                  className="grid grid-cols-2 gap-2"
+                  role="radiogroup"
+                  aria-label="Professional title position"
+                >
+                  {[
+                    { sameLine: true, label: "Try Same Line" },
+                    { sameLine: false, label: "Below" },
+                  ].map((opt) => {
+                    const active = cfg.sameLineTitle === opt.sameLine;
+                    return (
+                      <button
+                        key={opt.label}
+                        type="button"
+                        role="radio"
+                        aria-checked={active}
+                        onClick={() => onPatchHeader({ sameLineTitle: opt.sameLine })}
+                        className={`py-2 px-2.5 rounded-xl border text-xs font-semibold transition cursor-pointer ${
+                          active
+                            ? "border-brand-primary bg-brand-selected-bg text-brand-primary"
+                            : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             </div>
-
-            {/* Professional Title Style */}
-            <div>
-              <span className="block text-xs font-bold text-[#18152B] mb-1.5">
-                Professional Title Style
-              </span>
-              <div
-                className="flex items-center gap-2"
-                role="radiogroup"
-                aria-label="Professional title style"
-              >
-                {[
-                  { id: "normal" as HeaderTitleStyle, label: "Normal", cls: "not-italic" },
-                  { id: "italic" as HeaderTitleStyle, label: "Italic", cls: "italic" },
-                ].map((opt) => {
-                  const active = cfg.titleStyle === opt.id;
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      role="radio"
-                      aria-checked={active}
-                      aria-label={opt.label}
-                      title={opt.label}
-                      onClick={() => onPatchHeader({ titleStyle: opt.id })}
-                      className={`w-10 h-9 rounded-lg border text-sm transition cursor-pointer ${opt.cls} ${
-                        active
-                          ? "border-brand-primary bg-brand-selected-bg text-brand-primary"
-                          : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-                      }`}
-                    >
-                      Aa
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Professional Title Position */}
-            <div>
-              <span className="block text-xs font-bold text-[#18152B] mb-1.5">
-                Professional Title Position
-              </span>
-              <div
-                className="grid grid-cols-2 gap-2"
-                role="radiogroup"
-                aria-label="Professional title position"
-              >
-                {[
-                  { sameLine: true, label: "Try Same Line" },
-                  { sameLine: false, label: "Below" },
-                ].map((opt) => {
-                  const active = cfg.sameLineTitle === opt.sameLine;
-                  return (
-                    <button
-                      key={opt.label}
-                      type="button"
-                      role="radio"
-                      aria-checked={active}
-                      onClick={() => onPatchHeader({ sameLineTitle: opt.sameLine })}
-                      className={`py-2 px-2.5 rounded-xl border text-xs font-semibold transition cursor-pointer ${
-                        active
-                          ? "border-brand-primary bg-brand-selected-bg text-brand-primary"
-                          : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-        )}
-      </div>
+          )}
+        </div>
       )}
     </div>
   );

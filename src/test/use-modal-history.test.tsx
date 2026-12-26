@@ -37,7 +37,9 @@ describe("useModalHistory stacked modal handling", () => {
     const { rerender } = render(
       <ModalHarness openA={true} openB={false} onCloseA={onCloseA} onCloseB={onCloseB} />,
     );
-    expect((window.history.state as Record<string, unknown>)["__rfModalStack"]).toEqual(["modal-a"]);
+    expect((window.history.state as Record<string, unknown>)["__rfModalStack"]).toEqual([
+      "modal-a",
+    ]);
 
     rerender(<ModalHarness openA={true} openB={true} onCloseA={onCloseA} onCloseB={onCloseB} />);
     expect((window.history.state as Record<string, unknown>)["__rfModalStack"]).toEqual([

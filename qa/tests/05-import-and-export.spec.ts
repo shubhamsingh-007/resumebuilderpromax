@@ -50,8 +50,9 @@ test.describe("Group 5: Resume Import (PDF/DOCX) & Export (PDF/DOCX)", () => {
 
     await page.addInitScript(() => {
       const origCreateObjectURL = URL.createObjectURL.bind(URL);
-      (window as unknown as { __capturedBlobs?: Array<{ type: string; bytes: number[] }> }).__capturedBlobs =
-        [];
+      (
+        window as unknown as { __capturedBlobs?: Array<{ type: string; bytes: number[] }> }
+      ).__capturedBlobs = [];
       URL.createObjectURL = (obj: Blob | MediaSource) => {
         if (obj instanceof Blob) {
           obj.arrayBuffer().then((buf) => {
@@ -69,7 +70,10 @@ test.describe("Group 5: Resume Import (PDF/DOCX) & Export (PDF/DOCX)", () => {
     await pickFirstTemplate(page);
 
     // Populate a rich, verifiable resume
-    await page.getByText(/Your name/i).first().click();
+    await page
+      .getByText(/Your name/i)
+      .first()
+      .click();
     const inputs = page.locator("aside input[type='text']");
     await inputs.nth(0).fill("Vikram Nair");
     await inputs.nth(1).fill("Principal Systems Architect");
@@ -80,7 +84,11 @@ test.describe("Group 5: Resume Import (PDF/DOCX) & Export (PDF/DOCX)", () => {
 
     // Add Summary
     await page.getByRole("button", { name: /Add Content/i }).click();
-    await page.getByRole("dialog").getByRole("button", { name: /Summary/i }).first().click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: /Summary/i })
+      .first()
+      .click();
     const summaryBox = page.locator('[contenteditable="true"]').first();
     await summaryBox.click();
     await page.keyboard.type(
@@ -91,7 +99,10 @@ test.describe("Group 5: Resume Import (PDF/DOCX) & Export (PDF/DOCX)", () => {
 
     // Add Experience
     await page.getByRole("button", { name: /Add Content/i }).click();
-    await page.getByRole("dialog").getByRole("button", { name: /Professional Experience/i }).click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: /Professional Experience/i })
+      .click();
     await page.locator('input[type="text"]').first().fill("Staff Platform Engineer");
     await page.locator('input[type="text"]').nth(1).fill("FinScale Systems");
     const descBox = page.locator('[contenteditable="true"]').first();
@@ -161,9 +172,12 @@ test.describe("Group 5: Resume Import (PDF/DOCX) & Export (PDF/DOCX)", () => {
       await page.getByRole("button", { name: /Download resume/i }).click();
       await page.getByRole("button", { name: /Download as PDF/i }).click();
       await expect
-        .poll(() => page.evaluate(() => (window as unknown as { __printCalls?: number }).__printCalls), {
-          timeout: 5_000,
-        })
+        .poll(
+          () => page.evaluate(() => (window as unknown as { __printCalls?: number }).__printCalls),
+          {
+            timeout: 5_000,
+          },
+        )
         .toBe(1);
     } else {
       await page.getByTestId("download-pdf-primary").click();

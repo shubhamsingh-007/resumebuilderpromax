@@ -1187,7 +1187,6 @@ export function deepMergeResume(
   };
 }
 
-
 function getSectionIcon(type: string, className = "w-4 h-4") {
   return <DarkSectionIcon type={type} className={className} />;
 }
@@ -1793,8 +1792,12 @@ export function ResumePreview({
                 style={{
                   position: "absolute",
                   top: resolvedColors.config.borderSides.top ? `${resolvedColors.borderPx}px` : 0,
-                  right: resolvedColors.config.borderSides.right ? `${resolvedColors.borderPx}px` : 0,
-                  bottom: resolvedColors.config.borderSides.bottom ? `${resolvedColors.borderPx}px` : 0,
+                  right: resolvedColors.config.borderSides.right
+                    ? `${resolvedColors.borderPx}px`
+                    : 0,
+                  bottom: resolvedColors.config.borderSides.bottom
+                    ? `${resolvedColors.borderPx}px`
+                    : 0,
                   left: resolvedColors.config.borderSides.left ? `${resolvedColors.borderPx}px` : 0,
                   backgroundColor: resolvedColors.pageBgColor,
                 }}
@@ -1898,8 +1901,10 @@ export function ResumePreview({
     .filter((item) => item.value && item.value.trim() !== "");
 
   const activeContacts = [
-    ...(personal.contactOrder ||
-      (["email", "phone", "location", "linkedin", "website"] as ContactFieldKey[]))
+    ...(
+      personal.contactOrder ||
+      (["email", "phone", "location", "linkedin", "website"] as ContactFieldKey[])
+    )
       .map((key) => ({ key: key as string, ...contactMeta[key] }))
       .filter((item) => item.value && item.value.trim() !== ""),
     ...customContactItems,
@@ -3134,9 +3139,12 @@ export function ResumePreview({
   // STANDARD & TOP-BANNER TEMPLATES
   const headerCfg = normalizeHeaderConfig(c.header);
   const isSideHeader = layoutCfg.columns !== "one" && layoutCfg.headerPosition !== "top";
-  const headerBg = !isSideHeader && resolvedColors.hasHeaderBanner ? resolvedColors.headerBgColor : "transparent";
-  const headerBgImg = !isSideHeader && resolvedColors.hasHeaderBanner ? resolvedColors.headerBgImage : null;
-  const headerLightText = !isSideHeader && resolvedColors.hasHeaderBanner && resolvedColors.headerIsDark;
+  const headerBg =
+    !isSideHeader && resolvedColors.hasHeaderBanner ? resolvedColors.headerBgColor : "transparent";
+  const headerBgImg =
+    !isSideHeader && resolvedColors.hasHeaderBanner ? resolvedColors.headerBgImage : null;
+  const headerLightText =
+    !isSideHeader && resolvedColors.hasHeaderBanner && resolvedColors.headerIsDark;
   const photoPos = headerCfg.photoPos || "right";
 
   const photoEl = safePhoto ? (
@@ -3168,7 +3176,10 @@ export function ResumePreview({
         backgroundImage: !inColumn && headerBgImg ? `url("${headerBgImg}")` : undefined,
         backgroundSize: "cover",
         backgroundPosition: "center",
-        color: !inColumn && resolvedColors.hasHeaderBanner ? resolvedColors.headerTextColor : resolvedColors.bodyTextColor,
+        color:
+          !inColumn && resolvedColors.hasHeaderBanner
+            ? resolvedColors.headerTextColor
+            : resolvedColors.bodyTextColor,
         textAlign: headerCfg.alignment,
       }}
     >
@@ -3266,9 +3277,7 @@ export function ResumePreview({
                     : resolvedColors.headerIconColor;
                 const contactTextStyle: React.CSSProperties = {
                   ...(applyHeaderUnderline ? { textDecoration: "underline" } : {}),
-                  ...(applyHeaderBlue
-                    ? { color: headerLightText ? "#93C5FD" : "#2563EB" }
-                    : {}),
+                  ...(applyHeaderBlue ? { color: headerLightText ? "#93C5FD" : "#2563EB" } : {}),
                 };
 
                 const inner = (
@@ -3278,7 +3287,12 @@ export function ResumePreview({
                         icon={item.icon}
                         iconStyle={headerCfg.iconStyle}
                         accentColor={contactIconAccent}
-                        inverted={!inColumn && headerLightText && !resolvedColors.config.applyAccent.headerIcons && !applyHeaderBlue}
+                        inverted={
+                          !inColumn &&
+                          headerLightText &&
+                          !resolvedColors.config.applyAccent.headerIcons &&
+                          !applyHeaderBlue
+                        }
                       />
                     )}
                     <span style={contactTextStyle}>{item.value}</span>
@@ -3362,10 +3376,22 @@ export function ResumePreview({
         fontSize: `${basePt}pt`,
         lineHeight: c.spacing.lineHeight,
         color: resolvedColors.bodyTextColor,
-        paddingTop: isBorderAccent && resolvedColors.config.borderSides.top ? `${resolvedColors.borderPx}px` : 0,
-        paddingRight: isBorderAccent && resolvedColors.config.borderSides.right ? `${resolvedColors.borderPx}px` : 0,
-        paddingBottom: isBorderAccent && resolvedColors.config.borderSides.bottom ? `${resolvedColors.borderPx}px` : 0,
-        paddingLeft: isBorderAccent && resolvedColors.config.borderSides.left ? `${resolvedColors.borderPx}px` : 0,
+        paddingTop:
+          isBorderAccent && resolvedColors.config.borderSides.top
+            ? `${resolvedColors.borderPx}px`
+            : 0,
+        paddingRight:
+          isBorderAccent && resolvedColors.config.borderSides.right
+            ? `${resolvedColors.borderPx}px`
+            : 0,
+        paddingBottom:
+          isBorderAccent && resolvedColors.config.borderSides.bottom
+            ? `${resolvedColors.borderPx}px`
+            : 0,
+        paddingLeft:
+          isBorderAccent && resolvedColors.config.borderSides.left
+            ? `${resolvedColors.borderPx}px`
+            : 0,
         position: "relative",
       }}
     >
@@ -3444,7 +3470,9 @@ export function ResumePreview({
                 <span className="truncate">{footerLeftParts.join("  •  ")}</span>
                 {footerCfg.showPageNumbers && (
                   <span className="shrink-0">
-                    {pageCount > 1 ? `Page ${pageIndex + 1} / ${pageCount}` : `Page ${pageIndex + 1}`}
+                    {pageCount > 1
+                      ? `Page ${pageIndex + 1} / ${pageCount}`
+                      : `Page ${pageIndex + 1}`}
                   </span>
                 )}
               </footer>
@@ -5898,8 +5926,7 @@ function ResumeFlowStudio() {
                           <div className="space-y-3 pt-2">
                             {contactOrder.map((fieldKey) => {
                               const rawValue = activeResume.personal[fieldKey] || "";
-                              const isLinkField =
-                                fieldKey === "linkedin" || fieldKey === "website";
+                              const isLinkField = fieldKey === "linkedin" || fieldKey === "website";
                               const labelFieldKey =
                                 fieldKey === "linkedin"
                                   ? "linkedinLabel"
@@ -5907,7 +5934,8 @@ function ResumeFlowStudio() {
                                     ? "websiteLabel"
                                     : null;
                               const displayLabelValue =
-                                labelFieldKey && typeof activeResume.personal[labelFieldKey] === "string"
+                                labelFieldKey &&
+                                typeof activeResume.personal[labelFieldKey] === "string"
                                   ? activeResume.personal[labelFieldKey]
                                   : "";
                               const fieldError =
@@ -5924,9 +5952,7 @@ function ResumeFlowStudio() {
                                   value={rawValue}
                                   isLinkField={isLinkField}
                                   displayLabel={displayLabelValue}
-                                  onDisplayLabelChange={(
-                                    labelVal,
-                                  ) => {
+                                  onDisplayLabelChange={(labelVal) => {
                                     if (!labelFieldKey) return;
                                     updateActiveResume((r) => ({
                                       ...r,
@@ -5956,7 +5982,8 @@ function ResumeFlowStudio() {
                       <div>
                         <h3 className="text-xs font-bold text-[#18152B]">Additional Links</h3>
                         <p className="text-[11px] text-slate-500">
-                          Add short forms like GitHub, Portfolio, or Behance with their clickable URL.
+                          Add short forms like GitHub, Portfolio, or Behance with their clickable
+                          URL.
                         </p>
                       </div>
                       <button
@@ -5979,75 +6006,77 @@ function ResumeFlowStudio() {
                         <span>Add link</span>
                       </button>
                     </div>
-                    {normalizeCustomLinks(activeResume.personal.customLinks).map((linkItem, idx) => (
-                      <div
-                        key={linkItem.id}
-                        className="p-3 rounded-xl bg-[#F8F7FA] border border-[#ECE7E4] space-y-2"
-                      >
-                        <div className="flex items-center gap-2">
+                    {normalizeCustomLinks(activeResume.personal.customLinks).map(
+                      (linkItem, idx) => (
+                        <div
+                          key={linkItem.id}
+                          className="p-3 rounded-xl bg-[#F8F7FA] border border-[#ECE7E4] space-y-2"
+                        >
+                          <div className="flex items-center gap-2">
+                            <input
+                              type="text"
+                              aria-label={`Custom link ${idx + 1} short form`}
+                              value={linkItem.label}
+                              placeholder="Short form (e.g. GitHub, Portfolio)"
+                              onChange={(e) => {
+                                const nextLabel = e.target.value;
+                                updateActiveResume((r) => ({
+                                  ...r,
+                                  personal: {
+                                    ...r.personal,
+                                    customLinks: normalizeCustomLinks(r.personal.customLinks).map(
+                                      (item) =>
+                                        item.id === linkItem.id
+                                          ? { ...item, label: nextLabel }
+                                          : item,
+                                    ),
+                                  },
+                                }));
+                              }}
+                              className="flex-1 min-w-0 px-3 py-2 rounded-lg bg-white border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary"
+                            />
+                            <button
+                              type="button"
+                              aria-label={`Remove custom link ${idx + 1}`}
+                              onClick={() =>
+                                updateActiveResume((r) => ({
+                                  ...r,
+                                  personal: {
+                                    ...r.personal,
+                                    customLinks: normalizeCustomLinks(
+                                      r.personal.customLinks,
+                                    ).filter((item) => item.id !== linkItem.id),
+                                  },
+                                }))
+                              }
+                              className="p-2 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
                           <input
-                            type="text"
-                            aria-label={`Custom link ${idx + 1} short form`}
-                            value={linkItem.label}
-                            placeholder="Short form (e.g. GitHub, Portfolio)"
+                            type="url"
+                            aria-label={`Custom link ${idx + 1} URL`}
+                            value={linkItem.url}
+                            placeholder="https://github.com/your-username"
                             onChange={(e) => {
-                              const nextLabel = e.target.value;
+                              const nextUrl = e.target.value;
                               updateActiveResume((r) => ({
                                 ...r,
                                 personal: {
                                   ...r.personal,
                                   customLinks: normalizeCustomLinks(r.personal.customLinks).map(
                                     (item) =>
-                                      item.id === linkItem.id
-                                        ? { ...item, label: nextLabel }
-                                        : item,
+                                      item.id === linkItem.id ? { ...item, url: nextUrl } : item,
                                   ),
                                 },
                               }));
                             }}
-                            className="flex-1 min-w-0 px-3 py-2 rounded-lg bg-white border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary"
+                            className="w-full px-3 py-2 rounded-lg bg-white border border-slate-200 text-xs text-[#18152B] focus:outline-none focus:ring-2 focus:ring-brand-primary"
                           />
-                          <button
-                            type="button"
-                            aria-label={`Remove custom link ${idx + 1}`}
-                            onClick={() =>
-                              updateActiveResume((r) => ({
-                                ...r,
-                                personal: {
-                                  ...r.personal,
-                                  customLinks: normalizeCustomLinks(
-                                    r.personal.customLinks,
-                                  ).filter((item) => item.id !== linkItem.id),
-                                },
-                              }))
-                            }
-                            className="p-2 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
                         </div>
-                        <input
-                          type="url"
-                          aria-label={`Custom link ${idx + 1} URL`}
-                          value={linkItem.url}
-                          placeholder="https://github.com/your-username"
-                          onChange={(e) => {
-                            const nextUrl = e.target.value;
-                            updateActiveResume((r) => ({
-                              ...r,
-                              personal: {
-                                ...r.personal,
-                                customLinks: normalizeCustomLinks(r.personal.customLinks).map(
-                                  (item) =>
-                                    item.id === linkItem.id ? { ...item, url: nextUrl } : item,
-                                ),
-                              },
-                            }));
-                          }}
-                          className="w-full px-3 py-2 rounded-lg bg-white border border-slate-200 text-xs text-[#18152B] focus:outline-none focus:ring-2 focus:ring-brand-primary"
-                        />
-                      </div>
-                    ))}
+                      ),
+                    )}
                   </div>
                 </div>
               ) : (
@@ -6812,9 +6841,7 @@ function ResumeFlowStudio() {
                       onPatchLinks={(patch) => patchCustomize("links", patch)}
                       onPatchEntries={(patch) => patchCustomize("entries", patch)}
                       onPatchHeadings={(patch) => patchCustomize("headings", patch)}
-                      onPatchDateFormat={(dateFormat) =>
-                        patchCustomize("document", { dateFormat })
-                      }
+                      onPatchDateFormat={(dateFormat) => patchCustomize("document", { dateFormat })}
                       onPatchBulletStyle={(bulletStyle) =>
                         patchCustomize("sections", { bulletStyle })
                       }
@@ -7130,9 +7157,7 @@ function ResumeFlowStudio() {
                   entries={normalizeEntryLayoutConfig(c.entries)}
                   hasNarrowColumn={hasNarrowResumeColumn(normalizeLayoutConfig(c.layout))}
                   onPatchEntries={(patch) => patchCustomize("entries", patch)}
-                  onSyncBulletStyle={(glyph) =>
-                    patchCustomize("sections", { bulletStyle: glyph })
-                  }
+                  onSyncBulletStyle={(glyph) => patchCustomize("sections", { bulletStyle: glyph })}
                   onJumpToColumnWidth={() => scrollToCustomize("layout")}
                 />
 
@@ -7207,10 +7232,10 @@ function ResumeFlowStudio() {
                   links={c.links}
                   hasWebsite={Boolean(
                     activeResume.personal.website?.trim() ||
-                      activeResume.personal.websiteLabel?.trim() ||
-                      normalizeCustomLinks(activeResume.personal.customLinks).some(
-                        (item) => item.url.trim() || item.label.trim(),
-                      ),
+                    activeResume.personal.websiteLabel?.trim() ||
+                    normalizeCustomLinks(activeResume.personal.customLinks).some(
+                      (item) => item.url.trim() || item.label.trim(),
+                    ),
                   )}
                   onPatchLinks={(patch) => patchCustomize("links", patch)}
                 />
@@ -7507,7 +7532,9 @@ function ResumeFlowStudio() {
                                         key={i}
                                         className="text-xs text-slate-700 bg-[#F8F7FA] p-2.5 rounded-xl border border-slate-100 flex items-start gap-2"
                                       >
-                                        <span className="font-bold text-brand-primary">{i + 1}.</span>
+                                        <span className="font-bold text-brand-primary">
+                                          {i + 1}.
+                                        </span>
                                         <span>{rec}</span>
                                       </li>
                                     ))}

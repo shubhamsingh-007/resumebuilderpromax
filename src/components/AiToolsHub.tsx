@@ -111,7 +111,9 @@ export function AiToolsHub({ badges, onSelectTool, locked = false }: AiToolsHubP
                 <div className="flex items-center gap-2">
                   <span
                     className={`w-7 h-7 rounded-xl flex items-center justify-center shrink-0 ${
-                      locked ? "bg-slate-100 text-slate-600" : "bg-brand-selected-bg text-brand-primary"
+                      locked
+                        ? "bg-slate-100 text-slate-600"
+                        : "bg-brand-selected-bg text-brand-primary"
                     }`}
                   >
                     <Icon className="w-3.5 h-3.5" />

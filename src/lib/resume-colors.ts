@@ -704,8 +704,7 @@ export function resolveResumeColors(
   const accentColor = rawBodyAccent;
 
   // 2. Resolve header banner
-  const hasHeaderBanner =
-    cfg.applyTo === "header" || isTemplateDarkBanner || isTemplateSoftBanner;
+  const hasHeaderBanner = cfg.applyTo === "header" || isTemplateDarkBanner || isTemplateSoftBanner;
 
   let headerBgColor = "transparent";
   let headerBgImage: string | null = null;
@@ -753,7 +752,8 @@ export function resolveResumeColors(
   // 4. Resolve the 10 granular Apply Accent Color targets
   const aa = cfg.applyAccent;
   const bodyHeadingNeutral = isMulti && isColorDark(pageBgColor) ? "#FFFFFF" : neutralText;
-  const bodyLineNeutral = isMulti && isColorDark(pageBgColor) ? "rgba(255,255,255,0.35)" : "#CBD5E1";
+  const bodyLineNeutral =
+    isMulti && isColorDark(pageBgColor) ? "rgba(255,255,255,0.35)" : "#CBD5E1";
 
   const nameColor = aa.name
     ? hasHeaderBanner
@@ -851,7 +851,8 @@ export async function extractSuggestedColorsFromImage(dataUrl: string): Promise<
           const r = Math.min(255, Math.round((data[i] ?? 0) / 24) * 24);
           const g = Math.min(255, Math.round((data[i + 1] ?? 0) / 24) * 24);
           const b = Math.min(255, Math.round((data[i + 2] ?? 0) / 24) * 24);
-          const hex = `#${r.toString(16).padStart(2, "0")}${g.toString(16).padStart(2, "0")}${b.toString(16).padStart(2, "0")}`.toUpperCase();
+          const hex =
+            `#${r.toString(16).padStart(2, "0")}${g.toString(16).padStart(2, "0")}${b.toString(16).padStart(2, "0")}`.toUpperCase();
           buckets.set(hex, (buckets.get(hex) || 0) + 1);
         }
         const sorted = [...buckets.entries()]

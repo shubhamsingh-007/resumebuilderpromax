@@ -5,9 +5,7 @@
   "auth": {
     "type": "oauth",
     "issuer": "https://akiwsbnmokxrowehspyu.supabase.co/auth/v1",
-    "accepted_audiences": [
-      "authenticated"
-    ]
+    "accepted_audiences": ["authenticated"]
   },
   "mcp": {
     "server": {
@@ -53,9 +51,7 @@
               "description": "Resume id, as returned by list_resumes."
             }
           },
-          "required": [
-            "id"
-          ],
+          "required": ["id"],
           "additionalProperties": false
         },
         "outputSchema": null
@@ -102,9 +98,7 @@
               "description": "Job id, as returned by list_jobs."
             }
           },
-          "required": [
-            "id"
-          ],
+          "required": ["id"],
           "additionalProperties": false
         },
         "outputSchema": null

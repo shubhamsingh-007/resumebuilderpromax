@@ -1,7 +1,4 @@
-import {
-  hasSectionControls,
-  type SectionOptions,
-} from "@/lib/resume-section-options";
+import { hasSectionControls, type SectionOptions } from "@/lib/resume-section-options";
 
 export type SectionFormat = NonNullable<SectionOptions["format"]>;
 

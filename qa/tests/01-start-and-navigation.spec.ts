@@ -29,8 +29,12 @@ test.describe("Group 1: Start Screen, Template Gallery, Navigation & 404", () =>
       await btn.click();
       await expect(btn).toHaveAttribute("aria-pressed", "true");
       const filteredCount = await templateBtns.count();
-      expect(filteredCount, `Category ${category} should show at least 1 template`).toBeGreaterThan(0);
-      expect(filteredCount, `Category ${category} should filter subset of 12`).toBeLessThan(allCount);
+      expect(filteredCount, `Category ${category} should show at least 1 template`).toBeGreaterThan(
+        0,
+      );
+      expect(filteredCount, `Category ${category} should filter subset of 12`).toBeLessThan(
+        allCount,
+      );
     }
 
     // Back to All Templates
@@ -99,7 +103,10 @@ test.describe("Group 1: Start Screen, Template Gallery, Navigation & 404", () =>
     await expect(page).toHaveURL(/\/jobs$/);
 
     // Navigate back via sidebar Resume link
-    await page.getByRole("link", { name: /^Resume$/i }).first().click();
+    await page
+      .getByRole("link", { name: /^Resume$/i })
+      .first()
+      .click();
     await expect(page).toHaveURL(/\/$/);
 
     expect(telemetry.pageErrors).toEqual([]);

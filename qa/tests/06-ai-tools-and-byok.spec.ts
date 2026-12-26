@@ -21,7 +21,10 @@ test.describe("Group 6: AI Tools Hub & BYOK Settings (Mocked)", () => {
     await openFreshHome(page, true);
     await pickFirstTemplate(page);
 
-    await page.getByRole("button", { name: /AI Tools/i }).first().click();
+    await page
+      .getByRole("button", { name: /AI Tools/i })
+      .first()
+      .click();
 
     // Unconfigured gate: banner visible, all 5 cards disabled
     await expect(page.getByTestId("byok-connect-banner")).toBeVisible();
@@ -71,7 +74,10 @@ test.describe("Group 6: AI Tools Hub & BYOK Settings (Mocked)", () => {
 
     // Add a quick Experience entry so Bullet Polisher has something to polish
     await page.getByRole("button", { name: /Add Content/i }).click();
-    await page.getByRole("dialog").getByRole("button", { name: /Professional Experience/i }).click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: /Professional Experience/i })
+      .click();
     await page.locator('input[type="text"]').first().fill("Product Manager");
     await page.locator('input[type="text"]').nth(1).fill("CloudCo");
     const descBox = page.locator('[contenteditable="true"]').first();
@@ -80,7 +86,10 @@ test.describe("Group 6: AI Tools Hub & BYOK Settings (Mocked)", () => {
     await page.getByRole("button", { name: /^Done$/i }).click();
     await page.getByRole("button", { name: /^Done$/i }).click();
 
-    await page.getByRole("button", { name: /AI Tools/i }).first().click();
+    await page
+      .getByRole("button", { name: /AI Tools/i })
+      .first()
+      .click();
     await page.getByTestId("byok-connect-toggle").click();
 
     let mockMode: "500" | "ok" = "ok";
@@ -249,7 +258,10 @@ test.describe("Group 6: AI Tools Hub & BYOK Settings (Mocked)", () => {
     await page.getByTestId("ai-hub-card-summary").click();
     await page.getByRole("button", { name: /Generate 3 Variations/i }).click();
     await expect(page.getByText(/32% YoY growth/i)).toBeVisible({ timeout: 10_000 });
-    await page.getByRole("button", { name: /Apply Summary/i }).first().click();
+    await page
+      .getByRole("button", { name: /Apply Summary/i })
+      .first()
+      .click();
     await expect(page.getByRole("status")).toContainText(/Summary updated/i);
     await page.getByTestId("ai-back-to-hub").click();
 

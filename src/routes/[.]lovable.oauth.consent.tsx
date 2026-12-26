@@ -35,7 +35,10 @@ export const Route = createFileRoute("/.lovable/oauth/consent")({
   head: () => ({
     meta: [
       { title: "Connect an assistant — Resume Typeset" },
-      { name: "description", content: "Approve or cancel an assistant's request to use your account." },
+      {
+        name: "description",
+        content: "Approve or cancel an assistant's request to use your account.",
+      },
       { name: "robots", content: "noindex" },
     ],
   }),

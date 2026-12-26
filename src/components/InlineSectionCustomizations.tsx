@@ -220,9 +220,7 @@ export function InlineSectionCustomizations({
                     key={card.id}
                     scope={card.scope}
                     entries={normalizeEntryLayoutConfig(customize.entries)}
-                    hasNarrowColumn={hasNarrowResumeColumn(
-                      normalizeLayoutConfig(customize.layout),
-                    )}
+                    hasNarrowColumn={hasNarrowResumeColumn(normalizeLayoutConfig(customize.layout))}
                     onPatchEntries={onPatchEntries}
                     onSyncBulletStyle={onPatchBulletStyle}
                     onJumpToColumnWidth={() => onOpenCustomizeAnchor("layout")}

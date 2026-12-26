@@ -28,7 +28,10 @@ test.describe("Group 3: Content Editor, Sections, Rich Text, Photo & Edge Inputs
     });
 
     // Open Personal Details editor
-    await page.getByText(/Your name/i).first().click();
+    await page
+      .getByText(/Your name/i)
+      .first()
+      .click();
     await expect(page.getByRole("heading", { name: /Edit Personal Details/i })).toBeVisible();
 
     const textInputs = page.locator("aside input[type='text']");
@@ -80,7 +83,10 @@ test.describe("Group 3: Content Editor, Sections, Rich Text, Photo & Edge Inputs
     await expect(page.getByText(/Priya Sharma/i).first()).toBeVisible({ timeout: 10_000 });
 
     // Remove photo
-    await page.getByText(/Priya Sharma/i).first().click();
+    await page
+      .getByText(/Priya Sharma/i)
+      .first()
+      .click();
     await page.getByRole("button", { name: /^Remove$/i }).click();
     await expect(page.getByRole("button", { name: /^Remove$/i })).toBeHidden();
     await page.getByRole("button", { name: /^Done$/i }).click();
@@ -107,7 +113,10 @@ test.describe("Group 3: Content Editor, Sections, Rich Text, Photo & Edge Inputs
     await expect(dialog.getByText("Summary", { exact: true })).toBeVisible();
 
     // Add Summary section
-    await dialog.getByRole("button", { name: /Summary/i }).first().click();
+    await dialog
+      .getByRole("button", { name: /Summary/i })
+      .first()
+      .click();
     await expect(dialog).toBeHidden();
     const summaryEditor = page.locator('[contenteditable="true"]').first();
     await expect(summaryEditor).toBeVisible();
@@ -119,11 +128,24 @@ test.describe("Group 3: Content Editor, Sections, Rich Text, Photo & Edge Inputs
 
     // Add Professional Experience section
     await page.getByRole("button", { name: /Add Content/i }).click();
-    await page.getByRole("dialog").getByRole("button", { name: /Professional Experience/i }).click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: /Professional Experience/i })
+      .click();
 
     // Fill Entry 1
-    await page.locator('input[placeholder*="Job Title"], input[placeholder*="Role"], input[placeholder*="Manager"], input[placeholder*="Analyst"], input[placeholder*="Engineer"]').first().fill("Lead Product Analyst");
-    await page.locator('input[placeholder*="Company"], input[placeholder*="Employer"], input[placeholder*="Google"], input[placeholder*="Acme"]').first().fill("Acme Corp");
+    await page
+      .locator(
+        'input[placeholder*="Job Title"], input[placeholder*="Role"], input[placeholder*="Manager"], input[placeholder*="Analyst"], input[placeholder*="Engineer"]',
+      )
+      .first()
+      .fill("Lead Product Analyst");
+    await page
+      .locator(
+        'input[placeholder*="Company"], input[placeholder*="Employer"], input[placeholder*="Google"], input[placeholder*="Acme"]',
+      )
+      .first()
+      .fill("Acme Corp");
 
     // Enter very long multi-bullet description to verify multi-page pagination
     const longBullets = Array.from(

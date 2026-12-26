@@ -50,17 +50,22 @@ test.describe("Group 9: Mobile UX, Accessibility, Broken Links & Performance Aud
     await assertNoHorizontalOverflow(page, "contentEditor");
 
     // 3. Customize View
-    await page.getByRole("button", { name: /^Customize$/i }).first().click();
+    await page
+      .getByRole("button", { name: /^Customize$/i })
+      .first()
+      .click();
     await expect(page.getByRole("heading", { name: /Document Settings/i })).toBeVisible();
     (report.a11yByView as Record<string, string[]>)["customize"] =
       await collectBasicA11yIssues(page);
     await assertNoHorizontalOverflow(page, "customize");
 
     // 4. AI Tools View
-    await page.getByRole("button", { name: /AI Tools/i }).first().click();
+    await page
+      .getByRole("button", { name: /AI Tools/i })
+      .first()
+      .click();
     await expect(page.getByTestId("byok-connect-banner")).toBeVisible();
-    (report.a11yByView as Record<string, string[]>)["aiTools"] =
-      await collectBasicA11yIssues(page);
+    (report.a11yByView as Record<string, string[]>)["aiTools"] = await collectBasicA11yIssues(page);
     await assertNoHorizontalOverflow(page, "aiTools");
 
     // 5. Overview View

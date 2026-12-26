@@ -58,11 +58,16 @@ export function normalizeLinksConfig(raw: unknown): ResumeLinksConfig {
     obj.headerApply && typeof obj.headerApply === "object" ? obj.headerApply : {};
 
   return {
-    clickable: obj.clickable !== undefined ? Boolean(obj.clickable) : DEFAULT_LINKS_CONFIG.clickable,
-    hideHttps: obj.hideHttps !== undefined ? Boolean(obj.hideHttps) : DEFAULT_LINKS_CONFIG.hideHttps,
-    showIcons: obj.showIcons !== undefined ? Boolean(obj.showIcons) : DEFAULT_LINKS_CONFIG.showIcons,
-    underline: obj.underline !== undefined ? Boolean(obj.underline) : DEFAULT_LINKS_CONFIG.underline,
-    blueColor: obj.blueColor !== undefined ? Boolean(obj.blueColor) : DEFAULT_LINKS_CONFIG.blueColor,
+    clickable:
+      obj.clickable !== undefined ? Boolean(obj.clickable) : DEFAULT_LINKS_CONFIG.clickable,
+    hideHttps:
+      obj.hideHttps !== undefined ? Boolean(obj.hideHttps) : DEFAULT_LINKS_CONFIG.hideHttps,
+    showIcons:
+      obj.showIcons !== undefined ? Boolean(obj.showIcons) : DEFAULT_LINKS_CONFIG.showIcons,
+    underline:
+      obj.underline !== undefined ? Boolean(obj.underline) : DEFAULT_LINKS_CONFIG.underline,
+    blueColor:
+      obj.blueColor !== undefined ? Boolean(obj.blueColor) : DEFAULT_LINKS_CONFIG.blueColor,
     linkIcon: obj.linkIcon !== undefined ? Boolean(obj.linkIcon) : DEFAULT_LINKS_CONFIG.linkIcon,
     headerApply: {
       email:

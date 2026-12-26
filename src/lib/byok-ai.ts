@@ -14,12 +14,7 @@ import {
 import { isLikelyFreeTierProvider, trackEvent } from "@/lib/telemetry";
 
 export type ByokProvider =
-  | "gemini"
-  | "openai"
-  | "anthropic"
-  | "openrouter"
-  | "cloudflare"
-  | "custom";
+  "gemini" | "openai" | "anthropic" | "openrouter" | "cloudflare" | "custom";
 
 export interface ByokEndpointConfig {
   provider: ByokProvider;
@@ -175,8 +170,7 @@ export function getByokProviders(): ProviderPreset[] {
 }
 
 export function getProviderPreset(provider: ByokProvider): ProviderPreset {
-  const meta =
-    PROVIDER_STATIC_META.find((p) => p.id === provider) ?? PROVIDER_STATIC_META[0]!;
+  const meta = PROVIDER_STATIC_META.find((p) => p.id === provider) ?? PROVIDER_STATIC_META[0]!;
   return buildProviderPreset(meta, getActiveModelCatalog());
 }
 
@@ -813,8 +807,7 @@ export async function callByokAI({
     // Path A: Self-healing 404 / retired model recovery on the same key
     if (isDeprecatedError && config.provider !== "custom") {
       const migrated = migrateDeprecatedModel(config.provider, primaryModel);
-      const replacementModel =
-        migrated !== primaryModel ? migrated : primaryPreset.defaultModel;
+      const replacementModel = migrated !== primaryModel ? migrated : primaryPreset.defaultModel;
 
       if (replacementModel && replacementModel !== primaryModel) {
         try {
