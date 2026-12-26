@@ -124,6 +124,7 @@ export interface TelemetryDashboardData {
 
 export const VISITOR_ID_STORAGE_KEY = "resumeflow_visitor_id_v1";
 export const SESSION_ID_STORAGE_KEY = "resumeflow_session_id_v1";
+export const TELEMETRY_OPT_OUT_KEY = "resumeflow_telemetry_opt_out_v1";
 const SESSION_STARTED_STORAGE_KEY = "resumeflow_session_started_v1";
 const SESSION_ACTIVE_SECONDS_KEY = "resumeflow_session_active_sec_v1";
 const SESSION_DEDUPE_STORAGE_KEY = "resumeflow_session_dedupe_v1";
@@ -139,6 +140,35 @@ let eventQueue: TelemetryEventRow[] = [];
 let flushTimer: ReturnType<typeof setTimeout> | null = null;
 let signedInState = false;
 let adminCheckCache: { userId: string; isAdmin: boolean } | null = null;
+
+export function isTelemetryOptedOut(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return window.localStorage.getItem(TELEMETRY_OPT_OUT_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function setTelemetryOptOut(optOut: boolean): void {
+  if (typeof window === "undefined") return;
+  try {
+    if (optOut) {
+      window.localStorage.setItem(TELEMETRY_OPT_OUT_KEY, "1");
+      window.localStorage.removeItem(VISITOR_ID_STORAGE_KEY);
+      window.sessionStorage.removeItem(SESSION_ID_STORAGE_KEY);
+      eventQueue = [];
+      if (flushTimer) {
+        clearTimeout(flushTimer);
+        flushTimer = null;
+      }
+    } else {
+      window.localStorage.removeItem(TELEMETRY_OPT_OUT_KEY);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
 
 function generateRandomId(prefix: string): string {
   try {
@@ -284,6 +314,10 @@ export async function flushTelemetryQueue(keepalive = false): Promise<void> {
     clearTimeout(flushTimer);
     flushTimer = null;
   }
+  if (isTelemetryOptedOut()) {
+    eventQueue = [];
+    return;
+  }
   if (eventQueue.length === 0) return;
 
   const batch = eventQueue.splice(0, eventQueue.length);
@@ -329,7 +363,7 @@ export function trackEvent(
   props?: TelemetryProps,
   options?: { activeSeconds?: number; immediate?: boolean; keepalive?: boolean },
 ): void {
-  if (typeof window === "undefined") return;
+  if (typeof window === "undefined" || isTelemetryOptedOut()) return;
   const route = getNormalizedRoute();
   // Do not inflate product visitor metrics when the founder views the admin dashboard
   if (route.startsWith("/admin")) return;

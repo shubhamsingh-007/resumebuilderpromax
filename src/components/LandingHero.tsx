@@ -20,6 +20,7 @@ import {
 
 import BrandMark from "@/components/BrandMark";
 import { ScaledPage, type StartTemplate } from "@/components/ResumeStart";
+import { isTelemetryOptedOut, setTelemetryOptOut } from "@/lib/telemetry";
 
 interface LandingHeroProps<T extends StartTemplate> {
   templates: T[];
@@ -116,35 +117,42 @@ const FAQS = [
 
 type FooterInfoModal = "privacy" | "terms" | "contact" | null;
 
+const GITHUB_REPO_URL = "https://github.com/shubhamsingh-007/resumebuilderpromax";
+
 const FOOTER_INFO_CONTENT: Record<
   Exclude<FooterInfoModal, null>,
-  { title: string; badge: string; paragraphs: string[] }
+  { title: string; badge: string; paragraphs: string[]; showGitHubLink?: boolean }
 > = {
   privacy: {
     title: "Privacy Policy",
-    badge: "Coming soon · India DPDP Act ready",
+    badge: "Open-Source · Local-First",
     paragraphs: [
-      "A full Privacy Policy tailored for India's Digital Personal Data Protection (DPDP) Act is being finalized before public launch.",
-      "Today: guest resumes stay in your browser's local storage; signed-in resumes and Job Tracker records are stored privately in Supabase with Row-Level Security; and your BYOK AI API key never leaves your browser except to call the AI provider you selected.",
-      "No advertising trackers or third-party analytics cookies are used.",
+      "Resume Typeset is an open-source hobby project designed to keep your data under your control.",
+      "Guest resumes are stored only in your browser's local storage. If you choose to create an account, your resumes and Job Tracker records sync privately to Supabase with Row-Level Security so only your account can access them.",
+      "Bring-Your-Own-Key (BYOK) AI keys are stored only in your browser and sent directly to the AI provider you select—never to our servers.",
+      "First-party analytics: we record anonymous usage counts (page route, device type, export/feature counts) using a random browser ID (resumeflow_visitor_id_v1). We never collect resume text, email addresses, or ad-tracking cookies, and you can opt out below at any time.",
+      "Data deletion: guests can clear browser storage anytime; signed-in users can delete their account and cloud data directly in Account Settings.",
     ],
+    showGitHubLink: true,
   },
   terms: {
     title: "Terms of Service",
-    badge: "Coming soon",
+    badge: "Open-Source Hobby Project",
     paragraphs: [
-      "Formal Terms of Service are being finalized ahead of public launch.",
-      "By using Resume Typeset, you remain the owner of your resume content and job application records. AI suggestions and ATS scores are assistive tools and do not guarantee hiring outcomes.",
-      "Please ensure you have permission before storing third-party recruiter contact details or uploading files.",
+      "Resume Typeset is a free, open-source project provided 'as is' without warranties of any kind.",
+      "You retain 100% ownership of your resume content, uploaded files, and Job Tracker records.",
+      "AI suggestions, bullet rewrites, and ATS keyword checks are assistive tools—always review outputs for accuracy before applying. They do not guarantee interviews or hiring outcomes.",
+      "Please only upload or store third-party contact details (such as recruiter info) that you have permission to keep.",
     ],
   },
   contact: {
     title: "Contact & Feedback",
-    badge: "Resume Typeset",
+    badge: "Open Source on GitHub",
     paragraphs: [
-      "Have a template request, bug report, or feedback on the resume builder or Job Tracker?",
-      "Dedicated support and feedback channels will be published here shortly. In the meantime, you can share feedback directly with the project owner via the repository.",
+      "Resume Typeset is maintained as an open-source hobby project.",
+      "Have a bug report, template idea, or privacy question? Open an issue on the public GitHub repository.",
     ],
+    showGitHubLink: true,
   },
 };
 
@@ -164,6 +172,7 @@ export function LandingHero<T extends StartTemplate>({
   const showcaseTemplates = templates.slice(0, 6);
   const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
   const [footerModal, setFooterModal] = useState<FooterInfoModal>(null);
+  const [analyticsOptOut, setAnalyticsOptOut] = useState<boolean>(() => isTelemetryOptedOut());
 
   return (
     <div
@@ -384,7 +393,7 @@ export function LandingHero<T extends StartTemplate>({
                 onClick={onBrowseTemplates}
                 className="h-10 px-4 rounded-xl border border-slate-200 bg-white hover:bg-[#F3F2F7] text-sm font-semibold text-[#18152B] inline-flex items-center gap-1.5 self-start sm:self-auto shadow-xs transition-colors cursor-pointer shrink-0"
               >
-                <span>Browse all {templates.length} templates</span>
+                <span>Browse all {templates.length > 0 ? templates.length : 12} templates</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
             </div>
@@ -797,10 +806,48 @@ export function LandingHero<T extends StartTemplate>({
               </button>
             </div>
 
-            <div className="space-y-2.5 text-xs sm:text-sm leading-relaxed text-[#4A4658]">
+            <div className="space-y-2.5 text-xs sm:text-sm leading-relaxed text-[#4A4658] max-h-[55vh] overflow-y-auto pr-1">
               {FOOTER_INFO_CONTENT[footerModal].paragraphs.map((p) => (
                 <p key={p}>{p}</p>
               ))}
+
+              {footerModal === "privacy" && (
+                <label className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-[#ECE7E4] bg-[#FBF8F6] px-3.5 py-2.5 cursor-pointer">
+                  <div>
+                    <div className="text-xs font-bold text-[#18152B]">
+                      Opt out of anonymous analytics
+                    </div>
+                    <div className="text-[11px] text-[#4A4658]">
+                      Stops all first-party event logging and clears your browser visitor ID.
+                    </div>
+                  </div>
+                  <input
+                    type="checkbox"
+                    data-testid="telemetry-opt-out-toggle"
+                    checked={analyticsOptOut}
+                    onChange={(e) => {
+                      const next = e.target.checked;
+                      setAnalyticsOptOut(next);
+                      setTelemetryOptOut(next);
+                    }}
+                    className="h-4 w-4 accent-brand-primary cursor-pointer shrink-0"
+                  />
+                </label>
+              )}
+
+              {FOOTER_INFO_CONTENT[footerModal].showGitHubLink && (
+                <div className="pt-1">
+                  <a
+                    href={`${GITHUB_REPO_URL}/issues`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 text-xs font-bold text-brand-primary hover:underline"
+                  >
+                    <span>Open an issue on GitHub</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </a>
+                </div>
+              )}
             </div>
 
             <div className="pt-1 flex justify-end">
