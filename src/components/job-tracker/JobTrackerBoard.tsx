@@ -545,16 +545,18 @@ export function JobTrackerBoard() {
     [showToast],
   );
 
+  const userId = user?.id ?? null;
+
   useEffect(() => {
-    if (authReady && user) {
-      if (!isDevTestUserId(user.id)) {
+    if (authReady && userId) {
+      if (!isDevTestUserId(userId)) {
         setStages([]);
         setJobs([]);
         setAddDefaultStageId("");
         setBulkMoveStageId("");
       }
       void loadBoard();
-    } else if (authReady && !user) {
+    } else if (authReady && !userId) {
       setStages(GUEST_PREVIEW_STAGES);
       setJobs(GUEST_PREVIEW_JOBS);
       setResumes([]);
@@ -562,7 +564,7 @@ export function JobTrackerBoard() {
       setBulkMoveStageId(GUEST_PREVIEW_STAGES[0]?.id ?? "");
       setLoading(false);
     }
-  }, [authReady, user, loadBoard]);
+  }, [authReady, userId, loadBoard]);
 
   // Keep display name in sync with profiles table for signed-in Supabase users
   useEffect(() => {

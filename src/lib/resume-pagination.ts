@@ -55,11 +55,14 @@ export function paginate(root: HTMLElement, g: PageGeometry): number {
   });
 
   const rootRect = root.getBoundingClientRect();
+  if (rootRect.width <= 0) return 1;
   // The sheet is drawn zoomed; its own CSS width is the unzoomed one.
-  const scale = rootRect.width / (parseFloat(getComputedStyle(root).width) || rootRect.width) || 1;
+  const cssWidth = parseFloat(getComputedStyle(root).width) || rootRect.width;
+  const scale = cssWidth > 0 ? rootRect.width / cssWidth : 1;
   const measure = (el: HTMLElement) => {
+    const rootTop = root.getBoundingClientRect().top;
     const r = el.getBoundingClientRect();
-    return { top: (r.top - rootRect.top) / scale, bottom: (r.bottom - rootRect.top) / scale };
+    return { top: (r.top - rootTop) / scale, bottom: (r.bottom - rootTop) / scale };
   };
 
   const units = Array.from(root.querySelectorAll<HTMLElement>("[data-pb]"));
@@ -121,52 +124,101 @@ export function paginate(root: HTMLElement, g: PageGeometry): number {
  * Pass the rendered content object (e.g. `resume`) as `layoutKey` so unrelated parent re-renders
  * don't re-run full DOM pagination on every render.
  */
+const RESIZE_DEBOUNCE_MS = 80;
+
 export function usePagedLayout(
   ref: RefObject<HTMLElement | null>,
   geometry: PageGeometry,
   layoutKey?: unknown,
+  zoom?: number,
 ): number {
   const [pages, setPages] = useState(1);
+  const isPaginatingRef = useRef(false);
   const run = () => {
     const root = ref.current;
     if (!root) return;
-    const next = paginate(root, geometry);
-    setPages((current) => (current === next ? current : next));
+    isPaginatingRef.current = true;
+    try {
+      const next = paginate(root, geometry);
+      setPages((current) => (current === next ? current : next));
+    } finally {
+      isPaginatingRef.current = false;
+    }
   };
   const runRef = useRef(run);
   runRef.current = run;
 
+  const rafIdRef = useRef<number | null>(null);
+  const scheduleRun = useRef(() => {
+    if (typeof window === "undefined" || typeof window.requestAnimationFrame !== "function") {
+      runRef.current();
+      return;
+    }
+    if (rafIdRef.current !== null) {
+      window.cancelAnimationFrame(rafIdRef.current);
+    }
+    rafIdRef.current = window.requestAnimationFrame(() => {
+      rafIdRef.current = null;
+      runRef.current();
+    });
+  }).current;
+
   const { pageHeight, gap, marginTop, marginBottom } = geometry;
 
   useLayoutEffect(() => {
-    runRef.current();
-  }, [pageHeight, gap, marginTop, marginBottom, layoutKey]);
+    scheduleRun();
+    return () => {
+      if (rafIdRef.current !== null && typeof window !== "undefined") {
+        window.cancelAnimationFrame(rafIdRef.current);
+        rafIdRef.current = null;
+      }
+    };
+  }, [pageHeight, gap, marginTop, marginBottom, layoutKey, zoom, scheduleRun]);
 
-  // Fonts and images change block sizes without a render, so watch the blocks themselves.
+  // Fonts and images change block sizes without a render, so watch the sheet and its blocks.
   const observerRef = useRef<ResizeObserver | null>(null);
   const observedRef = useRef(new WeakSet<Element>());
   useEffect(() => {
-    const observer = new ResizeObserver(() => runRef.current());
+    let resizeTimer: ReturnType<typeof setTimeout> | null = null;
+    const debouncedSchedule = () => {
+      if (isPaginatingRef.current) return;
+      if (resizeTimer !== null) clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => {
+        resizeTimer = null;
+        scheduleRun();
+      }, RESIZE_DEBOUNCE_MS);
+    };
+    const observer = new ResizeObserver(debouncedSchedule);
     observerRef.current = observer;
     observedRef.current = new WeakSet<Element>();
-    const rerun = () => runRef.current();
+    const rerun = () => scheduleRun();
     document.fonts?.addEventListener("loadingdone", rerun);
     return () => {
+      if (resizeTimer !== null) clearTimeout(resizeTimer);
+      if (rafIdRef.current !== null && typeof window !== "undefined") {
+        window.cancelAnimationFrame(rafIdRef.current);
+        rafIdRef.current = null;
+      }
       observer.disconnect();
       observerRef.current = null;
       document.fonts?.removeEventListener("loadingdone", rerun);
     };
-  }, []);
+  }, [scheduleRun]);
 
   useEffect(() => {
     const observer = observerRef.current;
-    if (!observer) return;
-    ref.current?.querySelectorAll("[data-pb]").forEach((el) => {
+    const root = ref.current;
+    if (!observer || !root) return;
+    if (!observedRef.current.has(root)) {
+      observedRef.current.add(root);
+      observer.observe(root);
+    }
+    root.querySelectorAll("[data-pb]").forEach((el) => {
       if (observedRef.current.has(el)) return;
       observedRef.current.add(el);
       observer.observe(el);
     });
-  }, [ref, pageHeight, gap, marginTop, marginBottom, layoutKey]);
+  }, [ref, pageHeight, gap, marginTop, marginBottom, layoutKey, zoom]);
 
   return pages;
 }

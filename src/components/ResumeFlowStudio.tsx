@@ -1738,6 +1738,7 @@ export function ResumePreview({
       marginBottom: Math.max(hasFooter ? 14 : 6, c.spacing.marginY) * MM_TO_PX,
     },
     resume,
+    zoom,
   );
   useEffect(() => {
     onPageCountChange?.(pageCount);
@@ -3019,7 +3020,7 @@ export function ResumePreview({
         <div
           id={printable ? "resume-print-area" : undefined}
           ref={sheetRef}
-          className="transition-all duration-150 origin-top"
+          className="origin-top"
           style={{
             ...sheetStyle,
             width: pageW,
@@ -3102,7 +3103,7 @@ export function ResumePreview({
       <div
         id={printable ? "resume-print-area" : undefined}
         ref={sheetRef}
-        className="transition-all duration-150 origin-top flex"
+        className="origin-top flex"
         style={{
           ...sheetStyle,
           width: pageW,
@@ -3352,7 +3353,7 @@ export function ResumePreview({
     <div
       id={printable ? "resume-print-area" : undefined}
       ref={sheetRef}
-      className="transition-all duration-150 origin-top"
+      className="origin-top"
       style={{
         ...sheetStyle,
         width: pageW,
@@ -3667,22 +3668,46 @@ function ResumeFlowStudio() {
 
   const storageWarnedRef = useRef(false);
   const skipNextPersistRef = useRef(false);
+  const persistDirtyRef = useRef(false);
+  const flushLocalPersist = useCallback(
+    (list: ResumeData[]) => {
+      persistDirtyRef.current = false;
+      const result = persistResumesToStorage(STORAGE_KEY, list);
+      if (result.ok) {
+        storageWarnedRef.current = false;
+        return;
+      }
+      console.warn("localStorage save failed:", result.error);
+      if (!storageWarnedRef.current) {
+        storageWarnedRef.current = true;
+        showToast(STORAGE_QUOTA_WARNING_MESSAGE);
+      }
+    },
+    [showToast],
+  );
   useEffect(() => {
     if (skipNextPersistRef.current) {
       skipNextPersistRef.current = false;
       return;
     }
-    const result = persistResumesToStorage(STORAGE_KEY, resumes);
-    if (result.ok) {
-      storageWarnedRef.current = false;
-      return;
-    }
-    console.warn("localStorage save failed:", result.error);
-    if (!storageWarnedRef.current) {
-      storageWarnedRef.current = true;
-      showToast(STORAGE_QUOTA_WARNING_MESSAGE);
-    }
-  }, [resumes, showToast]);
+    persistDirtyRef.current = true;
+    const timer = setTimeout(() => flushLocalPersist(resumes), 400);
+    return () => clearTimeout(timer);
+  }, [resumes, flushLocalPersist]);
+  useEffect(() => {
+    const flushOnLeave = () => {
+      if (persistDirtyRef.current) {
+        flushLocalPersist(resumesRef.current);
+      }
+    };
+    window.addEventListener("pagehide", flushOnLeave);
+    window.addEventListener("beforeunload", flushOnLeave);
+    return () => {
+      window.removeEventListener("pagehide", flushOnLeave);
+      window.removeEventListener("beforeunload", flushOnLeave);
+      flushOnLeave();
+    };
+  }, [flushLocalPersist]);
 
   // Cross-tab real-time sync for localStorage resumes and BYOK settings
   const byokOpenRef = useRef(byokOpen);
@@ -4086,41 +4111,78 @@ function ResumeFlowStudio() {
     return facts;
   };
 
+  const activeResumeRef = useRef(activeResume);
+  activeResumeRef.current = activeResume;
+  const historyRef = useRef(history);
+  historyRef.current = history;
+  const historyCoalesceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const resetHistoryCoalesce = useCallback(() => {
+    if (historyCoalesceTimerRef.current !== null) {
+      clearTimeout(historyCoalesceTimerRef.current);
+      historyCoalesceTimerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    resetHistoryCoalesce();
+    return resetHistoryCoalesce;
+  }, [activeId, resetHistoryCoalesce]);
+
   const updateActiveResume = useCallback(
     (updater: ResumeData | ((prev: ResumeData) => ResumeData), recordHistory = true) => {
+      const targetId = activeResumeRef.current.id;
+      if (recordHistory) {
+        const snapshot = resumesRef.current.find((r) => r.id === targetId);
+        if (snapshot && historyCoalesceTimerRef.current === null) {
+          const prevHistory = historyRef.current;
+          const nextHistory = { past: [...prevHistory.past.slice(-39), snapshot], future: [] };
+          historyRef.current = nextHistory;
+          setHistory(nextHistory);
+        }
+        if (historyCoalesceTimerRef.current !== null) {
+          clearTimeout(historyCoalesceTimerRef.current);
+        }
+        historyCoalesceTimerRef.current = setTimeout(() => {
+          historyCoalesceTimerRef.current = null;
+        }, 500);
+      }
       setResumes((prev) =>
         prev.map((r) => {
-          if (r.id !== activeResume.id) return r;
-          if (recordHistory) {
-            setHistory((h) => ({ past: [...h.past.slice(-39), r], future: [] }));
-          }
+          if (r.id !== targetId) return r;
           const next = typeof updater === "function" ? updater(r) : updater;
           return { ...next, updatedAt: new Date().toISOString() };
         }),
       );
     },
-    [activeResume.id],
+    [],
   );
 
   const handleUndo = useCallback(() => {
-    setHistory((h) => {
-      if (h.past.length === 0) return h;
-      const previous = h.past[h.past.length - 1];
-      if (!previous) return h;
-      setResumes((prev) => prev.map((r) => (r.id === activeResume.id ? previous : r)));
-      return { past: h.past.slice(0, -1), future: [activeResume, ...h.future.slice(0, 39)] };
-    });
-  }, [activeResume]);
+    const h = historyRef.current;
+    if (h.past.length === 0) return;
+    const previous = h.past[h.past.length - 1];
+    if (!previous) return;
+    resetHistoryCoalesce();
+    const current = activeResumeRef.current;
+    const nextHistory = { past: h.past.slice(0, -1), future: [current, ...h.future.slice(0, 39)] };
+    historyRef.current = nextHistory;
+    setHistory(nextHistory);
+    setResumes((prev) => prev.map((r) => (r.id === current.id ? previous : r)));
+  }, [resetHistoryCoalesce]);
 
   const handleRedo = useCallback(() => {
-    setHistory((h) => {
-      if (h.future.length === 0) return h;
-      const next = h.future[0];
-      if (!next) return h;
-      setResumes((prev) => prev.map((r) => (r.id === activeResume.id ? next : r)));
-      return { past: [...h.past, activeResume], future: h.future.slice(1) };
-    });
-  }, [activeResume]);
+    const h = historyRef.current;
+    if (h.future.length === 0) return;
+    const next = h.future[0];
+    if (!next) return;
+    resetHistoryCoalesce();
+    const current = activeResumeRef.current;
+    const nextHistory = { past: [...h.past, current], future: h.future.slice(1) };
+    historyRef.current = nextHistory;
+    setHistory(nextHistory);
+    setResumes((prev) => prev.map((r) => (r.id === current.id ? next : r)));
+  }, [resetHistoryCoalesce]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -4985,7 +5047,7 @@ function ResumeFlowStudio() {
         [data-pb-push] { margin-top: var(--pb-push) !important; }
         .pb-sheet { box-shadow: 0 12px 32px -14px rgba(24, 21, 43, 0.28), 0 1px 4px rgba(24, 21, 43, 0.06); }
         @media print { .pb-sheet { box-shadow: none !important; } }
-        @media (min-width: 1024px) { .editor-panel { zoom: 1.12; } }
+        @media (min-width: 1024px) { .editor-panel { zoom: 1.12; height: calc(100% / 1.12); } }
         .thin-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
         .thin-scroll::-webkit-scrollbar-track { background: transparent; }
         .thin-scroll::-webkit-scrollbar-thumb { background: #d6d3d1; border-radius: 999px; }
@@ -5556,10 +5618,10 @@ function ResumeFlowStudio() {
 
       {/* WORKSPACE VIEWS: CONTENT / CUSTOMIZE / AI + STICKY LIVE PREVIEW */}
       {view !== "overview" && (
-        <div className="shrink-0 flex flex-col lg:flex-row min-h-[calc(100dvh-var(--header-h-mobile))] lg:h-[calc(100dvh-4rem)] min-h-0 lg:overflow-hidden print:block print:h-auto print:overflow-visible">
+        <div className="shrink-0 flex flex-col lg:flex-row min-h-[calc(100dvh-var(--header-h-mobile))] lg:h-[calc(100dvh-4rem)] lg:min-h-0 lg:overflow-hidden print:block print:h-auto print:overflow-visible">
           {/* CONTENT PANEL */}
           {view === "content" && (
-            <aside className="editor-panel no-print w-full lg:w-[460px] xl:w-[500px] shrink-0 flex-1 lg:flex-none lg:h-full overflow-y-auto overscroll-contain thin-scroll p-4 sm:p-5 pb-mobile-bar lg:pb-5 relative">
+            <aside className="editor-panel no-print w-full lg:w-[460px] xl:w-[500px] shrink-0 flex-1 lg:flex-none lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain thin-scroll p-4 sm:p-5 pb-mobile-bar lg:pb-5 relative">
               {editingSectionId === null ? (
                 <div className="space-y-3 pb-10">
                   {lastImportedSource && !lastImportedSource.usedAi && (
@@ -6768,10 +6830,10 @@ function ResumeFlowStudio() {
 
           {/* CUSTOMIZE PANEL (HORIZONTAL STRIP ON MOBILE, 14-ITEM RAIL ON DESKTOP) */}
           {view === "customize" && (
-            <div className="editor-panel no-print flex flex-col lg:flex-row w-full lg:w-[540px] xl:w-[580px] shrink-0 flex-1 lg:flex-none lg:h-full lg:overflow-hidden">
+            <div className="editor-panel no-print flex flex-col lg:flex-row w-full lg:w-[540px] xl:w-[580px] shrink-0 flex-1 lg:flex-none lg:min-h-0 lg:overflow-hidden">
               <nav
                 aria-label="Customize sections"
-                className="sticky top-[var(--header-h-mobile)] lg:static z-20 w-full lg:w-36 shrink-0 bg-[#FBF8F6]/95 lg:bg-transparent backdrop-blur lg:backdrop-blur-none px-3 py-2 lg:py-4 lg:pl-2 lg:pr-1 overflow-x-auto lg:overflow-y-auto overscroll-contain no-scrollbar lg:thin-scroll border-b lg:border-b-0 lg:border-r border-[#ECE7E4]/70"
+                className="sticky top-[var(--header-h-mobile)] lg:static z-20 w-full lg:w-36 shrink-0 bg-[#FBF8F6]/95 lg:bg-transparent backdrop-blur lg:backdrop-blur-none px-3 py-2 lg:py-4 lg:pl-2 lg:pr-1 overflow-x-auto lg:overflow-y-auto overscroll-x-contain lg:overscroll-contain no-scrollbar lg:thin-scroll border-b lg:border-b-0 lg:border-r border-[#ECE7E4]/70"
               >
                 <ul className="flex lg:block items-center gap-1.5 lg:space-y-0.5 min-w-max lg:min-w-0">
                   {CUSTOMIZE_NAV.map((item) => {
@@ -6795,7 +6857,7 @@ function ResumeFlowStudio() {
                 </ul>
               </nav>
 
-              <div className="flex-1 lg:overflow-y-auto overscroll-contain thin-scroll p-4 space-y-4 relative pb-mobile-bar lg:pb-20">
+              <div className="flex-1 lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain thin-scroll p-4 space-y-4 relative pb-mobile-bar lg:pb-20">
                 {/* 1. DOCUMENT */}
                 <div
                   id="cust-document"
@@ -7264,7 +7326,7 @@ function ResumeFlowStudio() {
                   : {}),
               };
               return (
-                <aside className="editor-panel no-print w-full lg:w-[500px] xl:w-[540px] shrink-0 flex-1 lg:flex-none lg:h-full overflow-y-auto overscroll-contain thin-scroll p-4 sm:p-5 pb-mobile-bar lg:pb-5 space-y-4">
+                <aside className="editor-panel no-print w-full lg:w-[500px] xl:w-[540px] shrink-0 flex-1 lg:flex-none lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain thin-scroll p-4 sm:p-5 pb-mobile-bar lg:pb-5 space-y-4">
                   <ByokSettingsCard
                     mode={byokReady ? "pill" : "gate"}
                     config={byokDraft}

@@ -27,6 +27,10 @@
 ### Changed
 - Replaced all remaining native `<select>` dropdowns with custom Radix `Select` components for consistent styling.
 
+### Fixed
+- **Editor panel scrolling on mobile, shortened viewports, and laptops** (`src/components/ResumeFlowStudio.tsx`): Scoped `overflow-y-auto` and `overscroll-contain` on the Content, Customize, and AI Tools panes to `lg:` so touch and wheel scrolling chains cleanly to the document below `1024px`, replaced conflicting `min-h-0` with `lg:min-h-0`, and compensated `.editor-panel` desktop `zoom: 1.12` with `height: calc(100% / 1.12)` so the bottom ~12% of the desktop scroll container is no longer clipped by the workspace wrapper.
+- **Editor typing smoothness, live-preview pagination stability, undo/redo safety & Job Tracker reload bug** (`src/components/ResumeFlowStudio.tsx`, `src/hooks/use-resume-account.ts`, `src/lib/resume-pagination.ts`, `src/components/job-tracker/JobTrackerBoard.tsx`): Keyed `JobTrackerBoard`'s board-loading effect on `user?.id` so profile display-name updates no longer wipe and refetch the board; moved `setHistory` out of `setResumes` (and vice versa) with a 500ms undo-snapshot coalescing window; debounced `localStorage` persistence (with `pagehide`/`beforeunload` flush) and `planSync` fingerprinting by 400ms; removed `transition-all duration-150` from `ResumePreview` sheet containers so `paginate()` never measures mid-animation heights/scales; and gated `paginate()` behind `requestAnimationFrame` with dynamic `rootTop` measurement, `zoom`-aware re-pagination, root observation, and an 80ms self-trigger-guarded `ResizeObserver` debounce.
+
 ---
 
 ## [2026-12]

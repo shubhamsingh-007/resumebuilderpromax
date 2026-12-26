@@ -38,6 +38,7 @@ import {
 
 const OWNER_KEY = "resumeflow_account_owner";
 const SYNCED_KEY = "resumeflow_account_synced";
+const PLAN_SYNC_DELAY_MS = 400;
 const SAVE_DELAY_MS = 800;
 const RETRY_DELAY_MS = 15_000;
 const REFRESH_GAP_MS = 5_000;
@@ -460,10 +461,16 @@ export function useResumeAccount(options: Options) {
         return;
       }
     }
-    const plan = updatePending();
-    if (plan.upserts.length === 0 && plan.deletes.length === 0) return;
-    const timer = setTimeout(() => void flush(), SAVE_DELAY_MS);
-    return () => clearTimeout(timer);
+    let saveTimer: ReturnType<typeof setTimeout> | null = null;
+    const planTimer = setTimeout(() => {
+      const plan = updatePending();
+      if (plan.upserts.length === 0 && plan.deletes.length === 0) return;
+      saveTimer = setTimeout(() => void flush(), Math.max(0, SAVE_DELAY_MS - PLAN_SYNC_DELAY_MS));
+    }, PLAN_SYNC_DELAY_MS);
+    return () => {
+      clearTimeout(planTimer);
+      if (saveTimer !== null) clearTimeout(saveTimer);
+    };
   }, [resumes, conflicts, userId, ready, flush]);
 
   useEffect(() => {
