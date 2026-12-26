@@ -22,6 +22,8 @@ create policy "Users can check own admin status"
   to authenticated
   using (user_id = auth.uid());
 
+grant select on table public.app_admins to authenticated;
+
 -- 2. Zero-PII telemetry events table
 create table if not exists public.telemetry_events (
   id bigint generated always as identity primary key,
@@ -74,6 +76,10 @@ create policy "Allow anonymous and authenticated telemetry inserts"
 
 -- Explicitly ensure no client SELECT/UPDATE/DELETE policies exist on raw telemetry_events
 drop policy if exists "No client reads on telemetry_events" on public.telemetry_events;
+
+grant insert on table public.telemetry_events to anon, authenticated;
+grant usage, select on sequence public.telemetry_events_id_seq to anon, authenticated;
+revoke select, update, delete on table public.telemetry_events from anon, authenticated;
 
 -- 3. Fast boolean RPC for UI to check whether the signed-in user is an admin
 create or replace function public.is_telemetry_admin()
