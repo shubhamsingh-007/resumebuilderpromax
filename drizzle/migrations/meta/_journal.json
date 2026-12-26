@@ -64,6 +64,13 @@
       "when": 1798278484810,
       "tag": "0008_tighten_telemetry_browser_privileges",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798278785620,
+      "tag": "0009_restrict_telemetry_event_inserts",
+      "breakpoints": true
     }
   ]
 }
