@@ -1,10 +1,18 @@
+function hasBackslashOrControlChar(value: string): boolean {
+  for (let i = 0; i < value.length; i += 1) {
+    const code = value.charCodeAt(i);
+    if (code === 0x5c || code <= 0x1f || code === 0x7f) return true;
+  }
+  return false;
+}
+
 /** Returns a safe same-site path to go back to after sign-in, or "/" when the value is not one. */
 export function oauthReturnPath(value: unknown): string {
   if (
     typeof value !== "string" ||
     !value.startsWith("/") ||
     value.startsWith("//") ||
-    /[\\\u0000-\u001f\u007f]/.test(value)
+    hasBackslashOrControlChar(value)
   )
     return "/";
   // A fixed parsing origin keeps this safe during SSR.
