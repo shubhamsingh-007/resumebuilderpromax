@@ -4088,230 +4088,180 @@ function ResumeFlowStudio() {
                 </div>
               )}
 
-              {editingSectionId !== null &&
-                (editingSectionId === "personal" || (!headingEditorOpen && !editingSubheadingId)) &&
-                (() => {
-                  const inlineTarget =
-                    editingSectionId === "personal"
-                      ? ("personal" as const)
-                      : activeResume.sections.find((s) => s.id === editingSectionId);
-                  if (!inlineTarget) return null;
-                  return (
-                    <InlineSectionCustomizations
-                      target={inlineTarget}
-                      hasPhoto={Boolean(activeResume.personal.photo)}
-                      customize={c}
-                      defaultPhotoSize={sliderDefaults.photo.size}
-                      onPatchHeader={(patch) => patchCustomize("header", patch)}
-                      onPatchPhoto={(patch) => patchCustomize("photo", patch)}
-                      onPatchLinks={(patch) => patchCustomize("links", patch)}
-                      onPatchEntries={(patch) => patchCustomize("entries", patch)}
-                      onPatchHeadings={(patch) => patchCustomize("headings", patch)}
-                      onPatchDateFormat={(dateFormat) => patchCustomize("document", { dateFormat })}
-                      onPatchBulletStyle={(bulletStyle) =>
-                        patchCustomize("sections", { bulletStyle })
-                      }
-                      onSelectNameFont={(font) => patchCustomize("font", { name: font })}
-                      onPreviewNameFont={(font) => setFontPreview(font ? { name: font } : null)}
-                      onPatchSectionOptions={patchSectionOptions}
-                      onOpenCustomizeAnchor={openCustomizeAt}
-                    />
-                  );
-                })()}
             </aside>
           )}
 
-          {/* CUSTOMIZE PANEL (HORIZONTAL STRIP ON MOBILE, 14-ITEM RAIL ON DESKTOP) */}
+          {/* CUSTOMIZE PANEL (4 FOCUSED CARDS + COLLAPSED ADVANCED DRAWER) */}
           {view === "customize" && (
-            <div className="editor-panel no-print flex flex-col lg:flex-row w-full lg:w-[540px] xl:w-[580px] shrink-0 flex-1 lg:flex-none lg:min-h-0 lg:overflow-hidden">
-              <nav
-                aria-label="Customize sections"
-                className="sticky top-[var(--header-h-mobile)] lg:static z-20 w-full lg:w-36 shrink-0 bg-[#FBF8F6]/95 lg:bg-transparent backdrop-blur lg:backdrop-blur-none px-3 py-2 lg:py-4 lg:pl-2 lg:pr-1 overflow-x-auto lg:overflow-y-auto overscroll-x-contain lg:overscroll-contain no-scrollbar lg:thin-scroll border-b lg:border-b-0 lg:border-r border-[#ECE7E4]/70"
-              >
-                <ul className="flex lg:block items-center gap-1.5 lg:space-y-0.5 min-w-max lg:min-w-0">
-                  {CUSTOMIZE_NAV.map((item) => {
-                    const isActive = activeCustomizeNav === item.id;
-                    return (
-                      <li key={item.id} className="shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => scrollToCustomize(item.id)}
-                          className={`whitespace-nowrap min-h-[40px] lg:min-h-0 lg:w-full text-left px-3.5 lg:px-3 py-2 rounded-full lg:rounded-lg text-xs font-semibold transition border lg:border-0 lg:border-l-2 ${
-                            isActive
-                              ? "border-brand-primary text-brand-primary bg-brand-selected-bg lg:bg-brand-selected-bg/70"
-                              : "border-[#ECE7E4] lg:border-transparent bg-white lg:bg-transparent text-slate-600 hover:text-[#18152B] hover:bg-white/60"
-                          }`}
-                        >
-                          {item.label}
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </nav>
-
+            <div
+              data-testid="customize-panel"
+              className="editor-panel no-print flex flex-col w-full lg:w-[460px] xl:w-[500px] shrink-0 flex-1 lg:flex-none lg:min-h-0 lg:overflow-hidden"
+            >
               <div className="flex-1 lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain thin-scroll p-4 space-y-4 relative pb-mobile-bar lg:pb-20">
-                {/* 1. DOCUMENT */}
-                <div
-                  id="cust-document"
-                  className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-4"
-                >
-                  <h2 className="text-lg font-extrabold text-[#18152B]">Document Settings</h2>
-                  <div className="space-y-3">
-                    <div>
-                      <label
-                        htmlFor="cust-doc-language"
-                        className="block text-xs font-bold text-[#18152B] mb-1"
-                      >
-                        Language
-                      </label>
-                      <AppSelect
-                        id="cust-doc-language"
-                        ariaLabel="Language"
-                        value={c.document.language}
-                        onValueChange={(next) => patchCustomize("document", { language: next })}
-                        options={[
-                          { value: "English (UK)", label: "English (UK)" },
-                          { value: "English (US)", label: "English (US)" },
-                          { value: "German", label: "German" },
-                          { value: "French", label: "French" },
-                          { value: "Spanish", label: "Spanish" },
-                        ]}
-                      />
-                    </div>
-                    <div>
-                      <label
-                        htmlFor="cust-doc-date-format"
-                        className="block text-xs font-bold text-[#18152B] mb-1"
-                      >
-                        Date Format
-                      </label>
-                      <AppSelect
-                        id="cust-doc-date-format"
-                        ariaLabel="Date Format"
-                        value={c.document.dateFormat}
-                        onValueChange={(next) => patchCustomize("document", { dateFormat: next })}
-                        options={DATE_FORMAT_OPTIONS.map((option) => ({
-                          value: option.value,
-                          label: option.label,
-                        }))}
-                      />
-                    </div>
-                    <div>
-                      <label
-                        htmlFor="cust-doc-page-format"
-                        className="block text-xs font-bold text-[#18152B] mb-1"
-                      >
-                        Page Format
-                      </label>
-                      <AppSelect
-                        id="cust-doc-page-format"
-                        ariaLabel="Page Format"
-                        value={c.document.pageFormat}
-                        onValueChange={(next) => patchCustomize("document", { pageFormat: next })}
-                        options={[
-                          { value: "A4", label: "A4 (210 × 297 mm)" },
-                          { value: "Letter", label: "US Letter (8.5 × 11 in)" },
-                        ]}
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                {/* 2. TEMPLATES */}
+                {/* 1. TEMPLATE & COLUMNS */}
                 <div
                   id="cust-templates"
-                  className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-3"
+                  className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-4"
                 >
-                  <div>
-                    <h2 className="text-lg font-extrabold text-[#18152B]">Design Templates</h2>
-                    <p className="text-xs text-slate-600">
-                      Update your entire resume design with one click (12 templates).
-                    </p>
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <h2 className="text-base font-extrabold text-[#18152B]">Template &amp; Layout</h2>
+                      <p className="text-xs text-slate-600">Switch design or column structure</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setTemplateModalOpen(true)}
+                      className="px-3.5 py-2 rounded-xl bg-[#292524] hover:bg-[#1C1917] text-white font-bold text-xs shadow-xs transition cursor-pointer shrink-0"
+                    >
+                      All {DESIGN_TEMPLATES.length} templates
+                    </button>
                   </div>
-                  <div className="relative rounded-xl overflow-hidden border border-slate-200 bg-[#F3F2F7] p-2.5">
-                    <div className="grid grid-cols-4 gap-2 opacity-95 pointer-events-none">
-                      {DESIGN_TEMPLATES.slice(0, 4).map((tpl) => (
-                        <div
+
+                  <div className="grid grid-cols-4 gap-2">
+                    {DESIGN_TEMPLATES.slice(0, 4).map((tpl) => {
+                      const active = c.template === tpl.id;
+                      return (
+                        <button
                           key={tpl.id}
-                          className="rounded shadow-xs overflow-hidden border border-slate-200/80 bg-white"
+                          type="button"
+                          onClick={() => {
+                            updateActiveResume((r) => ({
+                              ...r,
+                              customize: applyTemplatePatch(r.customize, tpl.patch),
+                            }));
+                            showToast(`Applied ${tpl.name} template`);
+                          }}
+                          className={`rounded-lg overflow-hidden border-2 transition cursor-pointer bg-white ${
+                            active
+                              ? "border-brand-primary ring-2 ring-brand-primary/15"
+                              : "border-slate-200/80 hover:border-brand-primary/50"
+                          }`}
+                          title={`Use ${tpl.name} template`}
                         >
                           <TemplateMiniPreview template={tpl} />
-                        </div>
-                      ))}
-                    </div>
-                    <div className="absolute inset-0 flex items-center justify-center bg-white/30 backdrop-blur-[1px]">
-                      <button
-                        onClick={() => setTemplateModalOpen(true)}
-                        className="px-5 py-2.5 rounded-xl bg-white hover:bg-slate-50 text-[#18152B] font-bold text-xs shadow-md border border-slate-200 transition active:scale-[0.98]"
-                      >
-                        Browse templates
-                      </button>
-                    </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2 pt-1">
+                    {(
+                      [
+                        { id: "one", label: "1 Column (ATS Safe)" },
+                        { id: "two", label: "2 Columns" },
+                      ] as const
+                    ).map((opt) => {
+                      const active = normalizeLayoutConfig(c.layout).columns === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => {
+                            updateActiveResume((r) => {
+                              const currentLayout = normalizeLayoutConfig(r.customize.layout);
+                              const nextLayout = { ...currentLayout, columns: opt.id };
+                              const dropSidebarVariant =
+                                opt.id === "one" &&
+                                (r.customize.templateVariant === "sidebar-dark" ||
+                                  r.customize.templateVariant === "sidebar-light");
+                              return {
+                                ...r,
+                                customize: {
+                                  ...r.customize,
+                                  ...(dropSidebarVariant ? { templateVariant: "standard" } : {}),
+                                  layout: nextLayout,
+                                },
+                              };
+                            });
+                          }}
+                          className={`py-2 px-3 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                            active
+                              ? "border-brand-primary bg-brand-selected-bg text-brand-primary"
+                              : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
 
-                {/* 3. LAYOUT */}
+                {/* 2. ACCENT COLOR */}
                 <div
-                  id="cust-layout"
-                  className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-4"
+                  id="cust-colors"
+                  className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-3"
                 >
-                  <h2 className="text-lg font-extrabold text-[#18152B]">Layout</h2>
-                  <LayoutEditor
-                    layout={normalizeLayoutConfig(c.layout)}
-                    sections={activeResume.sections}
-                    renderIcon={(sec) => getSectionIcon(sec.kind || sec.type, "w-4 h-4")}
-                    isShown={isSectionVisible}
-                    onChangeColumns={(cols) => {
-                      updateActiveResume((r) => {
-                        const currentLayout = normalizeLayoutConfig(r.customize.layout);
-                        const nextLayout = { ...currentLayout, columns: cols };
-                        const dropSidebarVariant =
-                          cols === "one" &&
-                          (r.customize.templateVariant === "sidebar-dark" ||
-                            r.customize.templateVariant === "sidebar-light");
-                        return {
-                          ...r,
-                          customize: {
-                            ...r.customize,
-                            ...(dropSidebarVariant ? { templateVariant: "standard" } : {}),
-                            layout: nextLayout,
-                          },
-                        };
-                      });
-                    }}
-                    onChangeHeaderPosition={(headerPosition) =>
-                      patchCustomize("layout", { headerPosition })
-                    }
-                    onChangeLeftWidth={(leftWidth) =>
-                      patchCustomize("layout", { leftWidth: clampLeftWidth(leftWidth) })
-                    }
-                    onChangeSections={(nextSections) =>
-                      updateActiveResume((r) => ({ ...r, sections: nextSections }))
-                    }
-                    onAddBreak={() => {
-                      if (activeResume.sections.length === 0) {
-                        showToast("Add a section first");
-                        return;
-                      }
-                      updateActiveResume((r) => ({ ...r, sections: addPageBreak(r.sections) }));
-                      showToast("Page break added at the bottom. Drag it under a section.");
-                    }}
-                    onRemoveBreak={(id) =>
-                      updateActiveResume((r) => ({
-                        ...r,
-                        sections: removePageBreak(r.sections, id),
-                      }))
-                    }
-                  />
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="text-base font-extrabold text-[#18152B]">Accent Color</h2>
+                    <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 cursor-pointer">
+                      <span>Custom</span>
+                      <input
+                        type="color"
+                        aria-label="Custom accent color"
+                        value={
+                          typeof (c.colors as unknown as { accent?: string })?.accent === "string"
+                            ? (c.colors as unknown as { accent: string }).accent
+                            : "#1E293B"
+                        }
+                        onChange={(e) => patchCustomize("colors", { accent: e.target.value })}
+                        className="w-6 h-6 rounded-md border border-slate-200 cursor-pointer bg-transparent p-0"
+                      />
+                    </label>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    {[
+                      { hex: "#1E293B", name: "Charcoal" },
+                      { hex: "#1D4ED8", name: "Navy" },
+                      { hex: "#047857", name: "Forest" },
+                      { hex: "#9F1239", name: "Burgundy" },
+                      { hex: "#0F766E", name: "Teal" },
+                      { hex: "#4338CA", name: "Indigo" },
+                      { hex: "#C2410C", name: "Terracotta" },
+                      { hex: "#475569", name: "Slate" },
+                    ].map((swatch) => {
+                      const currentAccent = (
+                        (c.colors as unknown as { accent?: string })?.accent || ""
+                      ).toLowerCase();
+                      const active = currentAccent === swatch.hex.toLowerCase();
+                      return (
+                        <button
+                          key={swatch.hex}
+                          type="button"
+                          title={swatch.name}
+                          aria-label={`Set accent color to ${swatch.name}`}
+                          onClick={() => patchCustomize("colors", { accent: swatch.hex })}
+                          className={`w-8 h-8 rounded-full transition cursor-pointer flex items-center justify-center ${
+                            active
+                              ? "ring-2 ring-offset-2 ring-[#18152B] scale-105"
+                              : "hover:scale-105 ring-1 ring-black/10"
+                          }`}
+                          style={{ backgroundColor: swatch.hex }}
+                        >
+                          {active && <Check className="w-3.5 h-3.5 text-white stroke-[3]" />}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
 
-                {/* 4. FONT SIZE */}
+                {/* 3. TYPOGRAPHY & SPACING */}
                 <div
-                  id="cust-font-size"
+                  id="cust-typography"
                   className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-4"
                 >
-                  <h2 className="text-lg font-extrabold text-[#18152B]">Font Size</h2>
+                  <h2 className="text-base font-extrabold text-[#18152B]">
+                    Typography &amp; Spacing
+                  </h2>
+
+                  <FontPicker
+                    label="Font"
+                    value={c.font.body}
+                    onSelect={(font) => patchCustomize("font", { body: font })}
+                    onPreview={(font) => setFontPreview(font ? { body: font } : null)}
+                  />
+
                   <PillSlider
                     label="Base Font Size"
                     value={c.fontSize.base}
@@ -4322,234 +4272,223 @@ function ResumeFlowStudio() {
                     step={0.5}
                     onChange={(v) => patchCustomize("fontSize", { base: v })}
                   />
-                  <PillSlider
-                    label="Full Name"
-                    value={c.fontSize.fullNameOffset}
-                    defaultValue={sliderDefaults.fontSize.fullNameOffset}
-                    unit="pt"
-                    showPlusPrefix
-                    min={6}
-                    max={20}
-                    step={1}
-                    onChange={(v) => patchCustomize("fontSize", { fullNameOffset: v })}
-                  />
-                  <PillSlider
-                    label="Professional Title"
-                    value={c.fontSize.titleOffset}
-                    defaultValue={sliderDefaults.fontSize.titleOffset}
-                    unit="pt"
-                    showPlusPrefix
-                    min={0}
-                    max={10}
-                    step={0.5}
-                    onChange={(v) => patchCustomize("fontSize", { titleOffset: v })}
-                  />
-                  <PillSlider
-                    label="Section Headings"
-                    value={c.fontSize.headingOffset}
-                    defaultValue={sliderDefaults.fontSize.headingOffset}
-                    unit="pt"
-                    showPlusPrefix
-                    min={0}
-                    max={6}
-                    step={0.5}
-                    onChange={(v) => patchCustomize("fontSize", { headingOffset: v })}
-                  />
-                  <PillSlider
-                    label="Entry Header"
-                    value={c.fontSize.entryHeaderOffset}
-                    defaultValue={sliderDefaults.fontSize.entryHeaderOffset}
-                    unit="pt"
-                    showPlusPrefix
-                    min={0}
-                    max={4}
-                    step={0.5}
-                    onChange={(v) => patchCustomize("fontSize", { entryHeaderOffset: v })}
-                  />
+
+                  <div className="space-y-1.5">
+                    <div className="text-xs font-bold text-[#18152B]">Density</div>
+                    <div className="grid grid-cols-3 gap-2">
+                      {[
+                        {
+                          id: "compact",
+                          label: "Compact",
+                          patch: { lineHeight: 1.2, elementGap: 6, marginX: 12, marginY: 12 },
+                        },
+                        {
+                          id: "balanced",
+                          label: "Balanced",
+                          patch: { lineHeight: 1.35, elementGap: 10, marginX: 16, marginY: 16 },
+                        },
+                        {
+                          id: "spacious",
+                          label: "Spacious",
+                          patch: { lineHeight: 1.5, elementGap: 14, marginX: 20, marginY: 20 },
+                        },
+                      ].map((preset) => {
+                        const active =
+                          Math.abs(c.spacing.lineHeight - preset.patch.lineHeight) < 0.06 &&
+                          Math.abs(c.spacing.marginX - preset.patch.marginX) <= 2;
+                        return (
+                          <button
+                            key={preset.id}
+                            type="button"
+                            onClick={() => patchCustomize("spacing", preset.patch)}
+                            className={`py-2 px-2.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                              active
+                                ? "border-brand-primary bg-brand-selected-bg text-brand-primary"
+                                : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                            }`}
+                          >
+                            {preset.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <div className="text-xs font-bold text-[#18152B]">Page Size</div>
+                    <div className="grid grid-cols-2 gap-2">
+                      {[
+                        { value: "A4", label: "A4 (India / Intl)" },
+                        { value: "Letter", label: "US Letter" },
+                      ].map((fmt) => {
+                        const active = c.document.pageFormat === fmt.value;
+                        return (
+                          <button
+                            key={fmt.value}
+                            type="button"
+                            onClick={() => patchCustomize("document", { pageFormat: fmt.value })}
+                            className={`py-2 px-3 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                              active
+                                ? "border-brand-primary bg-brand-selected-bg text-brand-primary"
+                                : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                            }`}
+                          >
+                            {fmt.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
                 </div>
 
-                {/* 5. SPACING */}
-                <div
-                  id="cust-spacing"
-                  className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-4"
-                >
-                  <h2 className="text-lg font-extrabold text-[#18152B]">Spacing</h2>
-                  <PillSlider
-                    label="Line Height"
-                    value={c.spacing.lineHeight}
-                    defaultValue={sliderDefaults.spacing.lineHeight}
-                    precision={2}
-                    min={1.05}
-                    max={1.7}
-                    step={0.05}
-                    onChange={(v) => patchCustomize("spacing", { lineHeight: v })}
-                  />
-                  <PillSlider
-                    label="Space Between Elements"
-                    value={c.spacing.elementGap}
-                    defaultValue={sliderDefaults.spacing.elementGap}
-                    unit="px"
-                    min={4}
-                    max={20}
-                    step={2}
-                    onChange={(v) => patchCustomize("spacing", { elementGap: v })}
-                  />
-                  <PillSlider
-                    label="Left & Right Margin"
-                    value={c.spacing.marginX}
-                    defaultValue={sliderDefaults.spacing.marginX}
-                    unit="mm"
-                    min={8}
-                    max={26}
-                    step={2}
-                    onChange={(v) => patchCustomize("spacing", { marginX: v })}
-                  />
-                  <PillSlider
-                    label="Top & Bottom Margin"
-                    value={c.spacing.marginY}
-                    defaultValue={sliderDefaults.spacing.marginY}
-                    unit="mm"
-                    min={8}
-                    max={26}
-                    step={2}
-                    onChange={(v) => patchCustomize("spacing", { marginY: v })}
-                  />
-                </div>
-
-                {/* 6. ENTRIES */}
-                <EntryLayoutCard
-                  id="cust-entries"
-                  headingTag="h2"
-                  entries={normalizeEntryLayoutConfig(c.entries)}
-                  hasNarrowColumn={hasNarrowResumeColumn(normalizeLayoutConfig(c.layout))}
-                  onPatchEntries={(patch) => patchCustomize("entries", patch)}
-                  onSyncBulletStyle={(glyph) => patchCustomize("sections", { bulletStyle: glyph })}
-                  onJumpToColumnWidth={() => scrollToCustomize("layout")}
-                />
-
-                {/* 7. HEADINGS */}
-                <HeadingsCustomizerCard
-                  id="cust-headings"
-                  headingTag="h2"
-                  headings={c.headings}
-                  onPatchHeadings={(patch) => patchCustomize("headings", patch)}
-                />
-
-                {/* 8. FONT */}
-                <div
-                  id="cust-font"
-                  className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-3"
-                >
-                  <h2 className="text-lg font-extrabold text-[#18152B]">Font</h2>
-                  <FontPicker
-                    label="Body Font"
-                    value={c.font.body}
-                    onSelect={(font) => patchCustomize("font", { body: font })}
-                    onPreview={(font) => setFontPreview(font ? { body: font } : null)}
-                  />
-                  <FontPicker
-                    label="Name Font"
-                    value={c.font.name}
-                    fonts={NAME_FONTS}
-                    sameOption={{
-                      value: "same",
-                      label: "Same as body font",
-                      previewFont: c.font.body,
-                    }}
-                    onSelect={(font) => patchCustomize("font", { name: font })}
-                    onPreview={(font) => setFontPreview(font ? { name: font } : null)}
-                  />
-                </div>
-
-                {/* 9. COLORS */}
-                <ColorsCustomizer
-                  id="cust-colors"
-                  colors={c.colors as unknown as Record<string, unknown>}
-                  onPatchColors={(patch) => patchCustomize("colors", patch)}
-                />
-
-                {/* 10. HEADER */}
-                <HeaderCustomizer
-                  header={c.header}
-                  linksShowIcons={c.links.showIcons}
-                  advancedOpen={advancedHeaderOpen}
-                  onToggleAdvanced={() => setAdvancedHeaderOpen((o) => !o)}
-                  onPatchHeader={(patch) => patchCustomize("header", patch)}
-                />
-
-                {/* 11. PHOTO */}
-                <PhotoCustomizerCard
-                  id="cust-photo"
-                  headingTag="h2"
-                  hasPhoto={Boolean(activeResume.personal.photo)}
-                  photo={c.photo}
-                  defaultSize={sliderDefaults.photo.size}
-                  onPatchPhoto={(patch) => patchCustomize("photo", patch)}
-                  onGoToPersonalDetails={() => {
-                    setView("content");
-                    setEditingSectionId("personal");
-                  }}
-                />
-
-                {/* 12. LINKS */}
-                <LinksCustomizerCard
-                  id="cust-links"
-                  headingTag="h2"
-                  links={c.links}
-                  hasWebsite={Boolean(
-                    activeResume.personal.website?.trim() ||
-                    activeResume.personal.websiteLabel?.trim() ||
-                    normalizeCustomLinks(activeResume.personal.customLinks).some(
-                      (item) => item.url.trim() || item.label.trim(),
-                    ),
-                  )}
-                  onPatchLinks={(patch) => patchCustomize("links", patch)}
-                />
-
-                {/* 13. FOOTER */}
-                <FooterCustomizerCard
-                  id="cust-footer"
-                  headingTag="h2"
-                  footer={c.footer}
-                  onPatchFooter={(patch) => patchCustomize("footer", patch)}
-                />
-
-                {/* 14. SECTION CUSTOMISATIONS */}
-                <div id="cust-sections" className="space-y-3">
+                {/* 4. ADVANCED (COLLAPSED BY DEFAULT) */}
+                <div id="cust-advanced" className="space-y-3">
                   <button
                     type="button"
+                    data-testid="customize-advanced-toggle"
                     onClick={() => setSectionCustomOpen((open) => !open)}
                     aria-expanded={sectionCustomOpen}
-                    className="w-full bg-white rounded-2xl border border-[#ECE7E4] shadow-xs px-5 py-4 flex items-center justify-between gap-3 text-left"
+                    className="w-full bg-white rounded-2xl border border-[#ECE7E4] shadow-xs px-5 py-4 flex items-center justify-between gap-3 text-left cursor-pointer"
                   >
-                    <h2 className="text-lg font-extrabold text-[#18152B]">
-                      Section Customisations
-                    </h2>
+                    <div>
+                      <h2 className="text-base font-extrabold text-[#18152B]">Advanced</h2>
+                      <p className="text-xs text-slate-600">
+                        Header style, date format, language, column order &amp; page breaks
+                      </p>
+                    </div>
                     <ChevronDown
                       className={`w-4 h-4 shrink-0 text-slate-600 transition ${sectionCustomOpen ? "rotate-180" : ""}`}
                     />
                   </button>
 
                   {sectionCustomOpen && (
-                    <>
-                      {activeResume.sections
-                        .filter((sec) => hasSectionControls(sec.type))
-                        .map((sec) => (
-                          <SectionOptionsCard
-                            key={sec.id}
-                            section={sec}
-                            legacySkillsFormat={c.sections.skillsFormat}
-                            onPatchSectionOptions={patchSectionOptions}
+                    <div className="space-y-4">
+                      <div className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-3">
+                        <h3 className="text-sm font-extrabold text-[#18152B]">
+                          Locale &amp; Dates
+                        </h3>
+                        <div>
+                          <label
+                            htmlFor="cust-doc-language"
+                            className="block text-xs font-bold text-[#18152B] mb-1"
+                          >
+                            Language
+                          </label>
+                          <AppSelect
+                            id="cust-doc-language"
+                            ariaLabel="Language"
+                            value={c.document.language}
+                            onValueChange={(next) => patchCustomize("document", { language: next })}
+                            options={[
+                              { value: "English (UK)", label: "English (UK)" },
+                              { value: "English (US)", label: "English (US)" },
+                              { value: "German", label: "German" },
+                              { value: "French", label: "French" },
+                              { value: "Spanish", label: "Spanish" },
+                            ]}
                           />
-                        ))}
+                        </div>
+                        <div>
+                          <label
+                            htmlFor="cust-doc-date-format"
+                            className="block text-xs font-bold text-[#18152B] mb-1"
+                          >
+                            Date Format
+                          </label>
+                          <AppSelect
+                            id="cust-doc-date-format"
+                            ariaLabel="Date Format"
+                            value={c.document.dateFormat}
+                            onValueChange={(next) =>
+                              patchCustomize("document", { dateFormat: next })
+                            }
+                            options={DATE_FORMAT_OPTIONS.map((option) => ({
+                              value: option.value,
+                              label: option.label,
+                            }))}
+                          />
+                        </div>
+                      </div>
 
-                      <BulletStyleCard
-                        bulletStyle={c.sections.bulletStyle}
-                        onChangeBulletStyle={(bulletStyle) =>
-                          patchCustomize("sections", { bulletStyle })
-                        }
+                      <HeaderCustomizer
+                        header={c.header}
+                        linksShowIcons={c.links.showIcons}
+                        advancedOpen={advancedHeaderOpen}
+                        onToggleAdvanced={() => setAdvancedHeaderOpen((o) => !o)}
+                        onPatchHeader={(patch) => patchCustomize("header", patch)}
                       />
-                    </>
+
+                      <div className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-4">
+                        <h3 className="text-sm font-extrabold text-[#18152B]">
+                          Column Arrangement &amp; Page Breaks
+                        </h3>
+                        <LayoutEditor
+                          layout={normalizeLayoutConfig(c.layout)}
+                          sections={activeResume.sections}
+                          renderIcon={(sec) => getSectionIcon(sec.kind || sec.type, "w-4 h-4")}
+                          isShown={isSectionVisible}
+                          onChangeColumns={(cols) => {
+                            updateActiveResume((r) => {
+                              const currentLayout = normalizeLayoutConfig(r.customize.layout);
+                              const nextLayout = { ...currentLayout, columns: cols };
+                              const dropSidebarVariant =
+                                cols === "one" &&
+                                (r.customize.templateVariant === "sidebar-dark" ||
+                                  r.customize.templateVariant === "sidebar-light");
+                              return {
+                                ...r,
+                                customize: {
+                                  ...r.customize,
+                                  ...(dropSidebarVariant ? { templateVariant: "standard" } : {}),
+                                  layout: nextLayout,
+                                },
+                              };
+                            });
+                          }}
+                          onChangeHeaderPosition={(headerPosition) =>
+                            patchCustomize("layout", { headerPosition })
+                          }
+                          onChangeLeftWidth={(leftWidth) =>
+                            patchCustomize("layout", { leftWidth: clampLeftWidth(leftWidth) })
+                          }
+                          onChangeSections={(nextSections) =>
+                            updateActiveResume((r) => ({ ...r, sections: nextSections }))
+                          }
+                          onAddBreak={() => {
+                            if (activeResume.sections.length === 0) {
+                              showToast("Add a section first");
+                              return;
+                            }
+                            updateActiveResume((r) => ({
+                              ...r,
+                              sections: addPageBreak(r.sections),
+                            }));
+                            showToast("Page break added at the bottom. Drag it under a section.");
+                          }}
+                          onRemoveBreak={(id) =>
+                            updateActiveResume((r) => ({
+                              ...r,
+                              sections: removePageBreak(r.sections, id),
+                            }))
+                          }
+                        />
+                      </div>
+
+                      {Boolean(activeResume.personal.photo) && (
+                        <PhotoCustomizerCard
+                          id="cust-photo"
+                          headingTag="h3"
+                          hasPhoto={true}
+                          photo={c.photo}
+                          defaultSize={sliderDefaults.photo.size}
+                          onPatchPhoto={(patch) => patchCustomize("photo", patch)}
+                          onGoToPersonalDetails={() => {
+                            setView("content");
+                            setEditingSectionId("personal");
+                          }}
+                        />
+                      )}
+                    </div>
                   )}
                 </div>
 
@@ -5519,7 +5458,7 @@ function ResumeFlowStudio() {
         open={Boolean(inlinePolishDraft)}
         onOpenChange={(next) => !next && setInlinePolishDraft(null)}
         title="Review AI suggestion"
-        description={inlinePolishDraft?.contextLabel}
+        description={inlinePolishDraft?.contextLabel || ""}
         variant="dialog"
         contentClassName="p-5 space-y-4 max-w-2xl"
       >

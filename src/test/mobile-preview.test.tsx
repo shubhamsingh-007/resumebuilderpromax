@@ -89,8 +89,8 @@ describe("MobilePreviewModal", () => {
     expect(screen.getByRole("dialog")).toBeInTheDocument();
     expect(screen.getByTestId("mounted-preview")).toHaveTextContent("Updated Candidate");
 
-    // Trigger Download action inside modal
-    fireEvent.click(screen.getByRole("button", { name: "Download" }));
+    // Trigger Download PDF action inside modal
+    fireEvent.click(screen.getByTestId("mobile-preview-download-pdf"));
     expect(screen.getByTestId("download-count")).toHaveTextContent("1");
 
     // Close via Close button and confirm unmount
