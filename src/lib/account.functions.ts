@@ -31,7 +31,10 @@ export const deleteAccount = createServerFn({ method: "POST" })
     if (Array.isArray(attachments) && attachments.length > 0) {
       const paths = attachments
         .map((row: { storage_path?: string }) => row.storage_path)
-        .filter((p): p is string => typeof p === "string" && p.length > 0);
+        // Only ever remove files inside this person's own storage folder.
+        .filter(
+          (p): p is string => typeof p === "string" && p.startsWith(`${userId}/`) && !p.includes(".."),
+        );
 
       for (let i = 0; i < paths.length; i += STORAGE_REMOVE_CHUNK_SIZE) {
         const chunk = paths.slice(i, i + STORAGE_REMOVE_CHUNK_SIZE);
