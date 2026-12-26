@@ -508,9 +508,12 @@ export function JobDetailSheet({
     }
   };
 
+  const reloadRef = useRef(reload);
+  reloadRef.current = reload;
+
   useEffect(() => {
     if (open && jobId) {
-      void reload(jobId);
+      void reloadRef.current(jobId);
     } else if (!open) {
       setBundle(null);
       setActionError(null);

@@ -143,67 +143,84 @@ export function useResumeAccount(options: Options) {
   const lastRefresh = useRef(0);
 
   const userId = user?.id ?? null;
+  const userAppAccent = user?.appAccent;
+  const userIsDevTest = user?.isDevTest;
 
-  const fingerprint = (resume: StoredResume) =>
-    hashText(JSON.stringify(optionsRef.current.normalize(resume)));
+  const fingerprint = useCallback(
+    (resume: StoredResume) => hashText(JSON.stringify(optionsRef.current.normalize(resume))),
+    [],
+  );
 
-  const remember = () => {
+  const remember = useCallback(() => {
     const known: Record<string, KnownEntry> = {};
     for (const [id, entry] of synced.current)
       known[id] = { revision: entry.revision, hash: entry.hash };
     localStorage.setItem(SYNCED_KEY, JSON.stringify(known));
-  };
+  }, []);
 
-  const setAccountCopy = (id: string, account: AccountResume | null) => {
-    if (account) synced.current.set(id, syncedEntry(account.resume, account.revision, fingerprint));
-    else synced.current.delete(id);
-  };
+  const setAccountCopy = useCallback(
+    (id: string, account: AccountResume | null) => {
+      if (account)
+        synced.current.set(id, syncedEntry(account.resume, account.revision, fingerprint));
+      else synced.current.delete(id);
+    },
+    [fingerprint],
+  );
 
-  const writeConflicts = (next: ResumeConflict[]) => {
+  const writeConflicts = useCallback((next: ResumeConflict[]) => {
     conflictsRef.current = next;
     setConflicts(next);
-  };
+  }, []);
 
-  const addConflict = (conflict: ResumeConflict) => {
-    writeConflicts([...conflictsRef.current.filter((c) => c.id !== conflict.id), conflict]);
-  };
+  const addConflict = useCallback(
+    (conflict: ResumeConflict) => {
+      writeConflicts([...conflictsRef.current.filter((c) => c.id !== conflict.id), conflict]);
+    },
+    [writeConflicts],
+  );
 
-  const currentPlan = () =>
-    planSync(
-      synced.current,
-      optionsRef.current.resumes.filter((r) => !optionsRef.current.isPlaceholder(r)),
-      new Set(conflictsRef.current.map((c) => c.id)),
-    );
+  const currentPlan = useCallback(
+    () =>
+      planSync(
+        synced.current,
+        optionsRef.current.resumes.filter((r) => !optionsRef.current.isPlaceholder(r)),
+        new Set(conflictsRef.current.map((c) => c.id)),
+      ),
+    [],
+  );
 
-  const updatePending = () => {
+  const updatePending = useCallback(() => {
     const plan = currentPlan();
     const ids = [...plan.upserts.map((r) => r.id), ...plan.deletes];
     setPendingIds((prev) => (prev.join("\n") === ids.join("\n") ? prev : ids));
     return plan;
-  };
+  }, [currentPlan]);
 
   /**
    * Ends an account's hold on the list in this browser. The list is emptied only when
    * everything in it is safely in the account; otherwise it stays here, still marked as theirs.
    */
-  const release = (ownerId: string, everythingSaved: boolean) => {
-    const current = optionsRef.current;
-    writeConflicts([]);
-    setPendingIds([]);
-    setPhase("idle");
-    if (!everythingSaved) {
-      if (localStorage.getItem(OWNER_KEY) !== null || synced.current.size > 0) {
-        localStorage.setItem(OWNER_KEY, ownerId);
+  const release = useCallback(
+    (ownerId: string, everythingSaved: boolean) => {
+      const current = optionsRef.current;
+      writeConflicts([]);
+      setPendingIds([]);
+      setPhase("idle");
+      if (!everythingSaved) {
+        if (localStorage.getItem(OWNER_KEY) !== null || synced.current.size > 0) {
+          localStorage.setItem(OWNER_KEY, ownerId);
+        }
+        current.notify("Some changes weren't saved to your account. They stay in this browser.");
+        return;
       }
-      current.notify("Some changes weren't saved to your account. They stay in this browser.");
-      return;
-    }
-    localStorage.removeItem(OWNER_KEY);
-    localStorage.removeItem(SYNCED_KEY);
-    synced.current = new Map();
-    current.setResumes([current.makeDefault()]);
-    current.onReplaced();
-  };
+      localStorage.removeItem(OWNER_KEY);
+      localStorage.removeItem(SYNCED_KEY);
+      synced.current = new Map();
+      current.setResumes([current.makeDefault()]);
+      current.onReplaced();
+    },
+    [writeConflicts],
+  );
 
   useEffect(() => {
     const { data } = supabase.auth.onAuthStateChange((_event, session) => {
@@ -232,10 +249,10 @@ export function useResumeAccount(options: Options) {
   }, []);
 
   useEffect(() => {
-    if (user && !user.isDevTest && user.appAccent) {
-      setLocalAppAccent(user.appAccent);
+    if (userId && !userIsDevTest && userAppAccent) {
+      setLocalAppAccent(userAppAccent);
     }
-  }, [user?.id, user?.appAccent, user?.isDevTest]);
+  }, [userId, userAppAccent, userIsDevTest]);
 
   useEffect(() => {
     const previous = userIdRef.current;
@@ -309,7 +326,7 @@ export function useResumeAccount(options: Options) {
     return () => {
       cancelled = true;
     };
-  }, [userId]);
+  }, [userId, currentPlan, release, writeConflicts, fingerprint, remember]);
 
   /** Saves what is waiting. Resolves true when the account holds everything except open conflicts. */
   const flush = useCallback(() => {
@@ -378,7 +395,7 @@ export function useResumeAccount(options: Options) {
       }
     });
     return queue.current;
-  }, []);
+  }, [currentPlan, fingerprint, addConflict, setAccountCopy, remember, updatePending]);
 
   /** Brings in changes made on other devices to resumes that have nothing waiting here. */
   const refresh = useCallback(() => {
@@ -435,7 +452,7 @@ export function useResumeAccount(options: Options) {
       }
     });
     return queue.current;
-  }, []);
+  }, [currentPlan, setAccountCopy, remember]);
 
   const { resumes } = options;
   useEffect(() => {
@@ -469,7 +486,17 @@ export function useResumeAccount(options: Options) {
       clearTimeout(planTimer);
       if (saveTimer !== null) clearTimeout(saveTimer);
     };
-  }, [resumes, conflicts, userId, ready, flush]);
+  }, [
+    resumes,
+    conflicts,
+    userId,
+    ready,
+    flush,
+    setAccountCopy,
+    remember,
+    writeConflicts,
+    updatePending,
+  ]);
 
   useEffect(() => {
     if (!userId || !ready || phase !== "error") return;
@@ -499,24 +526,27 @@ export function useResumeAccount(options: Options) {
     };
   }, [flush, refresh]);
 
-  const resolve = useCallback((id: string, choice: ConflictChoice) => {
-    const conflict = conflictsRef.current.find((c) => c.id === id);
-    if (!conflict) return;
-    const current = optionsRef.current;
-    const result = resolveConflict({
-      resumes: current.resumes,
-      conflict,
-      choice,
-      suffix: Date.now().toString(36),
-    });
-    setAccountCopy(id, result.account);
-    remember();
-    writeConflicts(conflictsRef.current.filter((c) => c.id !== id));
-    if (result.resumes !== current.resumes) {
-      current.setResumes(result.resumes.length > 0 ? result.resumes : [current.makeDefault()]);
-      current.onReplaced();
-    }
-  }, []);
+  const resolve = useCallback(
+    (id: string, choice: ConflictChoice) => {
+      const conflict = conflictsRef.current.find((c) => c.id === id);
+      if (!conflict) return;
+      const current = optionsRef.current;
+      const result = resolveConflict({
+        resumes: current.resumes,
+        conflict,
+        choice,
+        suffix: Date.now().toString(36),
+      });
+      setAccountCopy(id, result.account);
+      remember();
+      writeConflicts(conflictsRef.current.filter((c) => c.id !== id));
+      if (result.resumes !== current.resumes) {
+        current.setResumes(result.resumes.length > 0 ? result.resumes : [current.makeDefault()]);
+        current.onReplaced();
+      }
+    },
+    [setAccountCopy, remember, writeConflicts],
+  );
 
   const updateDisplayName = useCallback(async (nextName: string) => {
     const trimmed = nextName.trim();
@@ -565,7 +595,7 @@ export function useResumeAccount(options: Options) {
     setUser(null);
     if (ownerId) release(ownerId, everythingSaved);
     if (everythingSaved) optionsRef.current.notify("Logged out");
-  }, [flush]);
+  }, [flush, release]);
 
   const completeAccountDeletion = useCallback(async () => {
     const ownerId = userIdRef.current;
@@ -590,7 +620,7 @@ export function useResumeAccount(options: Options) {
     current.setResumes([current.makeDefault()]);
     current.onReplaced();
     current.notify("Your account has been deleted.");
-  }, []);
+  }, [writeConflicts]);
 
   const status: AccountStatus = !user
     ? "guest"

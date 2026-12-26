@@ -3795,7 +3795,7 @@ function ResumeFlowStudio() {
       window.removeEventListener("storage", handleStorage);
       window.removeEventListener(BYOK_FALLBACK_EVENT, handleByokFallback);
     };
-  }, []);
+  }, [showToast]);
 
   useEffect(() => {
     if (!editingSectionId) return;
