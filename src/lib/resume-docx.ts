@@ -16,6 +16,7 @@ import {
 import { isSectionVisible, isSubheadingVisible } from "@/lib/resume-content";
 import { normalizeHeadingStyle } from "@/lib/section-heading-styles";
 import { normalizeHeaderConfig } from "@/lib/header-style";
+import { resolveResumeColors } from "@/lib/resume-colors";
 
 export function buildResumeFileName(
   fullName?: string,
@@ -181,7 +182,10 @@ export function generateResumeDocxBytes(resume: any): Uint8Array {
   const fontCfg = customize.font || {};
   const sizeCfg = customize.fontSize || {};
   const spacingCfg = customize.spacing || {};
-  const colorCfg = customize.colors || {};
+  const resolvedColors = resolveResumeColors(customize.colors, {
+    templateVariant: customize.templateVariant,
+    bannerBg: customize.bannerBg,
+  });
   const headingCfg = customize.headings || {};
   const linksClickable = customize.links?.clickable !== false;
   const entryCfg = normalizeEntryLayoutConfig(customize.entries);
@@ -190,7 +194,7 @@ export function generateResumeDocxBytes(resume: any): Uint8Array {
   const bodyFont = fontCfg.body || "Calibri";
   const nameFont = fontCfg.name && fontCfg.name !== "same" ? fontCfg.name : bodyFont;
   const headingStyle = normalizeHeadingStyle(headingCfg.style);
-  const primaryHex = (colorCfg.primary || "#1B365D").replace(/^#/, "").toUpperCase();
+  const primaryHex = resolvedColors.accentColor.replace(/^#/, "").toUpperCase();
   const bodySizeHalfPt = Math.max(16, Math.round((Number(sizeCfg.base) || 10) * 2));
   const nameSizeHalfPt = bodySizeHalfPt + Math.round((Number(sizeCfg.fullNameOffset) || 10) * 2);
   const titleSizeHalfPt = bodySizeHalfPt + Math.round((Number(sizeCfg.titleOffset) || 2) * 2);

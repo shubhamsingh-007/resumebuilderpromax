@@ -107,16 +107,16 @@ export function AddContentDialog({
               key={option.id}
               type="button"
               onClick={() => onAdd(option)}
-              className={`group flex flex-col rounded-[14px] p-4 text-left transition-all duration-[150ms] cursor-pointer focus:outline-hidden focus-visible:ring-2 focus-visible:ring-[#BE185D] ${
+              className={`group flex flex-col rounded-[14px] p-4 text-left transition-all duration-[150ms] cursor-pointer focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-primary ${
                 option.id === "custom"
-                  ? "border border-dashed border-slate-200 bg-white hover:border-[#BE185D] hover:bg-[#FDF2F8]/50"
-                  : "border border-[#ECE7E4] bg-[#F3F2F7]/70 hover:border-[#BE185D]/50 hover:bg-white hover:shadow-xs"
+                  ? "border border-dashed border-slate-200 bg-white hover:border-brand-primary hover:bg-brand-selected-bg/50"
+                  : "border border-[#ECE7E4] bg-[#F3F2F7]/70 hover:border-brand-primary/50 hover:bg-white hover:shadow-xs"
               }`}
             >
               <span className="flex items-center gap-2 text-sm font-semibold text-[#18152B]">
                 <SectionIcon
                   kind={option.id}
-                  className="h-4 w-4 shrink-0 text-slate-600 group-hover:text-[#BE185D] transition-colors"
+                  className="h-4 w-4 shrink-0 text-slate-600 group-hover:text-brand-primary transition-colors"
                 />
                 {option.title}
               </span>
@@ -266,11 +266,11 @@ export function StartScreen<T extends StartTemplate>({
           <button
             type="button"
             onClick={onLogoClick}
-            className="flex items-center gap-2.5 px-1 sm:px-1.5 shrink-0 text-left cursor-pointer rounded-xl focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#BE185D]"
+            className="flex items-center gap-2.5 px-1 sm:px-1.5 shrink-0 text-left cursor-pointer rounded-xl focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-primary"
           >
             <BrandMark className="h-9 w-9" />
             <span className="whitespace-nowrap text-[17px] font-bold tracking-tight text-[#18152B] font-display">
-              Resume <span className="text-[#BE185D]">Typeset</span>
+              Resume <span className="text-brand-primary">Typeset</span>
             </span>
           </button>
           <nav
@@ -303,7 +303,7 @@ export function StartScreen<T extends StartTemplate>({
             aria-label="Job Tracker"
             className="flex h-9 items-center gap-1.5 rounded-[10px] border border-[#ECE7E4] bg-white px-3 text-xs font-semibold text-[#18152B] shadow-xs hover:bg-[#F3F2F7] transition-colors lg:hidden"
           >
-            <Briefcase className="h-4 w-4 shrink-0 text-[#BE185D]" />
+            <Briefcase className="h-4 w-4 shrink-0 text-brand-primary" />
             <span className="hidden sm:inline">Job Tracker</span>
           </Link>
           {account}
@@ -337,7 +337,7 @@ export function StartScreen<T extends StartTemplate>({
                   type="button"
                   aria-pressed={filter === name}
                   onClick={() => setFilter(name)}
-                  className={`h-9 rounded-full border px-4 text-xs sm:text-sm font-medium transition-colors cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#BE185D] ${
+                  className={`h-9 rounded-full border px-4 text-xs sm:text-sm font-medium transition-colors cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-primary ${
                     filter === name
                       ? "border-slate-200 bg-white text-[#18152B] font-semibold shadow-xs"
                       : "border-[#ECE7E4] bg-transparent text-slate-600 hover:bg-white/70 hover:text-[#18152B]"
@@ -374,7 +374,7 @@ export function StartScreen<T extends StartTemplate>({
                 aria-label={`Use the ${template.name} template`}
                 className="group flex flex-col gap-2.5 text-left focus:outline-hidden cursor-pointer"
               >
-                <span className="block rounded-[14px] bg-[#F3F2F7] border border-[#ECE7E4] p-2.5 transition-all duration-[180ms] group-hover:-translate-y-0.5 group-hover:border-[#BE185D]/60 group-hover:shadow-lg group-focus-visible:ring-2 group-focus-visible:ring-[#BE185D]">
+                <span className="block rounded-[14px] bg-[#F3F2F7] border border-[#ECE7E4] p-2.5 transition-all duration-[180ms] group-hover:-translate-y-0.5 group-hover:border-brand-primary/60 group-hover:shadow-lg group-focus-visible:ring-2 group-focus-visible:ring-brand-primary">
                   <span className="block overflow-hidden rounded-[8px] shadow-[0_2px_10px_rgba(24,21,43,0.10)] ring-1 ring-black/5">
                     <ScaledPage>{renderPreview(template)}</ScaledPage>
                   </span>

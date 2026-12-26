@@ -18,6 +18,21 @@ import { ResponsiveModal } from "@/components/ui/responsive-modal";
 import { useIsDesktopLayout, useVirtualKeyboardOpen } from "@/hooks/use-media-query";
 import { RichTextField } from "@/components/RichTextField";
 import { PillSlider } from "@/components/ui/pill-slider";
+import { ColorsCustomizer } from "@/components/ColorsCustomizer";
+import {
+  DEFAULT_COLORS_CONFIG,
+  normalizeColorsConfig,
+  resolveResumeColors,
+  type ResumeColorsConfig,
+} from "@/lib/resume-colors";
+import {
+  DEFAULT_FOOTER_CONFIG,
+  DEFAULT_LINKS_CONFIG,
+  normalizeFooterConfig,
+  normalizeLinksConfig,
+  type ResumeFooterConfig,
+  type ResumeLinksConfig,
+} from "@/lib/link-footer-style";
 import {
   parseInlineMarks,
   textParagraphs,
@@ -79,6 +94,7 @@ import {
   ChevronLeft,
   GripVertical,
   ArrowDown,
+  ExternalLink,
 } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { useModalHistory } from "@/hooks/use-modal-history";
@@ -92,6 +108,7 @@ import {
 import { ConflictDialog, ResumeSyncBadge, SyncStatus } from "@/components/ResumeSync";
 import { RESUME_AI_MAX_PROMPT_CHARS } from "@/lib/resume-ai";
 import {
+  BYOK_FALLBACK_EVENT,
   BYOK_STORAGE_KEY,
   IMPORT_RESUME_AI_SYSTEM_PROMPT,
   callByokAI,
@@ -101,6 +118,7 @@ import {
   saveByokConfig,
   testByokConnection,
   type ByokConfig,
+  type ByokFallbackEventDetail,
 } from "@/lib/byok-ai";
 import { ByokSettingsCard } from "@/components/ByokSettingsCard";
 import {
@@ -182,6 +200,7 @@ import { InlineSectionCustomizations } from "@/components/InlineSectionCustomiza
 import {
   BulletStyleCard,
   EntryLayoutCard,
+  FooterCustomizerCard,
   HeadingsCustomizerCard,
   LinksCustomizerCard,
   PhotoCustomizerCard,
@@ -885,12 +904,7 @@ interface ResumeCustomize {
     body: string;
     name: string;
   };
-  colors: {
-    applyTo: string;
-    mode: string;
-    primary: string;
-    secondary: string;
-  };
+  colors: ResumeColorsConfig;
   header: {
     alignment: string;
     arrangement: string;
@@ -906,15 +920,8 @@ interface ResumeCustomize {
     shape: string;
     grayscale: boolean;
   };
-  links: {
-    clickable: boolean;
-    hideHttps: boolean;
-    showIcons: boolean;
-  };
-  footer: {
-    showPageNumbers: boolean;
-    customText: string;
-  };
+  links: ResumeLinksConfig;
+  footer: ResumeFooterConfig;
   sections: {
     skillsFormat: string;
     bulletStyle: string;
@@ -1008,10 +1015,11 @@ const DEFAULT_CUSTOMIZE: ResumeCustomize = {
     name: "same",
   },
   colors: {
-    applyTo: "full",
-    mode: "single",
-    primary: "#1B365D",
-    secondary: "#475569",
+    ...DEFAULT_COLORS_CONFIG,
+    bodyPalette: { ...DEFAULT_COLORS_CONFIG.bodyPalette },
+    headerPalette: { ...DEFAULT_COLORS_CONFIG.headerPalette },
+    borderSides: { ...DEFAULT_COLORS_CONFIG.borderSides },
+    applyAccent: { ...DEFAULT_COLORS_CONFIG.applyAccent },
   },
   header: {
     alignment: "left",
@@ -1029,14 +1037,10 @@ const DEFAULT_CUSTOMIZE: ResumeCustomize = {
     grayscale: false,
   },
   links: {
-    clickable: true,
-    hideHttps: true,
-    showIcons: false,
+    ...DEFAULT_LINKS_CONFIG,
+    headerApply: { ...DEFAULT_LINKS_CONFIG.headerApply },
   },
-  footer: {
-    showPageNumbers: false,
-    customText: "",
-  },
+  footer: { ...DEFAULT_FOOTER_CONFIG },
   sections: {
     skillsFormat: "inline",
     bulletStyle: "•",
@@ -1157,11 +1161,11 @@ export function deepMergeResume(
       entries: normalizeEntryLayoutConfig(rc.entries),
       headings: { ...DEFAULT_CUSTOMIZE.headings, ...(rc.headings || {}) },
       font: { ...DEFAULT_CUSTOMIZE.font, ...(rc.font || {}) },
-      colors: { ...DEFAULT_CUSTOMIZE.colors, ...(rc.colors || {}) },
+      colors: normalizeColorsConfig(rc.colors),
       header: { ...DEFAULT_CUSTOMIZE.header, ...(rc.header || {}) },
       photo: { ...DEFAULT_CUSTOMIZE.photo, ...(rc.photo || {}) },
-      links: { ...DEFAULT_CUSTOMIZE.links, ...(rc.links || {}) },
-      footer: { ...DEFAULT_CUSTOMIZE.footer, ...(rc.footer || {}) },
+      links: normalizeLinksConfig(rc.links),
+      footer: normalizeFooterConfig(rc.footer),
       sections: { ...DEFAULT_CUSTOMIZE.sections, ...(rc.sections || {}) },
     },
   };
@@ -1195,9 +1199,23 @@ function formatRelativeTime(iso: string | null | undefined): string {
   }
 }
 
-function renderInlineRichText(text: string | null | undefined): React.ReactNode {
+interface InlineLinkStyleOptions {
+  underline?: boolean;
+  blueColor?: boolean;
+  linkIcon?: boolean;
+  linkIconColor?: string;
+}
+
+function renderInlineRichText(
+  text: string | null | undefined,
+  linkOpts?: InlineLinkStyleOptions,
+): React.ReactNode {
   if (!text) return null;
   const runs = parseInlineMarks(String(text));
+  const useUnderline = linkOpts?.underline !== false;
+  const useBlue = Boolean(linkOpts?.blueColor);
+  const useIcon = Boolean(linkOpts?.linkIcon);
+  const iconColor = useBlue ? "#2563EB" : linkOpts?.linkIconColor;
   const renderRuns = (items: TextRun[]) =>
     items.map((run, idx) => {
       let node: React.ReactNode = run.text.split("\n").map((line, i) => (
@@ -1211,8 +1229,21 @@ function renderInlineRichText(text: string | null | undefined): React.ReactNode 
       if (run.underline) node = <u>{node}</u>;
       if (run.href)
         node = (
-          <a href={run.href} target="_blank" rel="noopener noreferrer" className="underline">
+          <a
+            href={run.href}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={useUnderline ? "underline" : "hover:underline"}
+            style={useBlue ? { color: "#2563EB" } : undefined}
+          >
             {node}
+            {useIcon && (
+              <ExternalLink
+                className="inline-block w-[0.8em] h-[0.8em] ml-0.5 align-baseline"
+                style={iconColor ? { color: iconColor } : undefined}
+                aria-hidden="true"
+              />
+            )}
           </a>
         );
       return <React.Fragment key={idx}>{node}</React.Fragment>;
@@ -1260,7 +1291,7 @@ function SortableSubheadingRow({
       style={{ transform: CSS.Transform.toString(transform), transition }}
       className={`grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 px-3 py-3 rounded-xl border bg-white ${
         isDragging
-          ? "z-10 relative border-[#BE185D] shadow-lg"
+          ? "z-10 relative border-brand-primary shadow-lg"
           : visible
             ? "border-slate-200/80"
             : "border-slate-200/80 opacity-60"
@@ -1283,7 +1314,7 @@ function SortableSubheadingRow({
             onMove(event.key === "ArrowUp" ? -1 : 1);
           }
         }}
-        className="p-1.5 -ml-1 text-slate-600 cursor-grab active:cursor-grabbing touch-none hover:text-[#BE185D] disabled:cursor-default disabled:opacity-40"
+        className="p-1.5 -ml-1 text-slate-600 cursor-grab active:cursor-grabbing touch-none hover:text-brand-primary disabled:cursor-default disabled:opacity-40"
       >
         <GripVertical className="w-4 h-4" />
       </button>
@@ -1291,7 +1322,7 @@ function SortableSubheadingRow({
         type="button"
         onClick={onOpen}
         aria-label={`Edit ${label}`}
-        className="min-w-0 text-left py-1 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-[#BE185D]"
+        className="min-w-0 text-left py-1 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-brand-primary"
       >
         <span className="block text-sm font-semibold text-[#18152B] wrap-break-word">{label}</span>
         {description && (
@@ -1305,7 +1336,7 @@ function SortableSubheadingRow({
         onClick={onToggle}
         aria-label={visibilityLabel}
         title={visibilityLabel}
-        className="p-2 rounded-lg text-slate-600 hover:bg-[#FDF2F8] hover:text-[#BE185D]"
+        className="p-2 rounded-lg text-slate-600 hover:bg-brand-selected-bg hover:text-brand-primary"
       >
         {visible ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
       </button>
@@ -1339,7 +1370,7 @@ function SortableContactFieldRow({
       ref={setNodeRef}
       style={{ transform: CSS.Transform.toString(transform), transition }}
       className={`rounded-xl ${
-        isDragging ? "z-10 relative bg-white ring-2 ring-[#BE185D] shadow-lg p-2 -m-2" : ""
+        isDragging ? "z-10 relative bg-white ring-2 ring-brand-primary shadow-lg p-2 -m-2" : ""
       }`}
     >
       <label className="block text-xs font-bold text-[#18152B] mb-1">{label}</label>
@@ -1357,7 +1388,7 @@ function SortableContactFieldRow({
               onMove(event.key === "ArrowUp" ? -1 : 1);
             }
           }}
-          className="p-1.5 -ml-1 text-slate-600 cursor-grab active:cursor-grabbing touch-none hover:text-[#BE185D] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#BE185D]"
+          className="p-1.5 -ml-1 text-slate-600 cursor-grab active:cursor-grabbing touch-none hover:text-brand-primary rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-primary"
         >
           <GripVertical className="w-4 h-4" />
         </button>
@@ -1368,7 +1399,7 @@ function SortableContactFieldRow({
           placeholder={`Enter ${label.toLowerCase()}...`}
           onChange={(e) => onChange(e.target.value)}
           className={`flex-1 px-3.5 py-2.5 rounded-xl bg-[#F3F2F7] text-sm focus:outline-none focus:ring-2 ${
-            error ? "ring-1 ring-rose-300 focus:ring-rose-500" : "focus:ring-[#BE185D]"
+            error ? "ring-1 ring-rose-300 focus:ring-rose-500" : "focus:ring-brand-primary"
           }`}
         />
       </div>
@@ -1550,17 +1581,35 @@ export function ResumePreview({
   const headingPt = basePt + c.fontSize.headingOffset;
   const entryHeaderPt = basePt + c.fontSize.entryHeaderOffset;
 
-  const primaryColor = c.colors.primary;
-  const secondaryColor = c.colors.mode === "twotone" ? c.colors.secondary : primaryColor;
   const variant = c.templateVariant || "standard";
+  const resolvedColors = resolveResumeColors(c.colors, {
+    templateVariant: variant,
+    bannerBg: c.bannerBg,
+  });
+  const primaryColor = resolvedColors.accentColor;
+  const secondaryColor = resolvedColors.dotsBarsBubblesColor;
   const isSidebarLayout = variant === "sidebar-dark" || variant === "sidebar-light";
   const isDarkSidebar = variant === "sidebar-dark";
-  const isDarkBanner = variant === "banner-dark" || c.colors.applyTo === "header";
-  const isSoftBanner = variant === "banner-soft";
+  const isDarkBanner = resolvedColors.hasHeaderBanner && resolvedColors.headerIsDark;
+  const isSoftBanner = resolvedColors.hasHeaderBanner && !resolvedColors.headerIsDark;
 
   // PAGES: content that passes the end of a page moves to the next sheet
   const isLetter = c.document.pageFormat === "Letter";
-  const hasFooter = !isSidebarLayout && Boolean(c.footer.showPageNumbers || c.footer.customText);
+  const linksCfg = normalizeLinksConfig(c.links);
+  const footerCfg = normalizeFooterConfig(c.footer);
+  const inlineLinkOpts: InlineLinkStyleOptions = {
+    underline: linksCfg.underline,
+    blueColor: linksCfg.blueColor,
+    linkIcon: linksCfg.linkIcon,
+    linkIconColor: resolvedColors.linkIconColor,
+  };
+  const footerLeftParts = [
+    footerCfg.showName && personal.fullName?.trim() ? personal.fullName.trim() : null,
+    footerCfg.showEmail && personal.email?.trim() ? personal.email.trim() : null,
+    footerCfg.showCustomFooter && footerCfg.customText.trim() ? footerCfg.customText.trim() : null,
+  ].filter((p): p is string => Boolean(p));
+  const hasFooter =
+    !isSidebarLayout && Boolean(footerCfg.showPageNumbers || footerLeftParts.length > 0);
   const sheetRef = useRef<HTMLDivElement | null>(null);
   const pageCount = usePagedLayout(
     sheetRef,
@@ -1604,10 +1653,44 @@ export function ResumePreview({
               right: 0,
               top: k === 0 ? 0 : top,
               height: k === 0 ? `calc(${pageMinH} - ${borderTopPx}px)` : pageMinH,
-              backgroundColor: "#ffffff",
+              backgroundColor: resolvedColors.hasBorder
+                ? resolvedColors.borderColor
+                : resolvedColors.pageBgColor,
+              backgroundImage: resolvedColors.hasBorder
+                ? resolvedColors.borderImage
+                  ? `url("${resolvedColors.borderImage}")`
+                  : undefined
+                : resolvedColors.pageBgImage
+                  ? `url("${resolvedColors.pageBgImage}")`
+                  : undefined,
+              backgroundSize: "cover",
+              backgroundPosition: "center",
               zIndex: -1,
             }}
-          />
+          >
+            {resolvedColors.hasBorder && (
+              <div
+                data-testid="resume-border-inner"
+                style={{
+                  position: "absolute",
+                  top: resolvedColors.config.borderSides.top ? `${resolvedColors.borderPx}px` : 0,
+                  right: resolvedColors.config.borderSides.right ? `${resolvedColors.borderPx}px` : 0,
+                  bottom: resolvedColors.config.borderSides.bottom ? `${resolvedColors.borderPx}px` : 0,
+                  left: resolvedColors.config.borderSides.left ? `${resolvedColors.borderPx}px` : 0,
+                  backgroundColor: resolvedColors.pageBgColor,
+                }}
+              />
+            )}
+            {!resolvedColors.hasBorder && resolvedColors.pageBgImage && (
+              <div
+                style={{
+                  position: "absolute",
+                  inset: 0,
+                  backgroundColor: "rgba(255,255,255,0.84)",
+                }}
+              />
+            )}
+          </div>
           {k > 0 && (
             <div
               className="no-print"
@@ -1671,8 +1754,9 @@ export function ResumePreview({
     const isUpper = c.headings.capitalization === "uppercase";
     const textTransform = isUpper ? "uppercase" : "capitalize";
     const isCentered = Boolean(c.headings.centered && !inverted);
-    const activePrimary = inverted ? "#ffffff" : primaryColor;
-    const baseTextColor = inverted ? "#ffffff" : styleIdx === 5 ? primaryColor : "#0f172a";
+    const activePrimary = inverted ? "#ffffff" : resolvedColors.headingTextColor;
+    const activeLineColor = inverted ? "rgba(255,255,255,0.4)" : resolvedColors.headingLineColor;
+    const baseTextColor = inverted ? "#ffffff" : resolvedColors.headingTextColor;
     const isSolidBanner = styleIdx === 10;
 
     const iconColor = isSolidBanner
@@ -1735,7 +1819,7 @@ export function ResumePreview({
         <h2
           style={{
             ...baseStyle,
-            borderBottom: `1.5px solid ${inverted ? "rgba(255,255,255,0.35)" : activePrimary}`,
+            borderBottom: `1.5px solid ${inverted ? "rgba(255,255,255,0.35)" : activeLineColor}`,
             paddingBottom: "2px",
           }}
         >
@@ -1755,7 +1839,7 @@ export function ResumePreview({
             style={{
               width: "32px",
               height: "2px",
-              backgroundColor: activePrimary,
+              backgroundColor: activeLineColor,
               margin: isCentered ? "0 auto" : "0",
             }}
           />
@@ -1768,7 +1852,7 @@ export function ResumePreview({
           style={{
             ...baseStyle,
             color: activePrimary,
-            borderBottom: `1px solid ${inverted ? "rgba(255,255,255,0.3)" : "#cbd5e1"}`,
+            borderBottom: `1px solid ${inverted ? "rgba(255,255,255,0.3)" : activeLineColor}`,
             paddingBottom: "2px",
           }}
         >
@@ -1782,8 +1866,8 @@ export function ResumePreview({
         <h2
           style={{
             ...baseStyle,
-            borderTop: `1px solid ${activePrimary}`,
-            borderBottom: `1px solid ${activePrimary}`,
+            borderTop: `1px solid ${activeLineColor}`,
+            borderBottom: `1px solid ${activeLineColor}`,
             padding: "3px 0",
           }}
         >
@@ -1797,7 +1881,7 @@ export function ResumePreview({
         <h2
           style={{
             ...baseStyle,
-            borderLeft: `3.5px solid ${activePrimary}`,
+            borderLeft: `3.5px solid ${activeLineColor}`,
             paddingLeft: "7px",
             color: activePrimary,
           }}
@@ -1813,7 +1897,7 @@ export function ResumePreview({
           style={{
             ...baseStyle,
             backgroundColor: inverted ? "rgba(255,255,255,0.14)" : "#f1f5f9",
-            color: inverted ? "#ffffff" : "#1e293b",
+            color: inverted ? "#ffffff" : activePrimary,
             padding: "3.5px 8px",
             borderRadius: "3px",
           }}
@@ -1836,7 +1920,7 @@ export function ResumePreview({
         <h2
           style={{
             ...baseStyle,
-            borderBottom: `1.5px dotted ${activePrimary}`,
+            borderBottom: `1.5px dotted ${activeLineColor}`,
             paddingBottom: "2px",
           }}
         >
@@ -1846,7 +1930,7 @@ export function ResumePreview({
       );
     }
     if (styleIdx === 8) {
-      const ruleColor = inverted ? "rgba(255,255,255,0.45)" : activePrimary;
+      const ruleColor = inverted ? "rgba(255,255,255,0.45)" : activeLineColor;
       return (
         <h2 style={{ ...baseStyle, color: activePrimary, justifyContent: "center", gap: "8px" }}>
           <span style={{ flex: 1, height: "1px", backgroundColor: ruleColor }} />
@@ -1914,7 +1998,7 @@ export function ResumePreview({
           <path
             d="M0 2.5 Q3 0.5 6 2.5 T12 2.5 T18 2.5 T24 2.5 T30 2.5 T36 2.5 T42 2.5 T48 2.5 T54 2.5 T60 2.5 T66 2.5 T72 2.5 T78 2.5 T84 2.5 T90 2.5 T96 2.5 T102 2.5 T108 2.5 T114 2.5 T120 2.5 T126 2.5 T132 2.5 T138 2.5 T144 2.5 T150 2.5 T156 2.5 T162 2.5 T168 2.5 T174 2.5 T180 2.5 T186 2.5 T192 2.5 T198 2.5 T204 2.5 T210 2.5 T216 2.5 T222 2.5 T228 2.5 T234 2.5 T240 2.5"
             fill="none"
-            stroke={activePrimary}
+            stroke={activeLineColor}
             strokeWidth="1.2"
             strokeLinecap="round"
             vectorEffect="non-scaling-stroke"
@@ -1952,6 +2036,7 @@ export function ResumePreview({
                 )}
                 {renderInlineRichText(
                   runsToMarkdown(runs.map((run) => ({ ...run, align: "left" }))),
+                  inlineLinkOpts,
                 )}
               </div>
             );
@@ -1981,13 +2066,13 @@ export function ResumePreview({
                 >
                   {activeBulletGlyph}
                 </span>
-                <span>{renderInlineRichText(content)}</span>
+                <span>{renderInlineRichText(content, inlineLinkOpts)}</span>
               </div>
             );
           }
           return (
             <p key={i} data-pb="" className={inverted ? "text-white/90" : ""}>
-              {renderInlineRichText(content)}
+              {renderInlineRichText(content, inlineLinkOpts)}
             </p>
           );
         })}
@@ -2042,13 +2127,21 @@ export function ResumePreview({
   ) => {
     const first = order === "org-first" && !hideOrg ? item.org : item.role;
     const second = hideOrg ? "" : order === "org-first" ? item.role : item.org;
-    const subtle = inverted ? "text-white/85" : "text-slate-700";
+    const subtle = inverted ? "text-white/85" : "";
     const subtitleCls = `${entryTextStyleClasses(entryCfg.subtitleStyle)} ${subtle}`;
-    const subtitleInline = entryTextStyleInline(entryCfg.subtitleStyle);
+    const subtitleInline: React.CSSProperties = {
+      ...(entryTextStyleInline(entryCfg.subtitleStyle) || {}),
+      ...(inverted ? {} : { color: resolvedColors.entrySubtitleColor }),
+    };
+    const titleStyle: React.CSSProperties | undefined = inverted
+      ? undefined
+      : { color: resolvedColors.entryTitleColor };
     if (subtitleBelow && first && second) {
       return (
         <div className="flex flex-col">
-          <span className={`font-bold ${inverted ? "text-white" : "text-slate-900"}`}>{first}</span>
+          <span className={`font-bold ${inverted ? "text-white" : ""}`} style={titleStyle}>
+            {first}
+          </span>
           <span className={subtitleCls} style={subtitleInline}>
             {second}
           </span>
@@ -2057,7 +2150,9 @@ export function ResumePreview({
     }
     return (
       <>
-        <span className={`font-bold ${inverted ? "text-white" : "text-slate-900"}`}>{first}</span>
+        <span className={`font-bold ${inverted ? "text-white" : ""}`} style={titleStyle}>
+          {first}
+        </span>
         {second && (
           <span className={subtitleCls} style={subtitleInline}>
             {first ? ", " : ""}
@@ -2086,7 +2181,10 @@ export function ResumePreview({
     const metaColor = inverted ? "text-white/75" : "text-slate-600";
     const dateCls = entryTextStyleClasses(entryCfg.dateStyle);
     const locCls = entryTextStyleClasses(entryCfg.locationStyle);
-    const dateInline = entryTextStyleInline(entryCfg.dateStyle);
+    const dateInline: React.CSSProperties = {
+      ...(entryTextStyleInline(entryCfg.dateStyle) || {}),
+      ...(inverted ? {} : { color: resolvedColors.datesColor }),
+    };
     const locInline = entryTextStyleInline(entryCfg.locationStyle);
     const isLocFirst = entryCfg.dateLocationOrder === "location-date";
     type EntryMetaItem = { text: string; cls: string; style: React.CSSProperties | undefined };
@@ -2288,8 +2386,10 @@ export function ResumePreview({
       key={key}
       className="px-2 py-0.5 rounded text-[0.9em] font-medium"
       style={{
-        backgroundColor: inverted ? "rgba(255,255,255,0.16)" : `${primaryColor}12`,
-        color: inverted ? "#ffffff" : primaryColor,
+        backgroundColor: inverted
+          ? "rgba(255,255,255,0.16)"
+          : `${resolvedColors.dotsBarsBubblesColor}16`,
+        color: inverted ? "#ffffff" : resolvedColors.dotsBarsBubblesColor,
       }}
     >
       {text}
@@ -2342,7 +2442,7 @@ export function ResumePreview({
                   </div>
                 ) : (
                   <div className={inverted ? "text-white/80" : "text-slate-700"}>
-                    {renderInlineRichText(g.items)}
+                    {renderInlineRichText(g.items, inlineLinkOpts)}
                   </div>
                 ))}
             </div>
@@ -2362,7 +2462,7 @@ export function ResumePreview({
                   {g.items ? ": " : ""}
                 </span>
               )}
-              {g.items && renderInlineRichText(g.items)}
+              {g.items && renderInlineRichText(g.items, inlineLinkOpts)}
             </React.Fragment>
           ))}
         </p>
@@ -2418,7 +2518,7 @@ export function ResumePreview({
                   {renderDescription(g.items, inverted, entryCfg.indentBody)}
                 </div>
               ) : (
-                <span className={soft}>{renderInlineRichText(g.items)}</span>
+                <span className={soft}>{renderInlineRichText(g.items, inlineLinkOpts)}</span>
               ))}
           </div>
         ))}
@@ -2551,7 +2651,7 @@ export function ResumePreview({
 
         {sec.type === "summary" && (
           <p data-pb="" className={inverted ? "text-white/90" : "text-slate-800"}>
-            {renderInlineRichText(sec.summaryText)}
+            {renderInlineRichText(sec.summaryText, inlineLinkOpts)}
           </p>
         )}
 
@@ -2562,7 +2662,7 @@ export function ResumePreview({
     );
   };
 
-  const isBorderAccent = c.colors.applyTo === "border";
+  const isBorderAccent = resolvedColors.hasBorder;
   const photoRadius =
     c.photo.shape === "circle" ? "9999px" : c.photo.shape === "rounded" ? "12px" : "2px";
 
@@ -2649,7 +2749,7 @@ export function ResumePreview({
           </div>
           {headerSummaries.map((sec) => (
             <p key={sec.id} data-testid="header-summary" className="mt-2 text-[0.92em]">
-              {renderInlineRichText(sec.summaryText)}
+              {renderInlineRichText(sec.summaryText, inlineLinkOpts)}
             </p>
           ))}
           {horizontal && activeContacts.length > 0 && (
@@ -2878,13 +2978,9 @@ export function ResumePreview({
   // STANDARD & TOP-BANNER TEMPLATES
   const headerCfg = normalizeHeaderConfig(c.header);
   const isSideHeader = layoutCfg.columns !== "one" && layoutCfg.headerPosition !== "top";
-  const headerBg =
-    !isSideHeader && isDarkBanner
-      ? c.bannerBg || primaryColor
-      : !isSideHeader && isSoftBanner
-        ? c.bannerBg || "#f3f4f6"
-        : "transparent";
-  const headerLightText = !isSideHeader && isDarkBanner;
+  const headerBg = !isSideHeader && resolvedColors.hasHeaderBanner ? resolvedColors.headerBgColor : "transparent";
+  const headerBgImg = !isSideHeader && resolvedColors.hasHeaderBanner ? resolvedColors.headerBgImage : null;
+  const headerLightText = !isSideHeader && resolvedColors.hasHeaderBanner && resolvedColors.headerIsDark;
   const photoPos = headerCfg.photoPos || "right";
 
   const photoEl = safePhoto ? (
@@ -2905,14 +3001,18 @@ export function ResumePreview({
 
   const renderStandardHeader = (inColumn = false) => (
     <header
+      data-testid="resume-header"
       style={{
         padding: inColumn
           ? `0 0 ${c.spacing.elementGap * 1.1}px 0`
-          : isDarkBanner || isSoftBanner
+          : resolvedColors.hasHeaderBanner
             ? `${c.spacing.marginY}mm ${c.spacing.marginX}mm ${c.spacing.marginY * 0.8}mm`
             : `${c.spacing.marginY}mm ${c.spacing.marginX}mm ${c.spacing.elementGap * 0.8}px`,
         backgroundColor: inColumn ? "transparent" : headerBg,
-        color: !inColumn && headerLightText ? "#ffffff" : "#0f172a",
+        backgroundImage: !inColumn && headerBgImg ? `url("${headerBgImg}")` : undefined,
+        backgroundSize: "cover",
+        backgroundPosition: "center",
+        color: !inColumn && resolvedColors.hasHeaderBanner ? resolvedColors.headerTextColor : resolvedColors.bodyTextColor,
         textAlign: headerCfg.alignment,
       }}
     >
@@ -2941,7 +3041,7 @@ export function ResumePreview({
                 fontSize: `${inColumn ? namePt * 0.92 : namePt}pt`,
                 fontWeight: headerCfg.nameStyle === "normal" ? 400 : 700,
                 lineHeight: 1.15,
-                color: !inColumn && headerLightText ? "#ffffff" : primaryColor,
+                color: resolvedColors.nameColor,
               }}
             >
               {personal.fullName || "Your Name"}
@@ -2952,7 +3052,7 @@ export function ResumePreview({
                   fontSize: `${titlePt}pt`,
                   fontWeight: 400,
                   fontStyle: headerCfg.titleStyle,
-                  color: !inColumn && headerLightText ? "rgba(255,255,255,0.88)" : secondaryColor,
+                  color: resolvedColors.jobTitleColor,
                 }}
               >
                 {personal.title}
@@ -2969,7 +3069,12 @@ export function ResumePreview({
                     ? "grid grid-cols-2 gap-x-4 gap-y-1"
                     : `flex flex-wrap items-center gap-y-1 ${headerCfg.alignment === "center" ? "justify-center" : ""}`
               }`}
-              style={{ color: !inColumn && headerLightText ? "rgba(255,255,255,0.92)" : "#1e293b" }}
+              style={{
+                color:
+                  !inColumn && resolvedColors.hasHeaderBanner
+                    ? resolvedColors.headerTextColor
+                    : resolvedColors.bodyTextColor,
+              }}
             >
               {activeContacts.map((item, idx) => {
                 const showIcon = headerCfg.separator === "icon" || c.links.showIcons;
@@ -2981,6 +3086,33 @@ export function ResumePreview({
                         ? "•"
                         : ""
                     : "";
+                const isLinkContact = item.key === "linkedin" || item.key === "website";
+                const headerLinkAllowed =
+                  item.key === "email"
+                    ? linksCfg.headerApply.email
+                    : item.key === "phone"
+                      ? linksCfg.headerApply.phone
+                      : item.key === "linkedin"
+                        ? linksCfg.headerApply.linkedin
+                        : item.key === "website"
+                          ? linksCfg.headerApply.website
+                          : false;
+                const applyHeaderUnderline = headerLinkAllowed && linksCfg.underline;
+                const applyHeaderBlue = headerLinkAllowed && linksCfg.blueColor;
+                const applyHeaderLinkIcon = isLinkContact && linksCfg.linkIcon;
+                const contactIconAccent = applyHeaderBlue
+                  ? headerLightText
+                    ? "#93C5FD"
+                    : "#2563EB"
+                  : isLinkContact
+                    ? resolvedColors.linkIconColor
+                    : resolvedColors.headerIconColor;
+                const contactTextStyle: React.CSSProperties = {
+                  ...(applyHeaderUnderline ? { textDecoration: "underline" } : {}),
+                  ...(applyHeaderBlue
+                    ? { color: headerLightText ? "#93C5FD" : "#2563EB" }
+                    : {}),
+                };
 
                 const inner = (
                   <span className="inline-flex items-center gap-1.5">
@@ -2988,11 +3120,18 @@ export function ResumePreview({
                       <ContactIconBadge
                         icon={item.icon}
                         iconStyle={headerCfg.iconStyle}
-                        accentColor={primaryColor}
-                        inverted={!inColumn && headerLightText}
+                        accentColor={contactIconAccent}
+                        inverted={!inColumn && headerLightText && !resolvedColors.config.applyAccent.headerIcons && !applyHeaderBlue}
                       />
                     )}
-                    <span>{item.value}</span>
+                    <span style={contactTextStyle}>{item.value}</span>
+                    {applyHeaderLinkIcon && (
+                      <ExternalLink
+                        className="w-3 h-3 shrink-0"
+                        style={{ color: contactIconAccent }}
+                        aria-hidden="true"
+                      />
+                    )}
                   </span>
                 );
 
@@ -3002,12 +3141,12 @@ export function ResumePreview({
                     {headerCfg.arrangement === "inline" && !sepChar && idx > 0 && (
                       <span className="mx-2" />
                     )}
-                    {c.links.clickable && item.href ? (
+                    {linksCfg.clickable && item.href ? (
                       <a
                         href={item.href}
                         target="_blank"
                         rel="noreferrer"
-                        className="hover:underline"
+                        className={applyHeaderUnderline ? "underline" : "hover:underline"}
                         style={{ color: "inherit" }}
                       >
                         {inner}
@@ -3028,7 +3167,7 @@ export function ResumePreview({
               className="mt-2"
               style={{ color: !inColumn && headerLightText ? "rgba(255,255,255,0.92)" : "#1e293b" }}
             >
-              {renderInlineRichText(sec.summaryText)}
+              {renderInlineRichText(sec.summaryText, inlineLinkOpts)}
             </p>
           ))}
         </div>
@@ -3065,8 +3204,11 @@ export function ResumePreview({
         fontFamily: bodyFont,
         fontSize: `${basePt}pt`,
         lineHeight: c.spacing.lineHeight,
-        color: "#1e293b",
-        borderTop: isBorderAccent ? `6px solid ${primaryColor}` : "none",
+        color: resolvedColors.bodyTextColor,
+        paddingTop: isBorderAccent && resolvedColors.config.borderSides.top ? `${resolvedColors.borderPx}px` : 0,
+        paddingRight: isBorderAccent && resolvedColors.config.borderSides.right ? `${resolvedColors.borderPx}px` : 0,
+        paddingBottom: isBorderAccent && resolvedColors.config.borderSides.bottom ? `${resolvedColors.borderPx}px` : 0,
+        paddingLeft: isBorderAccent && resolvedColors.config.borderSides.left ? `${resolvedColors.borderPx}px` : 0,
         position: "relative",
       }}
     >
@@ -3076,7 +3218,7 @@ export function ResumePreview({
         style={{
           padding: isSideHeader
             ? `${c.spacing.marginY}mm ${c.spacing.marginX}mm`
-            : `${isDarkBanner || isSoftBanner ? c.spacing.elementGap * 1.4 : c.spacing.elementGap * 0.5}px ${c.spacing.marginX}mm ${c.spacing.marginY}mm`,
+            : `${resolvedColors.hasHeaderBanner ? c.spacing.elementGap * 1.4 : c.spacing.elementGap * 0.5}px ${c.spacing.marginX}mm ${c.spacing.marginY}mm`,
         }}
       >
         {layoutCfg.columns === "one" && (
@@ -3128,10 +3270,11 @@ export function ResumePreview({
       </div>
 
       {renderPageChrome(
-        isBorderAccent ? 6 : 0,
+        0,
         hasFooter
           ? (pageIndex) => (
               <footer
+                data-testid="resume-footer"
                 style={{
                   position: "absolute",
                   bottom: "6mm",
@@ -3141,8 +3284,12 @@ export function ResumePreview({
                 }}
                 className="flex items-center justify-between text-slate-600 border-t border-slate-100 pt-1.5"
               >
-                <span>{c.footer.customText}</span>
-                {c.footer.showPageNumbers && <span>Page {pageIndex + 1}</span>}
+                <span className="truncate">{footerLeftParts.join("  •  ")}</span>
+                {footerCfg.showPageNumbers && (
+                  <span className="shrink-0">
+                    {pageCount > 1 ? `Page ${pageIndex + 1} / ${pageCount}` : `Page ${pageIndex + 1}`}
+                  </span>
+                )}
               </footer>
             )
           : null,
@@ -3411,8 +3558,34 @@ function ResumeFlowStudio() {
         }
       }
     };
+    const handleByokFallback = (event: Event) => {
+      const detail = (event as CustomEvent<ByokFallbackEventDetail>).detail;
+      if (!detail) return;
+      if (detail.kind === "model") {
+        showToast(
+          `${detail.primaryModel} was busy — completed automatically with ${detail.fallbackModel}`,
+        );
+      } else if (detail.kind === "deprecated") {
+        const nextByok = loadByokConfig();
+        setByokConfig(nextByok);
+        if (!byokOpenRef.current) {
+          setByokDraft(nextByok);
+        }
+        showToast(
+          `${detail.primaryModel} was retired — switched automatically to ${detail.fallbackModel}`,
+        );
+      } else {
+        showToast(
+          `${detail.primaryLabel} hit high demand — completed automatically using fallback (${detail.fallbackLabel})`,
+        );
+      }
+    };
     window.addEventListener("storage", handleStorage);
-    return () => window.removeEventListener("storage", handleStorage);
+    window.addEventListener(BYOK_FALLBACK_EVENT, handleByokFallback);
+    return () => {
+      window.removeEventListener("storage", handleStorage);
+      window.removeEventListener(BYOK_FALLBACK_EVENT, handleByokFallback);
+    };
   }, []);
 
   // Account: while signed in, the resume list is saved to and loaded from the person's account.
@@ -4770,7 +4943,7 @@ function ResumeFlowStudio() {
               onClick={() => handleSwitchView("content")}
               className={`px-3.5 py-2 rounded-xl text-sm font-semibold transition flex items-center gap-2 ${
                 view === "content"
-                  ? "bg-[#FDF2F8] text-[#BE185D]"
+                  ? "bg-brand-selected-bg text-brand-primary"
                   : "text-slate-600 hover:text-[#18152B] hover:bg-slate-100/70"
               }`}
             >
@@ -4782,7 +4955,7 @@ function ResumeFlowStudio() {
               onClick={() => handleSwitchView("customize")}
               className={`px-3.5 py-2 rounded-xl text-sm font-semibold transition flex items-center gap-2 ${
                 view === "customize"
-                  ? "bg-[#FDF2F8] text-[#BE185D]"
+                  ? "bg-brand-selected-bg text-brand-primary"
                   : "text-slate-600 hover:text-[#18152B] hover:bg-slate-100/70"
               }`}
             >
@@ -4794,7 +4967,7 @@ function ResumeFlowStudio() {
               onClick={() => handleSwitchView("ai")}
               className={`px-3.5 py-2 rounded-xl text-sm font-semibold transition flex items-center gap-2 ${
                 view === "ai"
-                  ? "bg-[#FDF2F8] text-[#BE185D]"
+                  ? "bg-brand-selected-bg text-brand-primary"
                   : "text-slate-600 hover:text-[#18152B] hover:bg-slate-100/70"
               }`}
             >
@@ -4841,7 +5014,7 @@ function ResumeFlowStudio() {
                         }}
                         className={`flex items-center justify-between px-2.5 py-2 rounded-xl text-sm cursor-pointer transition ${
                           r.id === activeResume.id
-                            ? "bg-[#FDF2F8] text-[#BE185D] font-semibold"
+                            ? "bg-brand-selected-bg text-brand-primary font-semibold"
                             : "hover:bg-slate-50 text-slate-700"
                         }`}
                       >
@@ -4866,7 +5039,7 @@ function ResumeFlowStudio() {
                         setResumeMenuOpen(false);
                         createNewResume();
                       }}
-                      className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-semibold text-[#BE185D] hover:bg-[#FDF2F8] flex items-center gap-2"
+                      className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-semibold text-brand-primary hover:bg-brand-selected-bg flex items-center gap-2"
                     >
                       <Plus className="w-3.5 h-3.5" /> Create New Resume
                     </button>
@@ -5014,7 +5187,7 @@ function ResumeFlowStudio() {
                           setAccountMode("login");
                           setAccountOpen(true);
                         }}
-                        className="font-semibold text-[#18152B] underline underline-offset-4 hover:text-[#BE185D] transition"
+                        className="font-semibold text-[#18152B] underline underline-offset-4 hover:text-brand-primary transition"
                       >
                         Log in to save them to your account
                       </button>
@@ -5038,7 +5211,7 @@ function ResumeFlowStudio() {
                   <button
                     type="button"
                     onClick={createNewResume}
-                    className="aspect-[210/297] w-full rounded-xl border-2 border-dashed border-[#B7B0C0] bg-transparent hover:border-[#18152B] hover:bg-white/60 transition flex flex-col items-center justify-center gap-2 text-[#6B6478] hover:text-[#18152B] cursor-pointer focus:outline-hidden focus-visible:ring-2 focus-visible:ring-[#BE185D]"
+                    className="aspect-[210/297] w-full rounded-xl border-2 border-dashed border-[#B7B0C0] bg-transparent hover:border-[#18152B] hover:bg-white/60 transition flex flex-col items-center justify-center gap-2 text-[#6B6478] hover:text-[#18152B] cursor-pointer focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-primary"
                   >
                     <Plus className="w-6 h-6" />
                     <span className="text-sm font-bold">New resume</span>
@@ -5056,7 +5229,7 @@ function ResumeFlowStudio() {
                         setView("content");
                       }}
                       aria-label={`Open ${r.name}`}
-                      className="relative block w-full overflow-hidden rounded-xl border border-[#E5E0DA] bg-white shadow-xs transition group-hover:-translate-y-0.5 group-hover:border-[#BE185D]/50 group-hover:shadow-lg focus:outline-hidden focus-visible:ring-2 focus-visible:ring-[#BE185D] text-left"
+                      className="relative block w-full overflow-hidden rounded-xl border border-[#E5E0DA] bg-white shadow-xs transition group-hover:-translate-y-0.5 group-hover:border-brand-primary/50 group-hover:shadow-lg focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-primary text-left"
                     >
                       <ScaledPage>
                         <ResumePreview resume={r} zoom={1} printable={false} />
@@ -5072,7 +5245,7 @@ function ResumeFlowStudio() {
                             setHistory({ past: [], future: [] });
                             setView("content");
                           }}
-                          className="block max-w-full truncate text-left text-base font-bold text-[#18152B] hover:text-[#BE185D] transition"
+                          className="block max-w-full truncate text-left text-base font-bold text-[#18152B] hover:text-brand-primary transition"
                         >
                           {r.name}
                         </button>
@@ -5186,7 +5359,7 @@ function ResumeFlowStudio() {
                   {lastImportedSource && !lastImportedSource.usedAi && (
                     <div
                       data-testid="reparse-ai-banner"
-                      className="bg-[#FDF2F8] border border-[#BE185D]/25 rounded-2xl px-4 py-3 flex items-center justify-between gap-3"
+                      className="bg-brand-selected-bg border border-brand-primary/25 rounded-2xl px-4 py-3 flex items-center justify-between gap-3"
                     >
                       <div className="min-w-0">
                         <div className="text-xs font-bold text-[#18152B]">
@@ -5225,7 +5398,7 @@ function ResumeFlowStudio() {
                   )}
                   <div
                     onClick={() => setEditingSectionId("personal")}
-                    className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 cursor-pointer hover:border-[#BE185D]/40 transition group relative"
+                    className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 cursor-pointer hover:border-brand-primary/40 transition group relative"
                   >
                     <span
                       aria-label="Edit Personal Details"
@@ -5294,7 +5467,7 @@ function ResumeFlowStudio() {
                           <button
                             key={sec.id}
                             onClick={() => setEditingSectionId(sec.id)}
-                            className="w-full bg-white rounded-2xl border border-[#ECE7E4] shadow-xs px-5 py-4 flex items-center gap-3.5 text-left group hover:border-[#BE185D]/40 transition"
+                            className="w-full bg-white rounded-2xl border border-[#ECE7E4] shadow-xs px-5 py-4 flex items-center gap-3.5 text-left group hover:border-brand-primary/40 transition"
                           >
                             <span className="text-[#18152B] flex items-center justify-center shrink-0">
                               {getSectionIcon(sec.kind || sec.type, "w-5 h-5")}
@@ -5304,7 +5477,7 @@ function ResumeFlowStudio() {
                                 {sec.title}
                               </div>
                             </div>
-                            <ChevronDown className="w-4 h-4 shrink-0 text-[#18152B]/65 group-hover:text-[#BE185D] transition" />
+                            <ChevronDown className="w-4 h-4 shrink-0 text-[#18152B]/65 group-hover:text-brand-primary transition" />
                           </button>
                         ))}
 
@@ -5313,7 +5486,7 @@ function ResumeFlowStudio() {
                           className={
                             populatedSections.length === 0
                               ? "mx-auto mt-4 px-10 py-3.5 rounded-2xl bg-[#292524] hover:bg-[#1C1917] text-white text-base font-bold flex items-center justify-center gap-2 shadow-md transition"
-                              : "w-full py-3 rounded-2xl border-2 border-dashed border-slate-300 hover:border-[#BE185D] hover:text-[#BE185D] text-slate-600 text-sm font-semibold flex items-center justify-center gap-2 transition bg-white/60"
+                              : "w-full py-3 rounded-2xl border-2 border-dashed border-slate-300 hover:border-brand-primary hover:text-brand-primary text-slate-600 text-sm font-semibold flex items-center justify-center gap-2 transition bg-white/60"
                           }
                         >
                           <Plus className="w-4 h-4" /> Add Content
@@ -5340,7 +5513,7 @@ function ResumeFlowStudio() {
                               personal: { ...r.personal, fullName: e.target.value },
                             }))
                           }
-                          className="w-full px-3.5 py-2.5 rounded-xl bg-[#F3F2F7] text-sm focus:outline-none focus:ring-2 focus:ring-[#BE185D]"
+                          className="w-full px-3.5 py-2.5 rounded-xl bg-[#F3F2F7] text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary"
                         />
                       </div>
                       <div>
@@ -5356,7 +5529,7 @@ function ResumeFlowStudio() {
                               personal: { ...r.personal, title: e.target.value },
                             }))
                           }
-                          className="w-full px-3.5 py-2.5 rounded-xl bg-[#F3F2F7] text-sm focus:outline-none focus:ring-2 focus:ring-[#BE185D]"
+                          className="w-full px-3.5 py-2.5 rounded-xl bg-[#F3F2F7] text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary"
                         />
                       </div>
                     </div>
@@ -5364,7 +5537,7 @@ function ResumeFlowStudio() {
                       <span className="text-xs font-bold text-[#18152B]">Photo</span>
                       <div
                         onClick={() => photoInputRef.current?.click()}
-                        className="w-24 h-24 rounded-full bg-[#F3F2F7] border-2 border-dashed border-slate-300 hover:border-[#BE185D] flex items-center justify-center cursor-pointer overflow-hidden transition"
+                        className="w-24 h-24 rounded-full bg-[#F3F2F7] border-2 border-dashed border-slate-300 hover:border-brand-primary flex items-center justify-center cursor-pointer overflow-hidden transition"
                       >
                         {activeResume.personal.photo ? (
                           <img
@@ -5588,7 +5761,7 @@ function ResumeFlowStudio() {
                       <button
                         type="button"
                         onClick={closeCurrentEditor}
-                        className="flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-[#BE185D]"
+                        className="flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-brand-primary"
                       >
                         <ChevronLeft className="w-4 h-4" />
                         {headingEditorOpen || editingSubheadingId
@@ -5623,7 +5796,7 @@ function ResumeFlowStudio() {
                                   ),
                                 }))
                               }
-                              className="w-full px-3.5 py-2.5 rounded-xl bg-[#F3F2F7] text-sm font-semibold focus:outline-hidden focus:ring-2 focus:ring-[#BE185D]"
+                              className="w-full px-3.5 py-2.5 rounded-xl bg-[#F3F2F7] text-sm font-semibold focus:outline-hidden focus:ring-2 focus:ring-brand-primary"
                             />
                           </div>
                           <button
@@ -5686,7 +5859,7 @@ function ResumeFlowStudio() {
                                       activeResume.personal.title || "Summary",
                                     )
                                   }
-                                  className="px-2.5 py-1 rounded-lg bg-[#FDF2F8] hover:bg-[#E7E0FF] text-[#BE185D] text-xs font-semibold flex items-center gap-1.5 disabled:opacity-50 transition"
+                                  className="px-2.5 py-1 rounded-lg bg-brand-selected-bg hover:bg-[#E7E0FF] text-brand-primary text-xs font-semibold flex items-center gap-1.5 disabled:opacity-50 transition"
                                 >
                                   {inlineAiLoadingId === `${sec.id}-summary` ? (
                                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -5772,7 +5945,7 @@ function ResumeFlowStudio() {
                                       ),
                                     }))
                                   }
-                                  className="w-full px-3 py-2.5 rounded-xl bg-[#F8F7FA] border border-slate-200 text-sm font-semibold focus:outline-hidden focus:border-[#BE185D]"
+                                  className="w-full px-3 py-2.5 rounded-xl bg-[#F8F7FA] border border-slate-200 text-sm font-semibold focus:outline-hidden focus:border-brand-primary"
                                 />
                               </div>
 
@@ -5826,7 +5999,7 @@ function ResumeFlowStudio() {
                                         ),
                                       }))
                                     }
-                                    className="w-full px-3 py-2.5 rounded-xl bg-[#F8F7FA] border border-slate-200 text-sm focus:outline-hidden focus:border-[#BE185D]"
+                                    className="w-full px-3 py-2.5 rounded-xl bg-[#F8F7FA] border border-slate-200 text-sm focus:outline-hidden focus:border-brand-primary"
                                   />
                                 )}
                               </div>
@@ -5909,7 +6082,7 @@ function ResumeFlowStudio() {
                                         ),
                                       }))
                                     }
-                                    className="w-full px-3 py-2 rounded-lg bg-[#F8F7FA] border border-slate-200 text-xs focus:outline-none focus:border-[#BE185D]"
+                                    className="w-full px-3 py-2 rounded-lg bg-[#F8F7FA] border border-slate-200 text-xs focus:outline-none focus:border-brand-primary"
                                   />
                                 </label>
                                 <label className="space-y-1">
@@ -5937,7 +6110,7 @@ function ResumeFlowStudio() {
                                         ),
                                       }))
                                     }
-                                    className="w-full px-3 py-2 rounded-lg bg-[#F8F7FA] border border-slate-200 text-xs focus:outline-none focus:border-[#BE185D]"
+                                    className="w-full px-3 py-2 rounded-lg bg-[#F8F7FA] border border-slate-200 text-xs focus:outline-none focus:border-brand-primary"
                                   />
                                 </label>
                                 <div className="space-y-1">
@@ -6017,7 +6190,7 @@ function ResumeFlowStudio() {
                                             ),
                                           }))
                                         }
-                                        className="accent-[#BE185D]"
+                                        className="accent-brand-primary"
                                       />
                                       Present
                                     </label>
@@ -6050,7 +6223,7 @@ function ResumeFlowStudio() {
                                       ),
                                     }))
                                   }
-                                  className="w-full px-3 py-2 rounded-lg bg-[#F8F7FA] border border-slate-200 text-xs focus:outline-none focus:border-[#BE185D]"
+                                  className="w-full px-3 py-2 rounded-lg bg-[#F8F7FA] border border-slate-200 text-xs focus:outline-none focus:border-brand-primary"
                                 />
                               </label>
 
@@ -6093,7 +6266,7 @@ function ResumeFlowStudio() {
                                             `${item.role || "Role"} at ${item.org || "Company"}`,
                                           )
                                         }
-                                        className="px-2.5 py-1 rounded-lg bg-[#FDF2F8] hover:bg-[#E7E0FF] text-[#BE185D] text-[11px] font-semibold flex items-center gap-1 disabled:opacity-50 transition"
+                                        className="px-2.5 py-1 rounded-lg bg-brand-selected-bg hover:bg-[#E7E0FF] text-brand-primary text-[11px] font-semibold flex items-center gap-1 disabled:opacity-50 transition"
                                       >
                                         {inlineAiLoadingId === `${sec.id}-${item.id}` ? (
                                           <Loader2 className="w-3 h-3 animate-spin" />
@@ -6121,7 +6294,7 @@ function ResumeFlowStudio() {
                             <button
                               type="button"
                               onClick={() => setHeadingEditorOpen(true)}
-                              className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:border-[#BE185D] hover:text-[#BE185D] flex items-center gap-1.5"
+                              className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:border-brand-primary hover:text-brand-primary flex items-center gap-1.5"
                             >
                               <Edit3 className="w-3.5 h-3.5" /> Edit Heading
                             </button>
@@ -6205,7 +6378,7 @@ function ResumeFlowStudio() {
                             <button
                               type="button"
                               onClick={sec.type === "skills" ? addSkillGroup : addEntry}
-                              className="w-full py-2.5 rounded-xl border border-dashed border-[#BE185D]/50 text-[#BE185D] text-xs font-semibold hover:bg-[#FDF2F8] transition"
+                              className="w-full py-2.5 rounded-xl border border-dashed border-brand-primary/50 text-brand-primary text-xs font-semibold hover:bg-brand-selected-bg transition"
                             >
                               {fieldConfig.addButtonLabel}
                             </button>
@@ -6281,7 +6454,7 @@ function ResumeFlowStudio() {
                           onClick={() => scrollToCustomize(item.id)}
                           className={`whitespace-nowrap min-h-[40px] lg:min-h-0 lg:w-full text-left px-3.5 lg:px-3 py-2 rounded-full lg:rounded-lg text-xs font-semibold transition border lg:border-0 lg:border-l-2 ${
                             isActive
-                              ? "border-[#BE185D] text-[#BE185D] bg-[#FDF2F8] lg:bg-[#FDF2F8]/70"
+                              ? "border-brand-primary text-brand-primary bg-brand-selected-bg lg:bg-brand-selected-bg/70"
                               : "border-[#ECE7E4] lg:border-transparent bg-white lg:bg-transparent text-slate-600 hover:text-[#18152B] hover:bg-white/60"
                           }`}
                         >
@@ -6607,46 +6780,11 @@ function ResumeFlowStudio() {
                 </div>
 
                 {/* 9. COLORS */}
-                <div
+                <ColorsCustomizer
                   id="cust-colors"
-                  className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-4"
-                >
-                  <h2 className="text-lg font-extrabold text-[#18152B]">Colors</h2>
-                  <div className="grid grid-cols-3 gap-2">
-                    {[
-                      { id: "full", label: "Full Page" },
-                      { id: "header", label: "Header" },
-                      { id: "border", label: "Border" },
-                    ].map((opt) => (
-                      <button
-                        key={opt.id}
-                        onClick={() => patchCustomize("colors", { applyTo: opt.id })}
-                        className={`py-2.5 rounded-xl border-2 text-xs font-semibold transition ${c.colors.applyTo === opt.id ? "border-[#BE185D] bg-[#FDF2F8] text-[#BE185D]" : "border-slate-200 text-slate-600"}`}
-                      >
-                        {opt.label}
-                      </button>
-                    ))}
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2.5">
-                    {PRESET_COLORS.map((sw) => (
-                      <button
-                        key={sw.hex}
-                        onClick={() => patchCustomize("colors", { primary: sw.hex })}
-                        title={sw.name}
-                        className={`w-8 h-8 rounded-full transition ${c.colors.primary.toLowerCase() === sw.hex.toLowerCase() ? "ring-2 ring-offset-2 ring-[#BE185D]" : ""}`}
-                        style={{ backgroundColor: sw.hex }}
-                      />
-                    ))}
-                    <input
-                      type="color"
-                      value={c.colors.primary}
-                      onChange={(e) => patchCustomize("colors", { primary: e.target.value })}
-                      aria-label="Custom accent color"
-                      title="Custom color"
-                      className="w-8 h-8 rounded-full border border-slate-200 cursor-pointer p-0 overflow-hidden"
-                    />
-                  </div>
-                </div>
+                  colors={c.colors as unknown as Record<string, unknown>}
+                  onPatchColors={(patch) => patchCustomize("colors", patch)}
+                />
 
                 {/* 10. HEADER */}
                 <HeaderCustomizer
@@ -6676,35 +6814,17 @@ function ResumeFlowStudio() {
                   id="cust-links"
                   headingTag="h2"
                   links={c.links}
+                  hasWebsite={Boolean(activeResume.personal.website?.trim())}
                   onPatchLinks={(patch) => patchCustomize("links", patch)}
                 />
 
                 {/* 13. FOOTER */}
-                <div
+                <FooterCustomizerCard
                   id="cust-footer"
-                  className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-3"
-                >
-                  <h2 className="text-lg font-extrabold text-[#18152B]">Footer</h2>
-                  <label className="flex items-center justify-between text-xs cursor-pointer">
-                    <span className="font-medium text-slate-700">Show Page Numbers</span>
-                    <input
-                      type="checkbox"
-                      checked={c.footer.showPageNumbers}
-                      onChange={(e) =>
-                        patchCustomize("footer", { showPageNumbers: e.target.checked })
-                      }
-                      className="accent-[#BE185D]"
-                    />
-                  </label>
-                  <input
-                    type="text"
-                    aria-label="Optional footer text"
-                    placeholder="Optional footer text..."
-                    value={c.footer.customText}
-                    onChange={(e) => patchCustomize("footer", { customText: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-[#BE185D]"
-                  />
-                </div>
+                  headingTag="h2"
+                  footer={c.footer}
+                  onPatchFooter={(patch) => patchCustomize("footer", patch)}
+                />
 
                 {/* 14. SECTION CUSTOMISATIONS */}
                 <div id="cust-sections" className="space-y-3">
@@ -6872,7 +6992,7 @@ function ResumeFlowStudio() {
                             value={jdText}
                             onChange={(e) => setJdText(e.target.value)}
                             placeholder="Paste the Job Description here..."
-                            className="w-full px-3.5 py-2.5 rounded-xl bg-[#F3F2F7] text-xs leading-relaxed focus:outline-none focus:ring-2 focus:ring-[#BE185D]"
+                            className="w-full px-3.5 py-2.5 rounded-xl bg-[#F3F2F7] text-xs leading-relaxed focus:outline-none focus:ring-2 focus:ring-brand-primary"
                           />
                           {jdError && (
                             <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2">
@@ -6990,7 +7110,7 @@ function ResumeFlowStudio() {
                                         key={i}
                                         className="text-xs text-slate-700 bg-[#F8F7FA] p-2.5 rounded-xl border border-slate-100 flex items-start gap-2"
                                       >
-                                        <span className="font-bold text-[#BE185D]">{i + 1}.</span>
+                                        <span className="font-bold text-brand-primary">{i + 1}.</span>
                                         <span>{rec}</span>
                                       </li>
                                     ))}
@@ -7067,7 +7187,7 @@ function ResumeFlowStudio() {
                                   value={bulletTargetRole}
                                   onChange={(e) => setBulletTargetRole(e.target.value)}
                                   placeholder="e.g. Lead Product Manager"
-                                  className="w-full px-3 py-2 rounded-xl bg-[#F3F2F7] text-xs focus:outline-none focus:ring-2 focus:ring-[#BE185D]"
+                                  className="w-full px-3 py-2 rounded-xl bg-[#F3F2F7] text-xs focus:outline-none focus:ring-2 focus:ring-brand-primary"
                                 />
                               </div>
                             </div>
@@ -7137,7 +7257,7 @@ function ResumeFlowStudio() {
                                       ))}
                                   </div>
                                   <div className="flex justify-center">
-                                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#FDF2F8] border border-[#DDD6FE] text-[10px] font-bold text-[#BE185D]">
+                                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-brand-selected-bg border border-[#DDD6FE] text-[10px] font-bold text-brand-primary">
                                       <ArrowDown className="w-3 h-3" /> AI Rewrite
                                     </span>
                                   </div>
@@ -7145,10 +7265,10 @@ function ResumeFlowStudio() {
                               )}
 
                               <div
-                                className="p-3.5 rounded-xl bg-[#FDF2F8]/60 border border-[#BE185D]/25 text-xs text-slate-800 space-y-1.5 leading-relaxed"
+                                className="p-3.5 rounded-xl bg-brand-selected-bg/60 border border-brand-primary/25 text-xs text-slate-800 space-y-1.5 leading-relaxed"
                                 data-testid="bullet-after-card"
                               >
-                                <div className="text-[10px] font-bold uppercase tracking-wider text-[#BE185D]">
+                                <div className="text-[10px] font-bold uppercase tracking-wider text-brand-primary">
                                   AI Improved (After)
                                 </div>
                                 {bulletResult
@@ -7200,7 +7320,7 @@ function ResumeFlowStudio() {
                             value={summaryFocus}
                             onChange={(e) => setSummaryFocus(e.target.value)}
                             placeholder="Optional target role or focus..."
-                            className="w-full px-3.5 py-2.5 rounded-xl bg-[#F3F2F7] text-xs focus:outline-none focus:ring-2 focus:ring-[#BE185D]"
+                            className="w-full px-3.5 py-2.5 rounded-xl bg-[#F3F2F7] text-xs focus:outline-none focus:ring-2 focus:ring-brand-primary"
                           />
                           {summaryError && (
                             <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2">
@@ -7231,7 +7351,7 @@ function ResumeFlowStudio() {
                                   className="p-3.5 rounded-xl bg-[#F8F7FA] border border-slate-200/80 space-y-2.5"
                                 >
                                   <div className="flex items-center justify-between">
-                                    <span className="px-2 py-0.5 rounded-md bg-[#FDF2F8] text-[#BE185D] text-[10px] font-bold uppercase">
+                                    <span className="px-2 py-0.5 rounded-md bg-brand-selected-bg text-brand-primary text-[10px] font-bold uppercase">
                                       {item.style}
                                     </span>
                                     <button
@@ -7345,7 +7465,7 @@ function ResumeFlowStudio() {
                               <button
                                 key={m.id}
                                 onClick={() => setCoverMode(m.id)}
-                                className={`py-2 rounded-xl border-2 text-xs font-semibold transition ${coverMode === m.id ? "border-[#BE185D] bg-[#FDF2F8] text-[#BE185D]" : "border-slate-200 text-slate-600"}`}
+                                className={`py-2 rounded-xl border-2 text-xs font-semibold transition ${coverMode === m.id ? "border-brand-primary bg-brand-selected-bg text-brand-primary" : "border-slate-200 text-slate-600"}`}
                               >
                                 {m.label}
                               </button>
@@ -7356,14 +7476,14 @@ function ResumeFlowStudio() {
                             value={coverCompany}
                             onChange={(e) => setCoverCompany(e.target.value)}
                             placeholder="Target Company Name (e.g. Stripe)"
-                            className="w-full px-3.5 py-2.5 rounded-xl bg-[#F3F2F7] text-xs focus:outline-none focus:ring-2 focus:ring-[#BE185D]"
+                            className="w-full px-3.5 py-2.5 rounded-xl bg-[#F3F2F7] text-xs focus:outline-none focus:ring-2 focus:ring-brand-primary"
                           />
                           <textarea
                             rows={4}
                             value={coverJd}
                             onChange={(e) => setCoverJd(e.target.value)}
                             placeholder="Paste Job Description or role details..."
-                            className="w-full px-3.5 py-2.5 rounded-xl bg-[#F3F2F7] text-xs leading-relaxed focus:outline-none focus:ring-2 focus:ring-[#BE185D]"
+                            className="w-full px-3.5 py-2.5 rounded-xl bg-[#F3F2F7] text-xs leading-relaxed focus:outline-none focus:ring-2 focus:ring-brand-primary"
                           />
                           {coverError && (
                             <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2">
@@ -7415,7 +7535,7 @@ function ResumeFlowStudio() {
                                 rows={8}
                                 value={coverResult}
                                 onChange={(e) => setCoverResult(e.target.value)}
-                                className="w-full p-3.5 rounded-xl bg-[#F8F7FA] border border-slate-200 text-xs leading-relaxed text-slate-800 focus:outline-none focus:border-[#BE185D]"
+                                className="w-full p-3.5 rounded-xl bg-[#F8F7FA] border border-slate-200 text-xs leading-relaxed text-slate-800 focus:outline-none focus:border-brand-primary"
                               />
                             </div>
                           )}
@@ -7465,7 +7585,7 @@ function ResumeFlowStudio() {
                   const next = computeFitZoom();
                   if (next !== null) setZoom(next);
                 }}
-                className={`px-2 py-0.5 rounded transition ${isAutoFit ? "bg-[#FDF2F8] text-[#BE185D]" : "hover:bg-slate-100 text-slate-600"}`}
+                className={`px-2 py-0.5 rounded transition ${isAutoFit ? "bg-brand-selected-bg text-brand-primary" : "hover:bg-slate-100 text-slate-600"}`}
               >
                 Fit
               </button>
@@ -7578,7 +7698,7 @@ function ResumeFlowStudio() {
                   onClick={() => setTemplateFilter(cat.id)}
                   className={`min-h-[40px] px-4 py-2 rounded-full text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition border cursor-pointer ${
                     active
-                      ? "bg-white border-[#BE185D] text-[#18152B] shadow-xs ring-2 ring-[#BE185D]/15"
+                      ? "bg-white border-brand-primary text-[#18152B] shadow-xs ring-2 ring-brand-primary/15"
                       : "bg-white/70 border-slate-200/90 text-slate-600 hover:bg-white hover:text-[#18152B]"
                   }`}
                 >
@@ -7608,24 +7728,24 @@ function ResumeFlowStudio() {
                     setTemplateModalOpen(false);
                     showToast(`Applied ${tpl.name} template (Cmd/Ctrl+Z to undo)`);
                   }}
-                  className="group text-left flex flex-col gap-2 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-[#BE185D] rounded-xl cursor-pointer"
+                  className="group text-left flex flex-col gap-2 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-primary rounded-xl cursor-pointer"
                 >
                   <div
                     className={`relative w-full rounded-xl overflow-hidden bg-white shadow-sm group-hover:shadow-xl group-hover:-translate-y-0.5 transition duration-200 border-2 ${
                       isSelected
-                        ? "border-[#BE185D] ring-4 ring-[#BE185D]/15"
-                        : "border-slate-200/80 group-hover:border-[#BE185D]/50"
+                        ? "border-brand-primary ring-4 ring-brand-primary/15"
+                        : "border-slate-200/80 group-hover:border-brand-primary/50"
                     }`}
                   >
                     <TemplateMiniPreview template={tpl} />
                     {isSelected && (
-                      <span className="absolute top-2 right-2 px-2 py-0.5 rounded-full bg-[#BE185D] text-white text-[10px] font-bold shadow-sm flex items-center gap-1">
+                      <span className="absolute top-2 right-2 px-2 py-0.5 rounded-full bg-brand-primary text-white text-[10px] font-bold shadow-sm flex items-center gap-1">
                         <Check className="w-3 h-3" /> Active
                       </span>
                     )}
                   </div>
                   <span
-                    className={`text-xs font-extrabold tracking-wide uppercase px-0.5 ${isSelected ? "text-[#BE185D]" : "text-[#18152B] dark:text-foreground"}`}
+                    className={`text-xs font-extrabold tracking-wide uppercase px-0.5 ${isSelected ? "text-brand-primary" : "text-[#18152B] dark:text-foreground"}`}
                   >
                     {tpl.name}
                   </span>
@@ -7672,7 +7792,7 @@ function ResumeFlowStudio() {
               showToast("Resume renamed");
             }
           }}
-          className="w-full px-3.5 py-3 rounded-xl bg-[#F3F2F7] dark:bg-muted text-base sm:text-sm focus:outline-hidden focus:ring-2 focus:ring-[#BE185D]"
+          className="w-full px-3.5 py-3 rounded-xl bg-[#F3F2F7] dark:bg-muted text-base sm:text-sm focus:outline-hidden focus:ring-2 focus:ring-brand-primary"
         />
         <div className="flex justify-end gap-2">
           <button

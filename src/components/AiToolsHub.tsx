@@ -71,7 +71,7 @@ interface AiToolsHubProps {
 
 function badgeClasses(tone: AiToolBadgeInfo["tone"]): string {
   if (tone === "emerald") return "bg-emerald-50 text-emerald-700 border-emerald-200";
-  if (tone === "indigo") return "bg-[#FDF2F8] text-[#BE185D] border-[#DDD6FE]";
+  if (tone === "indigo") return "bg-brand-selected-bg text-brand-primary border-[#DDD6FE]";
   return "bg-slate-100 text-slate-600 border-slate-200";
 }
 
@@ -104,14 +104,14 @@ export function AiToolsHub({ badges, onSelectTool, locked = false }: AiToolsHubP
               className={`text-left p-3.5 rounded-2xl border flex flex-col gap-2 transition ${
                 locked
                   ? "bg-white/75 border-[#ECE7E4] opacity-75 cursor-not-allowed"
-                  : "bg-white border-[#ECE7E4] hover:border-[#BE185D] hover:shadow-xs cursor-pointer"
+                  : "bg-white border-[#ECE7E4] hover:border-brand-primary hover:shadow-xs cursor-pointer"
               }`}
             >
               <div className="flex items-center justify-between w-full gap-2">
                 <div className="flex items-center gap-2">
                   <span
                     className={`w-7 h-7 rounded-xl flex items-center justify-center shrink-0 ${
-                      locked ? "bg-slate-100 text-slate-600" : "bg-[#FDF2F8] text-[#BE185D]"
+                      locked ? "bg-slate-100 text-slate-600" : "bg-brand-selected-bg text-brand-primary"
                     }`}
                   >
                     <Icon className="w-3.5 h-3.5" />
@@ -160,7 +160,7 @@ export function AiToolHeaderBar({ toolId, onBack }: AiToolHeaderBarProps) {
         type="button"
         data-testid="ai-back-to-hub"
         onClick={onBack}
-        className="inline-flex items-center gap-1.5 text-xs font-bold text-[#BE185D] hover:underline cursor-pointer"
+        className="inline-flex items-center gap-1.5 text-xs font-bold text-brand-primary hover:underline cursor-pointer"
       >
         <ArrowLeft className="w-3.5 h-3.5" />
         <span>All AI Tools</span>

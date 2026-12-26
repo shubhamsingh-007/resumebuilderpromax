@@ -132,7 +132,7 @@ export function MonthPicker({
             disabled={disabled}
             aria-label={ariaLabel || placeholder}
             className={cn(
-              "w-full h-9 px-3 rounded-[10px] bg-white border border-slate-200 text-xs flex items-center gap-2 text-left transition-colors focus:outline-hidden focus-visible:border-[#BE185D] focus-visible:ring-[3px] focus-visible:ring-[#BE185D]/15",
+              "w-full h-9 px-3 rounded-[10px] bg-white border border-slate-200 text-xs flex items-center gap-2 text-left transition-colors focus:outline-hidden focus-visible:border-brand-primary focus-visible:ring-[3px] focus-visible:ring-brand-primary/15",
               display ? "text-[#18152B] font-semibold pr-7" : "text-slate-600 font-normal",
               disabled
                 ? "opacity-45 cursor-not-allowed"
@@ -206,9 +206,9 @@ export function MonthPicker({
                 className={cn(
                   "h-9 rounded-[9px] text-xs font-semibold transition-colors cursor-pointer",
                   isSelected
-                    ? "bg-[#BE185D] text-white shadow-xs"
+                    ? "bg-brand-primary text-white shadow-xs"
                     : isCurrent
-                      ? "bg-[#FDF2F8] text-[#BE185D] ring-1 ring-[#BE185D]/30"
+                      ? "bg-brand-selected-bg text-brand-primary ring-1 ring-brand-primary/30"
                       : "text-[#18152B] hover:bg-slate-100",
                 )}
               >
@@ -225,7 +225,7 @@ export function MonthPicker({
               onChange(`${currentYear}-${pad2(currentMonth)}`);
               setOpen(false);
             }}
-            className="text-[11px] font-semibold text-[#BE185D] hover:underline cursor-pointer"
+            className="text-[11px] font-semibold text-brand-primary hover:underline cursor-pointer"
           >
             This month
           </button>
@@ -280,7 +280,7 @@ export function DatePicker({
             disabled={disabled}
             aria-label={ariaLabel || placeholder}
             className={cn(
-              "flex items-center gap-1.5 border border-slate-200 bg-white text-left transition-colors focus:outline-hidden focus-visible:border-[#BE185D] focus-visible:ring-[3px] focus-visible:ring-[#BE185D]/15",
+              "flex items-center gap-1.5 border border-slate-200 bg-white text-left transition-colors focus:outline-hidden focus-visible:border-brand-primary focus-visible:ring-[3px] focus-visible:ring-brand-primary/15",
               compact
                 ? "h-8 px-2.5 rounded-[9px] text-xs min-w-[126px]"
                 : "w-full h-9 px-3 rounded-[10px] text-xs",
@@ -337,7 +337,7 @@ export function DatePicker({
               onChange(formatYMD(new Date()));
               setOpen(false);
             }}
-            className="text-[11px] font-semibold text-[#BE185D] hover:underline cursor-pointer"
+            className="text-[11px] font-semibold text-brand-primary hover:underline cursor-pointer"
           >
             Today
           </button>
@@ -405,7 +405,7 @@ export function DateTimePicker({
             disabled={disabled}
             aria-label={ariaLabel || placeholder}
             className={cn(
-              "w-full h-9 px-3 rounded-[10px] bg-white border border-slate-200 text-xs flex items-center gap-2 text-left transition-colors focus:outline-hidden focus-visible:border-[#BE185D] focus-visible:ring-[3px] focus-visible:ring-[#BE185D]/15",
+              "w-full h-9 px-3 rounded-[10px] bg-white border border-slate-200 text-xs flex items-center gap-2 text-left transition-colors focus:outline-hidden focus-visible:border-brand-primary focus-visible:ring-[3px] focus-visible:ring-brand-primary/15",
               display ? "text-[#18152B] font-semibold pr-7" : "text-slate-600 font-normal",
               disabled
                 ? "opacity-45 cursor-not-allowed"
@@ -495,7 +495,7 @@ export function DateTimePicker({
                     className={cn(
                       "px-2 py-1 rounded-[6px] text-[11px] font-semibold transition-colors cursor-pointer",
                       active
-                        ? "bg-[#BE185D] text-white shadow-2xs"
+                        ? "bg-brand-primary text-white shadow-2xs"
                         : "text-slate-600 hover:text-[#18152B]",
                     )}
                   >
@@ -515,7 +515,7 @@ export function DateTimePicker({
               const roundedMin = Math.round(now.getMinutes() / 5) * 5;
               commit(now, now.getHours(), roundedMin >= 60 ? 55 : roundedMin);
             }}
-            className="text-[11px] font-semibold text-[#BE185D] hover:underline cursor-pointer"
+            className="text-[11px] font-semibold text-brand-primary hover:underline cursor-pointer"
           >
             Now
           </button>

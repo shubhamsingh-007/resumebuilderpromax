@@ -3,6 +3,12 @@ import type { User } from "@supabase/supabase-js";
 
 import { supabase } from "@/integrations/supabase/client";
 import {
+  isValidAppAccentId,
+  resetAppAccentToDefault,
+  setLocalAppAccent,
+  type AppAccentId,
+} from "@/lib/app-accent";
+import {
   clearDevTestAccountData,
   DEV_AUTH_EVENT,
   getDevTestUser,
@@ -44,6 +50,7 @@ export type AccountUser = {
   providers?: string[];
   createdAt?: string;
   isDevTest?: boolean;
+  appAccent?: AppAccentId;
 };
 
 export function accountUserFromSupabase(raw: User, existingName = ""): AccountUser {
@@ -67,6 +74,10 @@ export function accountUserFromSupabase(raw: User, existingName = ""): AccountUs
     (typeof userMeta["name"] === "string" && userMeta["name"].trim()) ||
     "";
 
+  const appAccent = isValidAppAccentId(userMeta["app_accent"])
+    ? userMeta["app_accent"]
+    : undefined;
+
   return {
     id: raw.id,
     email: raw.email ?? "",
@@ -75,6 +86,7 @@ export function accountUserFromSupabase(raw: User, existingName = ""): AccountUs
     providers: providers.length > 0 ? providers : [provider],
     createdAt: raw.created_at,
     isDevTest: false,
+    ...(appAccent ? { appAccent } : {}),
   };
 }
 
@@ -221,9 +233,16 @@ export function useResumeAccount(options: Options) {
   }, []);
 
   useEffect(() => {
+    if (user && !user.isDevTest && user.appAccent) {
+      setLocalAppAccent(user.appAccent);
+    }
+  }, [user?.id, user?.appAccent, user?.isDevTest]);
+
+  useEffect(() => {
     const previous = userIdRef.current;
     if (!userId && previous && !isDevTestUserId(previous)) {
       // Signed out from another tab or by an expired session.
+      resetAppAccentToDefault();
       const plan = currentPlan();
       const clean = plan.upserts.length === 0 && plan.deletes.length === 0;
       release(previous, readyRef.current && clean && conflictsRef.current.length === 0);
@@ -523,6 +542,7 @@ export function useResumeAccount(options: Options) {
 
   const signOut = useCallback(async () => {
     const ownerId = userIdRef.current;
+    resetAppAccentToDefault();
     if (isDevTestUserId(ownerId)) {
       userIdRef.current = null;
       readyRef.current = false;
@@ -546,6 +566,7 @@ export function useResumeAccount(options: Options) {
     const ownerId = userIdRef.current;
     userIdRef.current = null;
     readyRef.current = false;
+    resetAppAccentToDefault();
     if (isDevTestUserId(ownerId)) {
       clearDevTestAccountData();
       setUser(null);

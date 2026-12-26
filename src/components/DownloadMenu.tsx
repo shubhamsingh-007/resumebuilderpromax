@@ -59,9 +59,9 @@ export function DownloadMenu({ onDownloadPdf, onDownloadDocx }: DownloadMenuProp
               onDownloadPdf();
             }}
             data-testid="download-opt-pdf"
-            className="w-full text-left px-3 py-2.5 rounded-xl hover:bg-[#FDF2F8] flex items-start gap-2.5 transition cursor-pointer"
+            className="w-full text-left px-3 py-2.5 rounded-xl hover:bg-brand-selected-bg flex items-start gap-2.5 transition cursor-pointer"
           >
-            <Download className="w-4 h-4 text-[#BE185D] shrink-0 mt-0.5" />
+            <Download className="w-4 h-4 text-brand-primary shrink-0 mt-0.5" />
             <div>
               <div className="text-xs font-bold text-[#18152B]">Download as PDF</div>
               <div className="text-[11px] text-slate-600">Save as PDF via print dialog</div>
@@ -76,7 +76,7 @@ export function DownloadMenu({ onDownloadPdf, onDownloadDocx }: DownloadMenuProp
               onDownloadDocx();
             }}
             data-testid="download-opt-docx"
-            className="w-full text-left px-3 py-2.5 rounded-xl hover:bg-[#FDF2F8] flex items-start gap-2.5 transition cursor-pointer"
+            className="w-full text-left px-3 py-2.5 rounded-xl hover:bg-brand-selected-bg flex items-start gap-2.5 transition cursor-pointer"
           >
             <FileText className="w-4 h-4 text-[#2563EB] shrink-0 mt-0.5" />
             <div>

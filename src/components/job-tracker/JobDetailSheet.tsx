@@ -1151,7 +1151,7 @@ export function JobDetailSheet({
                   </div>
 
                   {contactFormOpen && (
-                    <div className="bg-white rounded-2xl border border-[#BE185D]/30 p-4 space-y-3">
+                    <div className="bg-white rounded-2xl border border-brand-primary/30 p-4 space-y-3">
                       <h4 className="text-sm font-bold text-[#18152B]">
                         {editingContactId ? "Edit Contact" : "New Contact"}
                       </h4>
@@ -1282,7 +1282,7 @@ export function JobDetailSheet({
                                 href={safeLinkedin}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="text-[#BE185D] hover:underline"
+                                className="text-brand-primary hover:underline"
                               >
                                 LinkedIn
                               </a>
@@ -1317,7 +1317,7 @@ export function JobDetailSheet({
                   </div>
 
                   {interviewFormOpen && (
-                    <div className="bg-white rounded-2xl border border-[#BE185D]/30 p-4 space-y-3">
+                    <div className="bg-white rounded-2xl border border-brand-primary/30 p-4 space-y-3">
                       <h4 className="text-sm font-bold text-[#18152B]">
                         {editingInterviewId ? "Edit Interview Round" : "New Interview Round"}
                       </h4>
@@ -1642,7 +1642,7 @@ export function JobDetailSheet({
 
                     <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
                       <div
-                        className={`h-full rounded-full ${quotaPct > 85 ? "bg-rose-500" : "bg-[#BE185D]"}`}
+                        className={`h-full rounded-full ${quotaPct > 85 ? "bg-rose-500" : "bg-brand-primary"}`}
                         style={{ width: `${quotaPct}%` }}
                       />
                     </div>
@@ -1774,7 +1774,7 @@ export function JobDetailSheet({
                       <ol className="space-y-3 border-l-2 border-[#ECE7E4] pl-4 ml-1">
                         {bundle.activities.map((ev) => (
                           <li key={ev.id} className="relative">
-                            <span className="absolute -left-[21px] top-1.5 w-2.5 h-2.5 rounded-full bg-[#BE185D] ring-4 ring-white" />
+                            <span className="absolute -left-[21px] top-1.5 w-2.5 h-2.5 rounded-full bg-brand-primary ring-4 ring-white" />
                             <div className="text-xs font-semibold text-[#18152B]">{ev.summary}</div>
                             <div className="text-[11px] text-slate-600 flex items-center gap-1 mt-0.5">
                               <Clock className="w-3 h-3" />{" "}

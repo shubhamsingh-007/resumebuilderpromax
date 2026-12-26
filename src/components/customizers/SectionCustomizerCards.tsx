@@ -1,6 +1,14 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
+import { Check, ChevronDown } from "lucide-react";
 
 import { EntryLayoutEditor } from "@/components/EntryLayoutEditor";
+import {
+  normalizeFooterConfig,
+  normalizeLinksConfig,
+  type HeaderLinkStyling,
+  type ResumeFooterConfig,
+  type ResumeLinksConfig,
+} from "@/lib/link-footer-style";
 import { SectionHeadingStylePicker } from "@/components/SectionHeadingStylePicker";
 import { PillSlider } from "@/components/ui/pill-slider";
 import { AppSelect } from "@/components/ui/select";
@@ -26,7 +34,7 @@ export function CustomizationScopeBadge({ scope }: { scope?: CustomizationScope 
   const meta = SCOPE_META[scope];
   const toneClass =
     meta.tone === "section"
-      ? "bg-[#FDF2F8] text-[#BE185D] border-[#FBCFE8]"
+      ? "bg-brand-selected-bg text-brand-primary border-[#FBCFE8]"
       : "bg-slate-100 text-slate-600 border-slate-200";
   return (
     <span
@@ -119,7 +127,7 @@ export function NameCustomizerCard({
                 onClick={() => onPatchHeader({ nameStyle: opt.id })}
                 className={`w-10 h-9 rounded-lg border text-sm transition cursor-pointer ${opt.cls} ${
                   active
-                    ? "border-[#BE185D] bg-[#FDF2F8] text-[#BE185D]"
+                    ? "border-brand-primary bg-brand-selected-bg text-brand-primary"
                     : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
                 }`}
               >
@@ -144,7 +152,7 @@ export function NameCustomizerCard({
             }}
             className={`py-2 px-3 rounded-xl border text-xs font-semibold transition cursor-pointer ${
               !isCreative
-                ? "border-[#BE185D] bg-[#FDF2F8] text-[#BE185D]"
+                ? "border-brand-primary bg-brand-selected-bg text-brand-primary"
                 : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
             }`}
           >
@@ -162,7 +170,7 @@ export function NameCustomizerCard({
             }}
             className={`py-2 px-3 rounded-xl border text-xs font-semibold transition cursor-pointer ${
               isCreative
-                ? "border-[#BE185D] bg-[#FDF2F8] text-[#BE185D]"
+                ? "border-brand-primary bg-brand-selected-bg text-brand-primary"
                 : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
             }`}
           >
@@ -201,7 +209,7 @@ export function NameCustomizerCard({
                   style={{ fontFamily: fontStack(font.name) }}
                   className={`py-2 px-2.5 rounded-xl border text-xs truncate transition cursor-pointer ${
                     active
-                      ? "border-[#BE185D] bg-[#FDF2F8] text-[#BE185D]"
+                      ? "border-brand-primary bg-brand-selected-bg text-brand-primary"
                       : "border-slate-200 bg-white text-[#18152B] hover:border-slate-300 hover:bg-slate-50"
                   }`}
                   title={font.name}
@@ -269,7 +277,7 @@ export function ProfessionalTitleCustomizerCard({
                 onClick={() => onPatchHeader({ titleStyle: opt.id })}
                 className={`w-10 h-9 rounded-lg border text-sm transition cursor-pointer ${opt.cls} ${
                   active
-                    ? "border-[#BE185D] bg-[#FDF2F8] text-[#BE185D]"
+                    ? "border-brand-primary bg-brand-selected-bg text-brand-primary"
                     : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
                 }`}
               >
@@ -302,7 +310,7 @@ export function ProfessionalTitleCustomizerCard({
                 onClick={() => onPatchHeader({ sameLineTitle: opt.sameLine })}
                 className={`py-2 px-2.5 rounded-xl border text-xs font-semibold transition cursor-pointer ${
                   active
-                    ? "border-[#BE185D] bg-[#FDF2F8] text-[#BE185D]"
+                    ? "border-brand-primary bg-brand-selected-bg text-brand-primary"
                     : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
                 }`}
               >
@@ -356,7 +364,7 @@ export function PhotoCustomizerCard({
               <button
                 type="button"
                 onClick={onGoToPersonalDetails}
-                className="font-bold text-[#BE185D] underline cursor-pointer"
+                className="font-bold text-brand-primary underline cursor-pointer"
               >
                 Content → Personal Details
               </button>
@@ -386,7 +394,7 @@ export function PhotoCustomizerCard({
                 onClick={() => onPatchPhoto({ shape: sh })}
                 className={`py-2 rounded-xl border text-xs font-semibold capitalize transition cursor-pointer ${
                   photo.shape === sh
-                    ? "border-[#BE185D] bg-[#FDF2F8] text-[#BE185D]"
+                    ? "border-brand-primary bg-brand-selected-bg text-brand-primary"
                     : "border-slate-200 text-slate-600 hover:bg-slate-50"
                 }`}
               >
@@ -400,7 +408,7 @@ export function PhotoCustomizerCard({
               type="checkbox"
               checked={photo.grayscale}
               onChange={(e) => onPatchPhoto({ grayscale: e.target.checked })}
-              className="accent-[#BE185D]"
+              className="accent-brand-primary"
             />
           </label>
         </div>
@@ -410,17 +418,48 @@ export function PhotoCustomizerCard({
 }
 
 /* -------------------------------------------------------------------------- */
-/* 4. Links Card                                                              */
+/* 4. Link Styling Card                                                       */
 /* -------------------------------------------------------------------------- */
 
+function StyledCheckboxRow({
+  label,
+  checked,
+  onChange,
+}: {
+  label: string;
+  checked: boolean;
+  onChange: (next: boolean) => void;
+}) {
+  return (
+    <label className="flex items-center gap-2.5 cursor-pointer select-none text-xs font-medium text-slate-700">
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={(e) => onChange(e.target.checked)}
+        className="sr-only"
+      />
+      <span
+        aria-hidden="true"
+        className={`w-5 h-5 rounded-md border flex items-center justify-center shrink-0 transition ${
+          checked
+            ? "border-brand-primary bg-brand-selected-bg text-brand-primary"
+            : "border-slate-300 bg-white text-transparent"
+        }`}
+      >
+        <Check className="w-3.5 h-3.5" strokeWidth={2.75} />
+      </span>
+      <span>{label}</span>
+    </label>
+  );
+}
+
 interface LinksCustomizerCardProps {
-  id?: string;
-  scope?: CustomizationScope;
+  id?: string | undefined;
+  scope?: CustomizationScope | undefined;
   headingTag?: "h2" | "h3";
-  links: { clickable: boolean; hideHttps: boolean; showIcons: boolean };
-  onPatchLinks: (
-    patch: Partial<{ clickable: boolean; hideHttps: boolean; showIcons: boolean }>,
-  ) => void;
+  links: Partial<ResumeLinksConfig>;
+  hasWebsite?: boolean | undefined;
+  onPatchLinks: (patch: Partial<ResumeLinksConfig>) => void;
 }
 
 export function LinksCustomizerCard({
@@ -428,41 +467,188 @@ export function LinksCustomizerCard({
   scope,
   headingTag = "h3",
   links,
+  hasWebsite = false,
   onPatchLinks,
 }: LinksCustomizerCardProps) {
+  const cfg = normalizeLinksConfig(links);
+  const [advancedOpen, setAdvancedOpen] = useState(true);
+
+  const toggleHeaderApply = (key: keyof HeaderLinkStyling) => {
+    onPatchLinks({
+      headerApply: {
+        ...cfg.headerApply,
+        [key]: !cfg.headerApply[key],
+      },
+    });
+  };
+
   return (
     <div
       id={id}
-      className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-3"
+      className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-4"
     >
-      <CardHeader title="Links" scope={scope} as={headingTag} />
-      <label className="flex items-center justify-between text-xs cursor-pointer">
-        <span className="font-medium text-slate-700">Clickable PDF hyperlinks</span>
-        <input
-          type="checkbox"
-          checked={links.clickable}
-          onChange={(e) => onPatchLinks({ clickable: e.target.checked })}
-          className="accent-[#BE185D]"
+      <CardHeader title="Link Styling" scope={scope} as={headingTag} />
+
+      <div className="space-y-2.5">
+        <StyledCheckboxRow
+          label="Underline"
+          checked={cfg.underline}
+          onChange={(underline) => onPatchLinks({ underline })}
         />
-      </label>
-      <label className="flex items-center justify-between text-xs cursor-pointer">
-        <span className="font-medium text-slate-700">Hide https:// prefix</span>
-        <input
-          type="checkbox"
-          checked={links.hideHttps}
-          onChange={(e) => onPatchLinks({ hideHttps: e.target.checked })}
-          className="accent-[#BE185D]"
+        <StyledCheckboxRow
+          label="Blue color"
+          checked={cfg.blueColor}
+          onChange={(blueColor) => onPatchLinks({ blueColor })}
         />
-      </label>
-      <label className="flex items-center justify-between text-xs cursor-pointer">
-        <span className="font-medium text-slate-700">Always show contact icons</span>
-        <input
-          type="checkbox"
-          checked={links.showIcons}
-          onChange={(e) => onPatchLinks({ showIcons: e.target.checked })}
-          className="accent-[#BE185D]"
+        <StyledCheckboxRow
+          label="Link icon"
+          checked={cfg.linkIcon}
+          onChange={(linkIcon) => onPatchLinks({ linkIcon })}
         />
-      </label>
+      </div>
+
+      <div className="rounded-xl bg-[#F8F7FA] border border-[#ECE7E4]/80 overflow-hidden">
+        <button
+          type="button"
+          onClick={() => setAdvancedOpen((o) => !o)}
+          aria-expanded={advancedOpen}
+          className="w-full px-3.5 py-2.5 text-xs font-bold text-[#18152B] flex items-center justify-between cursor-pointer hover:bg-[#F3F2F7] transition"
+        >
+          <span>Advanced Settings</span>
+          <ChevronDown
+            className={`w-4 h-4 transition-transform ${advancedOpen ? "rotate-180" : ""}`}
+          />
+        </button>
+
+        {advancedOpen && (
+          <div className="px-3.5 pb-3.5 pt-1 space-y-3">
+            <span className="block text-xs font-bold text-[#18152B]">
+              Apply underline and blue color to header
+            </span>
+            <div className="space-y-2">
+              <StyledCheckboxRow
+                label="Email"
+                checked={cfg.headerApply.email}
+                onChange={() => toggleHeaderApply("email")}
+              />
+              <StyledCheckboxRow
+                label="Phone"
+                checked={cfg.headerApply.phone}
+                onChange={() => toggleHeaderApply("phone")}
+              />
+              <StyledCheckboxRow
+                label="LinkedIn"
+                checked={cfg.headerApply.linkedin}
+                onChange={() => toggleHeaderApply("linkedin")}
+              />
+              {hasWebsite && (
+                <StyledCheckboxRow
+                  label="Website"
+                  checked={cfg.headerApply.website}
+                  onChange={() => toggleHeaderApply("website")}
+                />
+              )}
+            </div>
+
+            <div className="pt-2 border-t border-[#ECE7E4] space-y-2">
+              <StyledCheckboxRow
+                label="Clickable PDF hyperlinks"
+                checked={cfg.clickable}
+                onChange={(clickable) => onPatchLinks({ clickable })}
+              />
+              <StyledCheckboxRow
+                label="Hide https:// prefix"
+                checked={cfg.hideHttps}
+                onChange={(hideHttps) => onPatchLinks({ hideHttps })}
+              />
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* 4b. Footer Card                                                            */
+/* -------------------------------------------------------------------------- */
+
+interface FooterCustomizerCardProps {
+  id?: string | undefined;
+  scope?: CustomizationScope | undefined;
+  headingTag?: "h2" | "h3";
+  footer: Partial<ResumeFooterConfig>;
+  onPatchFooter: (patch: Partial<ResumeFooterConfig>) => void;
+}
+
+export function FooterCustomizerCard({
+  id = "cust-footer",
+  scope,
+  headingTag = "h2",
+  footer,
+  onPatchFooter,
+}: FooterCustomizerCardProps) {
+  const cfg = normalizeFooterConfig(footer);
+  const [advancedOpen, setAdvancedOpen] = useState(true);
+
+  return (
+    <div
+      id={id}
+      className="bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-5 space-y-4"
+    >
+      <CardHeader title="Footer" scope={scope} as={headingTag} />
+
+      <div className="space-y-2.5">
+        <StyledCheckboxRow
+          label="Page numbers"
+          checked={cfg.showPageNumbers}
+          onChange={(showPageNumbers) => onPatchFooter({ showPageNumbers })}
+        />
+        <StyledCheckboxRow
+          label="Email"
+          checked={cfg.showEmail}
+          onChange={(showEmail) => onPatchFooter({ showEmail })}
+        />
+        <StyledCheckboxRow
+          label="Name"
+          checked={cfg.showName}
+          onChange={(showName) => onPatchFooter({ showName })}
+        />
+      </div>
+
+      <div className="rounded-xl bg-[#F8F7FA] border border-[#ECE7E4]/80 overflow-hidden">
+        <button
+          type="button"
+          onClick={() => setAdvancedOpen((o) => !o)}
+          aria-expanded={advancedOpen}
+          className="w-full px-3.5 py-2.5 text-xs font-bold text-[#18152B] flex items-center justify-between cursor-pointer hover:bg-[#F3F2F7] transition"
+        >
+          <span>Advanced Settings</span>
+          <ChevronDown
+            className={`w-4 h-4 transition-transform ${advancedOpen ? "rotate-180" : ""}`}
+          />
+        </button>
+
+        {advancedOpen && (
+          <div className="px-3.5 pb-3.5 pt-1 space-y-2.5">
+            <StyledCheckboxRow
+              label="Custom footer"
+              checked={cfg.showCustomFooter}
+              onChange={(showCustomFooter) => onPatchFooter({ showCustomFooter })}
+            />
+            {cfg.showCustomFooter && (
+              <input
+                type="text"
+                aria-label="Custom footer text"
+                placeholder="Optional footer text..."
+                value={cfg.customText}
+                onChange={(e) => onPatchFooter({ customText: e.target.value })}
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs focus:outline-none focus:border-brand-primary"
+              />
+            )}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
@@ -493,7 +679,7 @@ export function SectionOptionsCard({
   const choice = (on: boolean) =>
     `rounded-xl border text-xs font-semibold transition cursor-pointer ${
       on
-        ? "border-[#BE185D] bg-[#FDF2F8] text-[#BE185D]"
+        ? "border-brand-primary bg-brand-selected-bg text-brand-primary"
         : "border-slate-200 text-slate-600 hover:bg-slate-50"
     }`;
 
@@ -507,7 +693,7 @@ export function SectionOptionsCard({
         type="checkbox"
         checked={checked}
         onChange={(e) => onPatchSectionOptions(section.id, { [key]: e.target.checked })}
-        className="w-4 h-4 rounded accent-[#BE185D]"
+        className="w-4 h-4 rounded accent-brand-primary"
       />
       <span className="font-medium text-slate-700">{label}</span>
     </label>
@@ -688,7 +874,7 @@ export function HeadingsCustomizerCard({
               onClick={() => onPatchHeadings({ capitalization: cap })}
               className={`py-2 rounded-xl border text-xs font-semibold capitalize transition cursor-pointer ${
                 headings.capitalization === cap
-                  ? "border-[#BE185D] bg-[#FDF2F8] text-[#BE185D]"
+                  ? "border-brand-primary bg-brand-selected-bg text-brand-primary"
                   : "border-slate-200 text-slate-600 hover:bg-slate-50"
               }`}
             >
@@ -707,7 +893,7 @@ export function HeadingsCustomizerCard({
               onClick={() => onPatchHeadings({ icons: ic })}
               className={`py-2 rounded-xl border text-xs font-semibold capitalize transition cursor-pointer ${
                 headings.icons === ic
-                  ? "border-[#BE185D] bg-[#FDF2F8] text-[#BE185D]"
+                  ? "border-brand-primary bg-brand-selected-bg text-brand-primary"
                   : "border-slate-200 text-slate-600 hover:bg-slate-50"
               }`}
             >
@@ -781,7 +967,7 @@ export function BulletStyleCard({
             onClick={() => onChangeBulletStyle(b)}
             className={`py-2 rounded-xl border text-sm font-bold transition cursor-pointer ${
               bulletStyle === b
-                ? "border-[#BE185D] bg-[#FDF2F8] text-[#BE185D]"
+                ? "border-brand-primary bg-brand-selected-bg text-brand-primary"
                 : "border-slate-200 text-slate-600 hover:bg-slate-50"
             }`}
           >

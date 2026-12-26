@@ -35,7 +35,7 @@ interface EntryLayoutEditorProps {
 }
 
 function StructureTileGraphic({ mode, active }: { mode: EntryStructure; active: boolean }) {
-  const fill = active ? "bg-[#BE185D]" : "bg-[#C2C0CC]";
+  const fill = active ? "bg-brand-primary" : "bg-[#C2C0CC]";
   if (mode === "full") {
     return (
       <div className="w-10 h-6 flex flex-col justify-between py-0.5">
@@ -106,7 +106,7 @@ function TextStyleSelector({
                 opt.className
               } ${
                 active
-                  ? "border-[#BE185D] bg-[#FDF2F8] text-[#BE185D]"
+                  ? "border-brand-primary bg-brand-selected-bg text-brand-primary"
                   : "border-slate-200 bg-white text-[#18152B] hover:border-slate-300"
               }`}
             >
@@ -138,7 +138,7 @@ function PillButton({
       data-testid={testId}
       className={`py-2 px-3 rounded-xl border text-xs font-semibold transition ${
         active
-          ? "border-[#BE185D] bg-[#FDF2F8] text-[#BE185D]"
+          ? "border-brand-primary bg-brand-selected-bg text-brand-primary"
           : "border-slate-200 bg-white text-[#18152B] hover:border-slate-300"
       }`}
     >
@@ -226,7 +226,7 @@ export function EntryLayoutEditor({
                 <div
                   className={`w-full py-3.5 rounded-xl border-2 flex items-center justify-center transition ${
                     active
-                      ? "border-[#BE185D] bg-[#FDF2F8]"
+                      ? "border-brand-primary bg-brand-selected-bg"
                       : "border-slate-200 bg-white group-hover:border-slate-300"
                   }`}
                 >
@@ -302,7 +302,7 @@ export function EntryLayoutEditor({
             <button
               type="button"
               onClick={onJumpToColumnWidth}
-              className="underline font-semibold text-[#18152B] hover:text-[#BE185D] transition"
+              className="underline font-semibold text-[#18152B] hover:text-brand-primary transition"
             >
               column width
             </button>{" "}
@@ -347,7 +347,7 @@ export function EntryLayoutEditor({
                     <button
                       type="button"
                       onClick={() => onPatchEntries({ headerSplitLeft: DEFAULT_HEADER_SPLIT_LEFT })}
-                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-600 hover:text-[#BE185D] transition"
+                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-600 hover:text-brand-primary transition"
                       title={`Reset split to ${DEFAULT_HEADER_SPLIT_LEFT}% / ${100 - DEFAULT_HEADER_SPLIT_LEFT}%`}
                     >
                       <RotateCcw className="w-3 h-3" />
@@ -375,7 +375,7 @@ export function EntryLayoutEditor({
                       disabled={entries.headerSplitLeft >= MAX_HEADER_SPLIT_LEFT}
                       aria-label="Increase Title & Subtitle width by 1%"
                       data-testid="inc-header-split-left"
-                      className="w-full py-2 rounded-xl border border-slate-300 bg-white hover:border-[#BE185D] hover:bg-[#FDF2F8]/50 disabled:opacity-40 text-[#18152B] flex items-center justify-center transition"
+                      className="w-full py-2 rounded-xl border border-slate-300 bg-white hover:border-brand-primary hover:bg-brand-selected-bg/50 disabled:opacity-40 text-[#18152B] flex items-center justify-center transition"
                     >
                       <Plus className="w-4 h-4" />
                     </button>
@@ -399,7 +399,7 @@ export function EntryLayoutEditor({
                       disabled={entries.headerSplitLeft <= MIN_HEADER_SPLIT_LEFT}
                       aria-label="Increase Date & Location width by 1%"
                       data-testid="inc-header-split-right"
-                      className="w-full py-2 rounded-xl border border-slate-300 bg-white hover:border-[#BE185D] hover:bg-[#FDF2F8]/50 disabled:opacity-40 text-[#18152B] flex items-center justify-center transition"
+                      className="w-full py-2 rounded-xl border border-slate-300 bg-white hover:border-brand-primary hover:bg-brand-selected-bg/50 disabled:opacity-40 text-[#18152B] flex items-center justify-center transition"
                     >
                       <Plus className="w-4 h-4" />
                     </button>
@@ -511,7 +511,7 @@ export function EntryLayoutEditor({
                                 : { columnsRightLeft: DEFAULT_COLUMNS_RIGHT_LEFT },
                             )
                           }
-                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-600 hover:text-[#BE185D] transition"
+                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-600 hover:text-brand-primary transition"
                         >
                           <RotateCcw className="w-3 h-3" />
                           Reset
@@ -534,7 +534,7 @@ export function EntryLayoutEditor({
                           disabled={twoColLeft >= twoColMax}
                           aria-label="Increase Left column width by 1%"
                           data-testid="inc-entry-col-left"
-                          className="w-full py-2 rounded-xl border border-slate-300 bg-white hover:border-[#BE185D] hover:bg-[#FDF2F8]/50 disabled:opacity-40 text-[#18152B] flex items-center justify-center transition"
+                          className="w-full py-2 rounded-xl border border-slate-300 bg-white hover:border-brand-primary hover:bg-brand-selected-bg/50 disabled:opacity-40 text-[#18152B] flex items-center justify-center transition"
                         >
                           <Plus className="w-4 h-4" />
                         </button>
@@ -554,7 +554,7 @@ export function EntryLayoutEditor({
                           disabled={twoColLeft <= twoColMin}
                           aria-label="Increase Right column width by 1%"
                           data-testid="inc-entry-col-right"
-                          className="w-full py-2 rounded-xl border border-slate-300 bg-white hover:border-[#BE185D] hover:bg-[#FDF2F8]/50 disabled:opacity-40 text-[#18152B] flex items-center justify-center transition"
+                          className="w-full py-2 rounded-xl border border-slate-300 bg-white hover:border-brand-primary hover:bg-brand-selected-bg/50 disabled:opacity-40 text-[#18152B] flex items-center justify-center transition"
                         >
                           <Plus className="w-4 h-4" />
                         </button>
@@ -574,7 +574,7 @@ export function EntryLayoutEditor({
                               columnsSplitWidths: { ...DEFAULT_COLUMNS_SPLIT_WIDTHS },
                             })
                           }
-                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-600 hover:text-[#BE185D] transition"
+                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-600 hover:text-brand-primary transition"
                         >
                           <RotateCcw className="w-3 h-3" />
                           Reset
@@ -599,7 +599,7 @@ export function EntryLayoutEditor({
                           }
                           aria-label="Increase Left column width by 1%"
                           data-testid="inc-entry-split-left"
-                          className="w-full py-2 rounded-xl border border-slate-300 bg-white hover:border-[#BE185D] hover:bg-[#FDF2F8]/50 disabled:opacity-40 text-[#18152B] flex items-center justify-center transition"
+                          className="w-full py-2 rounded-xl border border-slate-300 bg-white hover:border-brand-primary hover:bg-brand-selected-bg/50 disabled:opacity-40 text-[#18152B] flex items-center justify-center transition"
                         >
                           <Plus className="w-4 h-4" />
                         </button>
@@ -622,7 +622,7 @@ export function EntryLayoutEditor({
                           }
                           aria-label="Increase Middle column width by 1%"
                           data-testid="inc-entry-split-middle"
-                          className="w-full py-2 rounded-xl border border-slate-300 bg-white hover:border-[#BE185D] hover:bg-[#FDF2F8]/50 disabled:opacity-40 text-[#18152B] flex items-center justify-center transition"
+                          className="w-full py-2 rounded-xl border border-slate-300 bg-white hover:border-brand-primary hover:bg-brand-selected-bg/50 disabled:opacity-40 text-[#18152B] flex items-center justify-center transition"
                         >
                           <Plus className="w-4 h-4" />
                         </button>
@@ -644,7 +644,7 @@ export function EntryLayoutEditor({
                           }
                           aria-label="Increase Right column width by 1%"
                           data-testid="inc-entry-split-right"
-                          className="w-full py-2 rounded-xl border border-slate-300 bg-white hover:border-[#BE185D] hover:bg-[#FDF2F8]/50 disabled:opacity-40 text-[#18152B] flex items-center justify-center transition"
+                          className="w-full py-2 rounded-xl border border-slate-300 bg-white hover:border-brand-primary hover:bg-brand-selected-bg/50 disabled:opacity-40 text-[#18152B] flex items-center justify-center transition"
                         >
                           <Plus className="w-4 h-4" />
                         </button>
@@ -696,7 +696,7 @@ export function EntryLayoutEditor({
                   checked={entries.indentBody}
                   onChange={(e) => onPatchEntries({ indentBody: e.target.checked })}
                   data-testid="entry-indent-body"
-                  className="w-4 h-4 rounded border-slate-300 accent-[#BE185D] cursor-pointer"
+                  className="w-4 h-4 rounded border-slate-300 accent-brand-primary cursor-pointer"
                 />
                 <span className="text-xs font-medium text-[#18152B]">Indent body</span>
               </label>

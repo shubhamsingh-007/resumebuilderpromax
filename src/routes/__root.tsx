@@ -11,6 +11,8 @@ import {
 import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
+import { triggerBackgroundModelCatalogRefresh } from "../lib/ai-model-catalog";
+import { initAppAccentSync } from "../lib/app-accent";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { bundledFontsStylesheetUrl } from "../lib/resume-fonts";
 
@@ -132,6 +134,12 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+
+  useEffect(() => {
+    const cleanupAccent = initAppAccentSync();
+    triggerBackgroundModelCatalogRefresh();
+    return cleanupAccent;
+  }, []);
 
   return (
     <QueryClientProvider client={queryClient}>

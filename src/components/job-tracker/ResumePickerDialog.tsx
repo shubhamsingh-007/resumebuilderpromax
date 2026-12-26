@@ -77,12 +77,12 @@ export function ResumePickerDialog({
                   onClick={() => setSelectedId(r.id)}
                   className={`w-full text-left p-3 rounded-xl border transition flex items-center justify-between gap-3 ${
                     selected
-                      ? "border-[#BE185D] bg-[#FDF2F8] text-[#18152B]"
+                      ? "border-brand-primary bg-brand-selected-bg text-[#18152B]"
                       : "border-[#ECE7E4] bg-white hover:bg-slate-50"
                   }`}
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <FileText className="w-4 h-4 text-[#BE185D] shrink-0" />
+                    <FileText className="w-4 h-4 text-brand-primary shrink-0" />
                     <div className="min-w-0">
                       <div className="text-sm font-semibold truncate">{r.name}</div>
                       <div className="text-[11px] text-slate-600">

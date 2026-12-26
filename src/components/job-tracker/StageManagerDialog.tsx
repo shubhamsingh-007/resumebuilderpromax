@@ -235,7 +235,7 @@ export function StageManagerDialog({
                       onChange={(e) =>
                         void handleUpdateStage({ id: stage.id, is_applied_stage: e.target.checked })
                       }
-                      className="accent-[#BE185D]"
+                      className="accent-brand-primary"
                     />
                     Applied
                   </label>
@@ -308,7 +308,7 @@ export function StageManagerDialog({
                       aria-label={c.name}
                       onClick={() => setNewColor(c.hex)}
                       className={`w-6 h-6 rounded-full transition ${
-                        newColor === c.hex ? "ring-2 ring-offset-2 ring-[#BE185D]" : ""
+                        newColor === c.hex ? "ring-2 ring-offset-2 ring-brand-primary" : ""
                       }`}
                       style={{ backgroundColor: c.hex }}
                     />
@@ -319,7 +319,7 @@ export function StageManagerDialog({
                     type="checkbox"
                     checked={newIsApplied}
                     onChange={(e) => setNewIsApplied(e.target.checked)}
-                    className="accent-[#BE185D]"
+                    className="accent-brand-primary"
                   />
                   Prompt for resume when moved here
                 </label>

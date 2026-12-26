@@ -1,15 +1,26 @@
 import { describe, expect, it, vi } from "vitest";
 
 import {
+  AI_MODEL_CATALOG_STORAGE_KEY,
+  AI_MODEL_CATALOG_TTL_MS,
+  BUNDLED_AI_MODEL_CATALOG,
+  getActiveModelCatalog,
+  refreshModelCatalog,
+  resetModelCatalogMemoryState,
+} from "@/lib/ai-model-catalog";
+import {
   BYOK_PROVIDERS,
   BYOK_STORAGE_KEY,
   callByokAI,
   defaultByokConfig,
   formatProviderApiError,
+  getModelFallbackChain,
+  getProviderPreset,
   isByokConfigured,
   loadByokConfig,
   migrateDeprecatedModel,
   parseJsonFromModelText,
+  saveByokConfig,
   testByokConnection,
 } from "@/lib/byok-ai";
 import { isLocalParseWeak, parseResumeTextLocally } from "@/lib/resume-local-parser";
@@ -357,5 +368,327 @@ describe("multi-provider BYOK AI engine", () => {
         timeoutMs: 20,
       }),
     ).rejects.toThrow(/OpenAI request timed out/i);
+  });
+
+  it("steps down automatically to a same-key backup model when the primary model is busy", async () => {
+    const gemini503 = JSON.stringify({
+      error: {
+        code: 503,
+        message: "This model is currently experiencing high demand. Please try again later.",
+        status: "UNAVAILABLE",
+      },
+    });
+    const mockFetch = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: false, status: 503, text: async () => gemini503 })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          candidates: [{ content: { parts: [{ text: "Completed via 3.8 flash" }] } }],
+        }),
+      }) as unknown as typeof fetch;
+
+    const onFallbackUsed = vi.fn();
+    const result = await callByokAI({
+      config: {
+        ...defaultByokConfig("gemini"),
+        apiKey: "AIza-primary",
+      },
+      prompt: "Rewrite this bullet",
+      fetchImpl: mockFetch,
+      onFallbackUsed,
+    });
+
+    expect(result).toBe("Completed via 3.8 flash");
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+    expect(String((mockFetch as ReturnType<typeof vi.fn>).mock.calls[0]![0])).toContain(
+      "/models/gemini-helium:generateContent",
+    );
+    expect(String((mockFetch as ReturnType<typeof vi.fn>).mock.calls[1]![0])).toContain(
+      "/models/gemini-3.8-flash:generateContent",
+    );
+    expect(onFallbackUsed).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: "model",
+        primaryProvider: "gemini",
+        primaryModel: "gemini-helium",
+        fallbackProvider: "gemini",
+        fallbackModel: "gemini-3.8-flash",
+      }),
+    );
+  });
+
+  it("cascades through same-key backup models and then falls back to the secondary key when all hops are busy", async () => {
+    const gemini503 = JSON.stringify({
+      error: {
+        code: 503,
+        message: "This model is currently experiencing high demand. Please try again later.",
+        status: "UNAVAILABLE",
+      },
+    });
+    const mockFetch = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: false, status: 503, text: async () => gemini503 })
+      .mockResolvedValueOnce({ ok: false, status: 503, text: async () => gemini503 })
+      .mockResolvedValueOnce({ ok: false, status: 503, text: async () => gemini503 })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          choices: [{ message: { content: "Completed via fallback key" } }],
+        }),
+      }) as unknown as typeof fetch;
+
+    const onFallbackUsed = vi.fn();
+    const result = await callByokAI({
+      config: {
+        ...defaultByokConfig("gemini"),
+        apiKey: "AIza-primary",
+        fallback: {
+          ...defaultByokConfig("openai"),
+          apiKey: "sk-backup",
+        },
+      },
+      prompt: "Rewrite this bullet",
+      fetchImpl: mockFetch,
+      onFallbackUsed,
+    });
+
+    expect(result).toBe("Completed via fallback key");
+    expect(mockFetch).toHaveBeenCalledTimes(4);
+    expect(onFallbackUsed).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: "key",
+        primaryProvider: "gemini",
+        primaryLabel: "Gemini",
+        fallbackProvider: "openai",
+        fallbackLabel: "OpenAI",
+      }),
+    );
+  });
+
+  it("skips same-key model step-down on 402 billing/quota errors", async () => {
+    const billing402 = JSON.stringify({
+      error: { message: "Insufficient quota / credit balance exhausted" },
+    });
+    const mockFetch = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: false, status: 402, text: async () => billing402 })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          choices: [{ message: { content: "Jumped straight to key fallback" } }],
+        }),
+      }) as unknown as typeof fetch;
+
+    const onFallbackUsed = vi.fn();
+    const result = await callByokAI({
+      config: {
+        ...defaultByokConfig("gemini"),
+        apiKey: "AIza-primary",
+        fallback: {
+          ...defaultByokConfig("openai"),
+          apiKey: "sk-backup",
+        },
+      },
+      prompt: "Rewrite",
+      fetchImpl: mockFetch,
+      onFallbackUsed,
+    });
+
+    expect(result).toBe("Jumped straight to key fallback");
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+    expect(onFallbackUsed).toHaveBeenCalledWith(expect.objectContaining({ kind: "key" }));
+  });
+
+  it("self-heals once on 404 retired-model errors and persists the migrated model", async () => {
+    const store = new Map<string, string>();
+    vi.stubGlobal("localStorage", {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => {
+        store.set(k, v);
+      },
+      removeItem: (k: string) => {
+        store.delete(k);
+      },
+    });
+    try {
+      saveByokConfig({
+        ...defaultByokConfig("gemini"),
+        apiKey: "AIza-primary",
+        model: "gemini-retired-old",
+      });
+      const mockFetch = vi
+        .fn()
+        .mockResolvedValueOnce({
+          ok: false,
+          status: 404,
+          text: async () => JSON.stringify({ error: { message: "Model not found" } }),
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({
+            candidates: [{ content: { parts: [{ text: "Recovered on helium" }] } }],
+          }),
+        }) as unknown as typeof fetch;
+
+      const onFallbackUsed = vi.fn();
+      const out = await callByokAI({
+        config: {
+          ...defaultByokConfig("gemini"),
+          apiKey: "AIza-primary",
+          model: "gemini-retired-old",
+        },
+        prompt: "Audit",
+        fetchImpl: mockFetch,
+        onFallbackUsed,
+      });
+
+      expect(out).toBe("Recovered on helium");
+      expect(onFallbackUsed).toHaveBeenCalledWith(
+        expect.objectContaining({
+          kind: "deprecated",
+          primaryModel: "gemini-retired-old",
+          fallbackModel: "gemini-helium",
+        }),
+      );
+      expect(loadByokConfig().model).toBe("gemini-helium");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("caches remote AI model catalog for 24 hours and refreshes when expired or forced", async () => {
+    const store = new Map<string, string>();
+    vi.stubGlobal("localStorage", {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => {
+        store.set(k, v);
+      },
+      removeItem: (k: string) => {
+        store.delete(k);
+      },
+    });
+    resetModelCatalogMemoryState();
+    try {
+      const remoteCatalog = {
+        ...BUNDLED_AI_MODEL_CATALOG,
+        version: 2,
+        updatedAt: "2027-01-15T00:00:00Z",
+        providers: {
+          ...BUNDLED_AI_MODEL_CATALOG.providers,
+          gemini: {
+            ...BUNDLED_AI_MODEL_CATALOG.providers.gemini,
+            defaultModel: "gemini-5-next",
+            models: [
+              { value: "gemini-5-next", label: "gemini-5-next (Recommended)" },
+              ...BUNDLED_AI_MODEL_CATALOG.providers.gemini.models,
+            ],
+            fallbackChains: {
+              ...BUNDLED_AI_MODEL_CATALOG.providers.gemini.fallbackChains,
+              "gemini-5-next": ["gemini-helium", "gemini-3.8-flash"],
+            },
+          },
+        },
+      };
+
+      const mockFetch = vi.fn(async () => ({
+        ok: true,
+        json: async () => [{ catalog: remoteCatalog }],
+      })) as unknown as typeof fetch;
+
+      const t0 = 1_700_000_000_000;
+      await refreshModelCatalog({
+        fetchImpl: mockFetch,
+        now: t0,
+        supabaseUrl: "https://demo.supabase.co",
+        supabaseKey: "sb_publishable_demo",
+      });
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+      expect(getProviderPreset("gemini").defaultModel).toBe("gemini-5-next");
+      expect(getModelFallbackChain("gemini", "gemini-5-next")).toEqual([
+        "gemini-helium",
+        "gemini-3.8-flash",
+      ]);
+      expect(store.get(AI_MODEL_CATALOG_STORAGE_KEY)).toBeTruthy();
+
+      // Within 24h: should use cache and not hit network
+      await refreshModelCatalog({
+        fetchImpl: mockFetch,
+        now: t0 + AI_MODEL_CATALOG_TTL_MS - 1000,
+        supabaseUrl: "https://demo.supabase.co",
+        supabaseKey: "sb_publishable_demo",
+      });
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+
+      // Forced background refresh (e.g., on error): hits network
+      await refreshModelCatalog({
+        force: true,
+        bypassCooldown: true,
+        fetchImpl: mockFetch,
+        now: t0 + 5000,
+        supabaseUrl: "https://demo.supabase.co",
+        supabaseKey: "sb_publishable_demo",
+      });
+      expect(mockFetch).toHaveBeenCalledTimes(2);
+      expect(getActiveModelCatalog().version).toBe(2);
+    } finally {
+      resetModelCatalogMemoryState();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("does NOT silently fall back on 401 invalid API key errors", async () => {
+    const mockFetch = vi.fn().mockResolvedValueOnce({
+      ok: false,
+      status: 401,
+      text: async () => JSON.stringify({ error: { message: "Incorrect API key provided" } }),
+    }) as unknown as typeof fetch;
+
+    await expect(
+      callByokAI({
+        config: {
+          ...defaultByokConfig("openai"),
+          apiKey: "sk-bad-key",
+          fallback: {
+            ...defaultByokConfig("gemini"),
+            apiKey: "AIza-backup",
+          },
+        },
+        prompt: "Test",
+        fetchImpl: mockFetch,
+      }),
+    ).rejects.toThrow(/OpenAI API error \(401\)/);
+
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("verifies both primary and fallback keys during testByokConnection", async () => {
+    const mockFetch = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ candidates: [{ content: { parts: [{ text: "OK" }] } }] }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ choices: [{ message: { content: "OK" } }] }),
+      }) as unknown as typeof fetch;
+
+    const res = await testByokConnection(
+      {
+        ...defaultByokConfig("gemini"),
+        apiKey: "AIza-primary",
+        fallback: {
+          ...defaultByokConfig("openai"),
+          apiKey: "sk-backup",
+        },
+      },
+      mockFetch,
+    );
+
+    expect(res.fallbackTested).toBe(true);
+    expect(res.fallbackLabel).toBe("OpenAI");
+    expect(res.message).toBe("API Settings Configured — Gemini Active (Fallback: OpenAI)");
+    expect(mockFetch).toHaveBeenCalledTimes(2);
   });
 });

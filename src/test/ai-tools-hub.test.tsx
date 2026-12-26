@@ -118,6 +118,79 @@ describe("ByokSettingsCard (gate vs pill mode)", () => {
     fireEvent.click(screen.getByTestId("byok-settings-toggle"));
     expect(onToggleOpen).toHaveBeenCalledTimes(1);
   });
+
+  it("displays fallback badge in pill mode and lets users configure or remove a fallback key", () => {
+    const onChange = vi.fn();
+    const withFallback: ByokConfig = {
+      ...defaultByokConfig("gemini"),
+      apiKey: "AIza-primary",
+      fallback: {
+        ...defaultByokConfig("openai"),
+        apiKey: "sk-backup",
+      },
+    };
+
+    render(
+      <ByokSettingsCard
+        mode="pill"
+        config={withFallback}
+        open={true}
+        onToggleOpen={() => {}}
+        onChange={onChange}
+        onSave={() => {}}
+        onClear={() => {}}
+      />,
+    );
+
+    expect(screen.getByTestId("byok-pill-fallback-badge").textContent).toContain(
+      "+ OpenAI fallback",
+    );
+    expect(screen.getByTestId("byok-fallback-ready-badge").textContent).toContain("OpenAI ready");
+    expect(screen.getByTestId("byok-fallback-panel")).toBeTruthy();
+
+    fireEvent.click(screen.getByTestId("byok-fallback-remove-btn"));
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ fallback: null }));
+  });
+
+  it("shows the simple auto-switch backup model toggle with dynamic chain and hides it for custom endpoints", () => {
+    const onChange = vi.fn();
+    const geminiConfig = defaultByokConfig("gemini");
+    const { rerender } = render(
+      <ByokSettingsCard
+        mode="gate"
+        config={geminiConfig}
+        open={true}
+        onToggleOpen={() => {}}
+        onChange={onChange}
+        onSave={() => {}}
+        onClear={() => {}}
+      />,
+    );
+
+    const checkbox = screen.getByTestId("byok-auto-model-fallback") as HTMLInputElement;
+    expect(checkbox.checked).toBe(true);
+    expect(screen.getByTestId("byok-model-fallback-chain").textContent).toContain(
+      "gemini-3.8-flash → gemini-3.5-flash-lite",
+    );
+
+    fireEvent.click(checkbox);
+    expect(onChange).toHaveBeenCalledWith(
+      expect.objectContaining({ autoModelFallback: false }),
+    );
+
+    rerender(
+      <ByokSettingsCard
+        mode="gate"
+        config={defaultByokConfig("custom")}
+        open={true}
+        onToggleOpen={() => {}}
+        onChange={onChange}
+        onSave={() => {}}
+        onClear={() => {}}
+      />,
+    );
+    expect(screen.queryByTestId("byok-auto-model-fallback")).toBeNull();
+  });
 });
 
 describe("AiToolsHub & AiToolHeaderBar (Option A Guided Hub)", () => {

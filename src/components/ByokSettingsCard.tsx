@@ -1,21 +1,29 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import {
   AlertCircle,
   CheckCircle2,
+  ChevronDown,
   ExternalLink,
   Info,
   KeyRound,
   Loader2,
+  ShieldCheck,
   Sparkles,
+  Trash2,
 } from "lucide-react";
 
 import { AppSelect } from "@/components/ui/select";
+import { subscribeModelCatalog } from "@/lib/ai-model-catalog";
 import {
-  BYOK_PROVIDERS,
   clearByokConfig,
+  defaultByokEndpoint,
+  getByokProviders,
+  getModelFallbackChain,
   getProviderPreset,
+  hasByokFallback,
   isByokConfigured,
   type ByokConfig,
+  type ByokEndpointConfig,
   type ByokProvider,
 } from "@/lib/byok-ai";
 
@@ -37,6 +45,11 @@ interface ByokSettingsCardProps {
   mode?: "gate" | "pill";
 }
 
+function pickDefaultFallbackProvider(primary: ByokProvider): ByokProvider {
+  if (primary === "gemini") return "openrouter";
+  return "gemini";
+}
+
 export function ByokSettingsCard({
   config,
   open,
@@ -48,10 +61,21 @@ export function ByokSettingsCard({
   testStatus = null,
   mode = "pill",
 }: ByokSettingsCardProps) {
+  const [, setCatalogVersion] = useState(0);
+  useEffect(() => subscribeModelCatalog(() => setCatalogVersion((v) => v + 1)), []);
+
+  const providers = getByokProviders();
   const preset = getProviderPreset(config.provider);
   const configured = isByokConfigured(config);
+  const fallbackConfigured = hasByokFallback(config);
+  const fallbackPreset = config.fallback ? getProviderPreset(config.fallback.provider) : null;
+  const activeModel = config.model.trim() || preset.defaultModel;
   const presetHasModel = preset.models.some((m) => m.value === config.model);
+  const modelFallbackChain = getModelFallbackChain(config.provider, activeModel);
+  const autoModelFallbackEnabled = config.autoModelFallback !== false;
   const isGate = mode === "gate";
+
+  const [fallbackOpen, setFallbackOpen] = useState(() => Boolean(config.fallback));
 
   const handleProviderChange = (nextProvider: ByokProvider) => {
     const nextPreset = getProviderPreset(nextProvider);
@@ -61,6 +85,39 @@ export function ByokSettingsCard({
       model: nextPreset.defaultModel,
     });
   };
+
+  const ensureFallbackDraft = (): ByokEndpointConfig =>
+    config.fallback ?? defaultByokEndpoint(pickDefaultFallbackProvider(config.provider));
+
+  const updateFallback = (nextFallback: ByokEndpointConfig | null) => {
+    onChange({
+      ...config,
+      fallback: nextFallback,
+    });
+  };
+
+  const handleToggleFallback = () => {
+    if (!fallbackOpen) {
+      if (!config.fallback) {
+        updateFallback(defaultByokEndpoint(pickDefaultFallbackProvider(config.provider)));
+      }
+      setFallbackOpen(true);
+    } else {
+      setFallbackOpen(false);
+    }
+  };
+
+  const handleRemoveFallback = () => {
+    updateFallback(null);
+    setFallbackOpen(false);
+  };
+
+  const fallbackDraft = config.fallback ?? null;
+  const fallbackDraftPreset = fallbackDraft ? getProviderPreset(fallbackDraft.provider) : null;
+  const fallbackPresetHasModel =
+    fallbackDraft && fallbackDraftPreset
+      ? fallbackDraftPreset.models.some((m) => m.value === fallbackDraft.model)
+      : false;
 
   const formFields = (
     <div className="space-y-3">
@@ -74,7 +131,7 @@ export function ByokSettingsCard({
           ariaLabel="AI Provider"
           className="py-2 pl-3 pr-3.5 text-xs font-medium"
           itemClassName="text-xs"
-          options={BYOK_PROVIDERS.map((p) => ({
+          options={providers.map((p) => ({
             value: p.id,
             label: p.id === "gemini" ? "Google Gemini (Free tier)" : p.label,
           }))}
@@ -94,7 +151,7 @@ export function ByokSettingsCard({
             onChange={(e) => onChange({ ...config, accountId: e.target.value })}
             placeholder="32-character Cloudflare Account ID"
             data-testid="byok-account-id"
-            className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs focus:outline-hidden focus:border-[#BE185D]"
+            className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs focus:outline-hidden focus:border-brand-primary"
           />
         </div>
       )}
@@ -113,7 +170,7 @@ export function ByokSettingsCard({
             onChange={(e) => onChange({ ...config, baseUrl: e.target.value })}
             placeholder={preset.baseUrlPlaceholder}
             data-testid="byok-base-url"
-            className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs focus:outline-hidden focus:border-[#BE185D]"
+            className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs focus:outline-hidden focus:border-brand-primary"
           />
         </div>
       )}
@@ -131,7 +188,7 @@ export function ByokSettingsCard({
                 target="_blank"
                 rel="noopener noreferrer"
                 data-testid="byok-get-key-link"
-                className="inline-flex items-center gap-0.5 text-[11px] font-bold text-[#BE185D] hover:underline shrink-0"
+                className="inline-flex items-center gap-0.5 text-[11px] font-bold text-brand-primary hover:underline shrink-0"
               >
                 <span>Get API key</span>
                 <ExternalLink className="w-3 h-3" />
@@ -144,7 +201,7 @@ export function ByokSettingsCard({
             onChange={(e) => onChange({ ...config, apiKey: e.target.value })}
             placeholder={preset.keyPlaceholder}
             data-testid="byok-api-key"
-            className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs focus:outline-hidden focus:border-[#BE185D]"
+            className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs focus:outline-hidden focus:border-brand-primary"
           />
         </div>
 
@@ -181,8 +238,229 @@ export function ByokSettingsCard({
           onChange={(e) => onChange({ ...config, model: e.target.value })}
           placeholder={preset.defaultModel}
           data-testid="byok-model-input"
-          className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-mono focus:outline-hidden focus:border-[#BE185D]"
+          className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-mono focus:outline-hidden focus:border-brand-primary"
         />
+      </div>
+
+      {/* Automatic same-key backup model step-down */}
+      {modelFallbackChain.length > 0 && (
+        <label className="flex items-start gap-2 rounded-xl border border-[#ECE7E4] bg-white px-3 py-2 cursor-pointer hover:bg-[#FBF8F6] transition-colors">
+          <input
+            type="checkbox"
+            checked={autoModelFallbackEnabled}
+            onChange={(e) =>
+              onChange({
+                ...config,
+                autoModelFallback: e.target.checked,
+              })
+            }
+            data-testid="byok-auto-model-fallback"
+            className="mt-0.5 h-3.5 w-3.5 rounded accent-brand-primary cursor-pointer shrink-0"
+          />
+          <span className="min-w-0">
+            <span className="block text-[11px] font-bold text-[#18152B]">
+              Auto-switch to a backup model if busy
+            </span>
+            <span
+              data-testid="byok-model-fallback-chain"
+              className="block text-[10px] text-slate-600 truncate"
+            >
+              Backup order: {modelFallbackChain.join(" → ")}
+            </span>
+          </span>
+        </label>
+      )}
+
+      {/* Automatic Fallback API Key (Optional) */}
+      <div className="rounded-xl border border-[#ECE7E4] bg-white overflow-hidden">
+        <button
+          type="button"
+          onClick={handleToggleFallback}
+          aria-expanded={fallbackOpen}
+          data-testid="byok-fallback-toggle"
+          className="w-full px-3 py-2.5 flex items-center justify-between gap-2 text-left hover:bg-[#FBF8F6] transition-colors cursor-pointer"
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <ShieldCheck className="w-3.5 h-3.5 text-brand-primary shrink-0" />
+            <div className="min-w-0">
+              <div className="text-[11px] font-bold text-[#18152B] flex items-center gap-1.5 flex-wrap">
+                <span>Automatic Fallback Key</span>
+                <span className="text-[10px] font-medium text-slate-500">(Optional)</span>
+                {fallbackConfigured && fallbackPreset && (
+                  <span
+                    data-testid="byok-fallback-ready-badge"
+                    className="inline-flex items-center rounded-full bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700"
+                  >
+                    {fallbackPreset.shortLabel} ready
+                  </span>
+                )}
+              </div>
+              <p className="text-[10px] text-slate-600 truncate">
+                Auto-switches if your primary key hits high demand or rate limits
+              </p>
+            </div>
+          </div>
+          <ChevronDown
+            className={`w-3.5 h-3.5 text-slate-500 shrink-0 transition-transform ${
+              fallbackOpen ? "rotate-180" : ""
+            }`}
+          />
+        </button>
+
+        {fallbackOpen && fallbackDraft && fallbackDraftPreset && (
+          <div
+            data-testid="byok-fallback-panel"
+            className="px-3 pb-3 pt-2.5 border-t border-[#ECE7E4] bg-[#FAF9FC] space-y-2.5"
+          >
+            <div>
+              <label className="block text-[11px] font-bold text-[#18152B] mb-1">
+                Fallback Provider
+              </label>
+              <AppSelect
+                value={fallbackDraft.provider}
+                onValueChange={(next) => {
+                  const nextProvider = next as ByokProvider;
+                  const nextPreset = getProviderPreset(nextProvider);
+                  updateFallback({
+                    ...ensureFallbackDraft(),
+                    provider: nextProvider,
+                    model: nextPreset.defaultModel,
+                  });
+                }}
+                dataTestId="byok-fallback-provider-select"
+                ariaLabel="Fallback Provider"
+                className="py-2 pl-3 pr-3.5 text-xs font-medium"
+                itemClassName="text-xs"
+                options={providers.map((p) => ({
+                  value: p.id,
+                  label: p.id === "gemini" ? "Google Gemini (Free tier)" : p.label,
+                }))}
+              />
+            </div>
+
+            {fallbackDraftPreset.needsAccountId && (
+              <div>
+                <label className="block text-[11px] font-bold text-[#18152B] mb-1">
+                  Fallback Cloudflare Account ID
+                </label>
+                <input
+                  type="text"
+                  value={fallbackDraft.accountId}
+                  onChange={(e) =>
+                    updateFallback({ ...ensureFallbackDraft(), accountId: e.target.value })
+                  }
+                  placeholder="32-character Cloudflare Account ID"
+                  data-testid="byok-fallback-account-id"
+                  className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs focus:outline-hidden focus:border-brand-primary"
+                />
+              </div>
+            )}
+
+            {(fallbackDraftPreset.needsBaseUrl || fallbackDraftPreset.optionalBaseUrl) && (
+              <div>
+                <label className="block text-[11px] font-bold text-[#18152B] mb-1">
+                  {fallbackDraftPreset.needsBaseUrl
+                    ? "Fallback Base URL (OpenAI-Compatible)"
+                    : "Fallback Worker / AI Gateway URL (Optional)"}
+                </label>
+                <input
+                  type="url"
+                  value={fallbackDraft.baseUrl}
+                  onChange={(e) =>
+                    updateFallback({ ...ensureFallbackDraft(), baseUrl: e.target.value })
+                  }
+                  placeholder={fallbackDraftPreset.baseUrlPlaceholder}
+                  data-testid="byok-fallback-base-url"
+                  className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs focus:outline-hidden focus:border-brand-primary"
+                />
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <label className="block text-[11px] font-bold text-[#18152B] truncate">
+                    Fallback {fallbackDraftPreset.keyLabel}
+                  </label>
+                  {fallbackDraftPreset.keyUrl && (
+                    <a
+                      href={fallbackDraftPreset.keyUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-0.5 text-[11px] font-bold text-brand-primary hover:underline shrink-0"
+                    >
+                      <span>Get key</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                  )}
+                </div>
+                <input
+                  type="password"
+                  value={fallbackDraft.apiKey}
+                  onChange={(e) =>
+                    updateFallback({ ...ensureFallbackDraft(), apiKey: e.target.value })
+                  }
+                  placeholder={fallbackDraftPreset.keyPlaceholder}
+                  data-testid="byok-fallback-api-key"
+                  className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs focus:outline-hidden focus:border-brand-primary"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-[#18152B] mb-1">
+                  Fallback Model
+                </label>
+                <AppSelect
+                  value={fallbackPresetHasModel ? fallbackDraft.model : "__custom__"}
+                  onValueChange={(next) => {
+                    if (next !== "__custom__") {
+                      updateFallback({ ...ensureFallbackDraft(), model: next });
+                    }
+                  }}
+                  dataTestId="byok-fallback-model-select"
+                  ariaLabel="Fallback Model"
+                  className="py-2 pl-3 pr-3.5 text-xs"
+                  itemClassName="text-xs"
+                  options={[
+                    ...fallbackDraftPreset.models.map((m) => ({ value: m.value, label: m.label })),
+                    { value: "__custom__", label: "Custom model ID…" },
+                  ]}
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold text-[#18152B] mb-1">
+                Fallback Model ID (Editable)
+              </label>
+              <input
+                type="text"
+                value={fallbackDraft.model}
+                onChange={(e) =>
+                  updateFallback({ ...ensureFallbackDraft(), model: e.target.value })
+                }
+                placeholder={fallbackDraftPreset.defaultModel}
+                data-testid="byok-fallback-model-input"
+                className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-mono focus:outline-hidden focus:border-brand-primary"
+              />
+            </div>
+
+            <div className="flex items-center justify-between pt-0.5">
+              <span className="text-[10px] text-slate-500">
+                You can use a second key from the same provider or a different provider.
+              </span>
+              <button
+                type="button"
+                onClick={handleRemoveFallback}
+                data-testid="byok-fallback-remove-btn"
+                className="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-600 hover:underline shrink-0 cursor-pointer"
+              >
+                <Trash2 className="w-3 h-3" />
+                Remove
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {testStatus && testStatus.type === "error" && (
@@ -250,10 +528,10 @@ export function ByokSettingsCard({
           onClick={onToggleOpen}
           data-testid="byok-connect-toggle"
           aria-expanded={open}
-          className="w-full px-4 py-3 flex items-center justify-between gap-3 text-left bg-[#FDF2F8]/50 hover:bg-[#FDF2F8]/80 transition cursor-pointer"
+          className="w-full px-4 py-3 flex items-center justify-between gap-3 text-left bg-brand-selected-bg/50 hover:bg-brand-selected-bg/80 transition cursor-pointer"
         >
           <div className="flex items-center gap-2.5 min-w-0">
-            <span className="w-8 h-8 rounded-xl bg-[#BE185D] text-white flex items-center justify-center shrink-0">
+            <span className="w-8 h-8 rounded-xl bg-brand-primary text-white flex items-center justify-center shrink-0">
               <KeyRound className="w-4 h-4" />
             </span>
             <div className="min-w-0">
@@ -277,9 +555,9 @@ export function ByokSettingsCard({
           >
             <div
               data-testid="byok-free-tier-note"
-              className="px-3.5 py-2.5 rounded-xl bg-[#FDF2F8]/70 border border-[#BE185D]/20 text-[11px] text-[#9D174D] flex items-start gap-2 leading-relaxed"
+              className="px-3.5 py-2.5 rounded-xl bg-brand-selected-bg/70 border border-brand-primary/20 text-[11px] text-brand-selected-text flex items-start gap-2 leading-relaxed"
             >
-              <Info className="w-3.5 h-3.5 text-[#BE185D] shrink-0 mt-0.5" />
+              <Info className="w-3.5 h-3.5 text-brand-primary shrink-0 mt-0.5" />
               <span>
                 <strong>Don&apos;t have a paid AI subscription?</strong> We suggest using{" "}
                 <strong>Google Gemini&apos;s free tier</strong> — you can generate a free key in{" "}
@@ -287,7 +565,7 @@ export function ByokSettingsCard({
                   href="https://aistudio.google.com/apikey"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="font-bold underline hover:text-[#BE185D]"
+                  className="font-bold underline hover:text-brand-primary"
                 >
                   Google AI Studio
                 </a>{" "}
@@ -323,12 +601,20 @@ export function ByokSettingsCard({
               · {config.model || preset.defaultModel}
             </span>
           )}
+          {configured && fallbackConfigured && fallbackPreset && (
+            <span
+              data-testid="byok-pill-fallback-badge"
+              className="hidden sm:inline-flex items-center gap-1 rounded-full bg-brand-selected-bg px-2 py-0.5 text-[10px] font-semibold text-brand-selected-text shrink-0"
+            >
+              <ShieldCheck className="w-2.5 h-2.5" />+ {fallbackPreset.shortLabel} fallback
+            </span>
+          )}
         </div>
         <button
           type="button"
           onClick={onToggleOpen}
           data-testid="byok-settings-toggle"
-          className="text-[11px] font-bold text-[#BE185D] hover:underline shrink-0 cursor-pointer"
+          className="text-[11px] font-bold text-brand-primary hover:underline shrink-0 cursor-pointer"
         >
           {open ? "Close Settings" : "API Settings"}
         </button>

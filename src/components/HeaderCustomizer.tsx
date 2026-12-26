@@ -147,7 +147,7 @@ export function HeaderCustomizer({
         >
           {alignmentOptions.map((opt) => {
             const active = cfg.alignment === opt.id;
-            const barPrimary = active ? "#BE185D" : "#94A3B8";
+            const barPrimary = active ? "var(--brand-primary)" : "#94A3B8";
             const barMuted = active ? "#A59BFF" : "#CBD5E1";
             return (
               <button
@@ -162,7 +162,7 @@ export function HeaderCustomizer({
                 <span
                   className={`w-full h-12 rounded-xl border-2 flex flex-col justify-center gap-1.5 px-4 transition ${
                     active
-                      ? "border-[#BE185D] bg-[#FDF2F8]"
+                      ? "border-brand-primary bg-brand-selected-bg"
                       : "border-slate-200 bg-white group-hover:border-slate-300 group-hover:bg-slate-50/70"
                   }`}
                 >
@@ -197,7 +197,7 @@ export function HeaderCustomizer({
                   )}
                 </span>
                 <span
-                  className={`text-xs font-semibold ${active ? "text-[#BE185D]" : "text-slate-600"}`}
+                  className={`text-xs font-semibold ${active ? "text-brand-primary" : "text-slate-600"}`}
                 >
                   {opt.label}
                 </span>
@@ -213,7 +213,7 @@ export function HeaderCustomizer({
         <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Details arrangement">
           {arrangementOptions.map((opt) => {
             const active = cfg.arrangement === opt.id;
-            const barColor = active ? "#BE185D" : "#94A3B8";
+            const barColor = active ? "var(--brand-primary)" : "#94A3B8";
             return (
               <button
                 key={opt.id}
@@ -225,7 +225,7 @@ export function HeaderCustomizer({
                 onClick={() => onPatchHeader({ arrangement: opt.id })}
                 className={`h-10 px-3 rounded-xl border-2 flex items-center justify-center transition cursor-pointer ${
                   active
-                    ? "border-[#BE185D] bg-[#FDF2F8]"
+                    ? "border-brand-primary bg-brand-selected-bg"
                     : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/70"
                 }`}
               >
@@ -315,7 +315,7 @@ export function HeaderCustomizer({
                 onClick={() => onPatchHeader({ separator: opt.id })}
                 className={`py-2 px-2 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
                   active
-                    ? "border-[#BE185D] bg-[#FDF2F8] text-[#BE185D]"
+                    ? "border-brand-primary bg-brand-selected-bg text-brand-primary"
                     : "border-slate-200 text-slate-600 hover:bg-slate-50"
                 }`}
               >
@@ -359,7 +359,7 @@ export function HeaderCustomizer({
                   title={style.label}
                   onClick={() => onPatchHeader({ iconStyle: style.id })}
                   className={`h-9 rounded-lg flex items-center justify-center transition cursor-pointer ${
-                    active ? "bg-[#FDF2F8] ring-2 ring-[#BE185D]/30" : "hover:bg-slate-50"
+                    active ? "bg-brand-selected-bg ring-2 ring-brand-primary/30" : "hover:bg-slate-50"
                   }`}
                 >
                   <span
@@ -368,10 +368,10 @@ export function HeaderCustomizer({
                       width: style.variant === "plain" ? "20px" : "24px",
                       height: style.variant === "plain" ? "20px" : "24px",
                       borderRadius: radius,
-                      backgroundColor: isFilled ? (active ? "#BE185D" : "#94A3B8") : "transparent",
-                      color: isFilled ? "#ffffff" : active ? "#BE185D" : "#64748B",
+                      backgroundColor: isFilled ? (active ? "var(--brand-primary)" : "#94A3B8") : "transparent",
+                      color: isFilled ? "#ffffff" : active ? "var(--brand-primary)" : "#64748B",
                       border: isOutline
-                        ? `1.5px solid ${active ? "#BE185D" : "#CBD5E1"}`
+                        ? `1.5px solid ${active ? "var(--brand-primary)" : "#CBD5E1"}`
                         : undefined,
                     }}
                   >
@@ -421,7 +421,7 @@ export function HeaderCustomizer({
                       onClick={() => onPatchHeader({ nameStyle: opt.id })}
                       className={`w-10 h-9 rounded-lg border text-sm transition cursor-pointer ${opt.cls} ${
                         active
-                          ? "border-[#BE185D] bg-[#FDF2F8] text-[#BE185D]"
+                          ? "border-brand-primary bg-brand-selected-bg text-brand-primary"
                           : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
                       }`}
                     >
@@ -458,7 +458,7 @@ export function HeaderCustomizer({
                       onClick={() => onPatchHeader({ titleStyle: opt.id })}
                       className={`w-10 h-9 rounded-lg border text-sm transition cursor-pointer ${opt.cls} ${
                         active
-                          ? "border-[#BE185D] bg-[#FDF2F8] text-[#BE185D]"
+                          ? "border-brand-primary bg-brand-selected-bg text-brand-primary"
                           : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
                       }`}
                     >
@@ -493,7 +493,7 @@ export function HeaderCustomizer({
                       onClick={() => onPatchHeader({ sameLineTitle: opt.sameLine })}
                       className={`py-2 px-2.5 rounded-xl border text-xs font-semibold transition cursor-pointer ${
                         active
-                          ? "border-[#BE185D] bg-[#FDF2F8] text-[#BE185D]"
+                          ? "border-brand-primary bg-brand-selected-bg text-brand-primary"
                           : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
                       }`}
                     >

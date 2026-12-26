@@ -191,14 +191,14 @@ export function RichTextField({
   };
 
   const buttonClass = (on: boolean) =>
-    `touch-target w-9 h-9 lg:w-8 lg:h-8 rounded-[8px] flex items-center justify-center transition-colors cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#BE185D] ${
+    `touch-target w-9 h-9 lg:w-8 lg:h-8 rounded-[8px] flex items-center justify-center transition-colors cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-primary ${
       on
-        ? "bg-[#BE185D] text-white shadow-2xs"
+        ? "bg-brand-primary text-white shadow-2xs"
         : "text-slate-600 hover:text-[#18152B] hover:bg-white"
     }`;
 
   return (
-    <div className="rounded-[10px] bg-white border border-slate-200 focus-within:border-[#BE185D] focus-within:ring-[3px] focus-within:ring-[#BE185D]/15 transition-[border-color,box-shadow]">
+    <div className="rounded-[10px] bg-white border border-slate-200 focus-within:border-brand-primary focus-within:ring-[3px] focus-within:ring-brand-primary/15 transition-[border-color,box-shadow]">
       <div className="flex items-center justify-between gap-2 flex-wrap px-2 py-1.5 border-b border-[#ECE7E4] bg-[#F3F2F7]/70 rounded-t-[9px]">
         <div className="flex items-center gap-1 flex-wrap">
           <button

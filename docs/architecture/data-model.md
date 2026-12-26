@@ -160,7 +160,7 @@ erDiagram
 | `created_at` | `timestamptz` | `NOT NULL DEFAULT now()` | No | Account profile creation time. |
 | `updated_at` | `timestamptz` | `NOT NULL DEFAULT now()` | No | Last profile update time. |
 
-*Note: User email address and salted password hash live in Supabase's managed `auth.users` schema (PII / authentication credentials).*
+*Note: User email address, salted password hash, and non-PII UI preferences (such as `user_metadata.app_accent` for the 6-preset app chrome accent theme) live in Supabase's managed `auth.users` schema.*
 
 ### `public.resumes`
 | Field | Type | Constraints / Default | Personal Data? | Description |
@@ -383,9 +383,31 @@ Verified from `src/components/ResumeFlowStudio.tsx`, `src/lib/resume-docx.ts`, `
       "entryGap": 8
     },
     "colors": {
-      "primary": "#1B365D",
-      "accent": "#2563EB",
-      "text": "#0F172A"
+      "applyTo": "full",                   // "full" | "header" | "border"
+      "mode": "single",                    // "single" | "multi" | "image" ("border" forces single/image)
+      "primary": "#1E4363",
+      "secondary": "#475569",
+      "accentNone": false,
+      "bodyPalette": { "text": "#18181B", "background": "#FFFFFF", "accent": "#1E4363" },
+      "headerPalette": { "text": "#FFFFFF", "background": "#162A3A", "accent": "#74C7E5" },
+      "multiCustom": false,
+      "borderSize": "m",                   // "s" | "m" | "l"
+      "borderSides": { "top": true, "right": true, "bottom": true, "left": true },
+      "imageId": "img-corridor",           // curated texture ID or "custom"
+      "customImageUrl": "",                // optional uploaded data URL
+      "customSuggestedColors": [],         // extracted palette from uploaded image
+      "applyAccent": {
+        "name": true,
+        "jobTitle": false,
+        "headings": true,
+        "headingsLine": true,
+        "headerIcons": false,
+        "dotsBarsBubbles": true,
+        "dates": false,
+        "entryTitle": false,
+        "entrySubtitle": true,
+        "linkIcons": true
+      }
     },
     "header": {
       "alignment": "left",                 // "left" | "center" | "right"
@@ -413,7 +435,25 @@ Verified from `src/components/ResumeFlowStudio.tsx`, `src/lib/resume-docx.ts`, `
       "listStyle": "bullet"
     },
     "links": {
-      "clickable": true
+      "underline": false,
+      "blueColor": false,
+      "linkIcon": false,
+      "clickable": true,
+      "showIcons": true,
+      "hideHttps": true,
+      "headerApply": {
+        "email": false,
+        "phone": false,
+        "linkedin": true,
+        "website": false
+      }
+    },
+    "footer": {
+      "showPageNumbers": false,
+      "showEmail": false,
+      "showName": false,
+      "showCustomFooter": false,
+      "customText": ""
     }
   }
 }

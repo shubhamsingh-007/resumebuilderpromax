@@ -176,11 +176,11 @@ export function LandingHero<T extends StartTemplate>({
           <button
             type="button"
             onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
-            className="flex items-center gap-2.5 shrink-0 cursor-pointer rounded-xl focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#BE185D]"
+            className="flex items-center gap-2.5 shrink-0 cursor-pointer rounded-xl focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-primary"
           >
             <BrandMark className="h-9 w-9" />
             <span className="whitespace-nowrap text-[17px] font-bold tracking-tight text-[#18152B] font-display">
-              Resume <span className="text-[#BE185D]">Typeset</span>
+              Resume <span className="text-brand-primary">Typeset</span>
             </span>
           </button>
 
@@ -247,13 +247,13 @@ export function LandingHero<T extends StartTemplate>({
         <section className="relative overflow-hidden border-b border-[#ECE7E4]">
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute -top-24 right-[-10%] h-[420px] w-[420px] rounded-full bg-[#BE185D]/[0.06] blur-3xl"
+            className="pointer-events-none absolute -top-24 right-[-10%] h-[420px] w-[420px] rounded-full bg-brand-primary/[0.06] blur-3xl"
           />
           <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 lg:py-20">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
               {/* Left Copy & CTAs */}
               <div className="lg:col-span-7 space-y-6">
-                <div className="inline-flex items-center gap-2 rounded-full border border-[#BE185D]/20 bg-[#FDF2F8] px-3.5 py-1.5 text-xs font-semibold text-[#BE185D]">
+                <div className="inline-flex items-center gap-2 rounded-full border border-brand-primary/20 bg-brand-selected-bg px-3.5 py-1.5 text-xs font-semibold text-brand-primary">
                   <Sparkles className="w-3.5 h-3.5" />
                   <span>Free Resume Builder &amp; Job Tracker</span>
                 </div>
@@ -282,7 +282,7 @@ export function LandingHero<T extends StartTemplate>({
                     to="/jobs"
                     className="h-12 px-6 rounded-xl border border-slate-200 bg-white hover:bg-[#F3F2F7] text-[#18152B] text-sm sm:text-base font-bold inline-flex items-center gap-2 shadow-xs transition-colors"
                   >
-                    <Briefcase className="w-4 h-4 text-[#BE185D]" />
+                    <Briefcase className="w-4 h-4 text-brand-primary" />
                     <span>Open Job Tracker</span>
                   </Link>
                 </div>
@@ -292,7 +292,7 @@ export function LandingHero<T extends StartTemplate>({
                     type="button"
                     disabled={importing}
                     onClick={onImportResume}
-                    className="inline-flex items-center gap-1.5 font-semibold text-[#18152B] underline decoration-slate-300 underline-offset-4 hover:decoration-[#BE185D] hover:text-[#BE185D] transition-colors cursor-pointer disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 font-semibold text-[#18152B] underline decoration-slate-300 underline-offset-4 hover:decoration-brand-primary hover:text-brand-primary transition-colors cursor-pointer disabled:opacity-50"
                   >
                     <Upload className="w-3.5 h-3.5" />
                     <span>
@@ -307,7 +307,7 @@ export function LandingHero<T extends StartTemplate>({
                       key={item}
                       className="flex items-center gap-2 rounded-xl border border-[#ECE7E4] bg-white/80 px-3 py-2 text-xs font-semibold text-[#18152B]"
                     >
-                      <CheckCircle2 className="w-4 h-4 text-[#BE185D] shrink-0" />
+                      <CheckCircle2 className="w-4 h-4 text-brand-primary shrink-0" />
                       <span>{item}</span>
                     </div>
                   ))}
@@ -320,7 +320,7 @@ export function LandingHero<T extends StartTemplate>({
                   <div className="relative w-full max-w-[370px]">
                     <div
                       aria-hidden="true"
-                      className="absolute -inset-3 rounded-[24px] bg-gradient-to-br from-[#EFECE7] via-white to-[#FDF2F8] border border-[#ECE7E4] -rotate-2"
+                      className="absolute -inset-3 rounded-[24px] bg-gradient-to-br from-[#EFECE7] via-white to-brand-selected-bg border border-[#ECE7E4] -rotate-2"
                     />
                     <div className="relative rounded-[18px] bg-white p-2.5 shadow-[0_18px_45px_rgba(24,21,43,0.12)] ring-1 ring-black/5">
                       <div className="overflow-hidden rounded-[12px] ring-1 ring-slate-200/80">
@@ -335,9 +335,9 @@ export function LandingHero<T extends StartTemplate>({
                         Live Side-by-Side Preview
                       </span>
                     </div>
-                    <div className="hidden sm:flex items-center gap-1.5 absolute -right-4 top-8 rounded-xl border border-[#BE185D]/20 bg-[#FDF2F8] px-3 py-1.5 shadow-sm">
-                      <Sparkles className="w-3.5 h-3.5 text-[#BE185D]" />
-                      <span className="text-[11px] font-bold text-[#BE185D]">AI-Powered</span>
+                    <div className="hidden sm:flex items-center gap-1.5 absolute -right-4 top-8 rounded-xl border border-brand-primary/20 bg-brand-selected-bg px-3 py-1.5 shadow-sm">
+                      <Sparkles className="w-3.5 h-3.5 text-brand-primary" />
+                      <span className="text-[11px] font-bold text-brand-primary">AI-Powered</span>
                     </div>
                   </div>
                 </div>
@@ -364,7 +364,7 @@ export function LandingHero<T extends StartTemplate>({
                 key={step.num}
                 className="rounded-2xl border border-[#ECE7E4] bg-white p-5 shadow-2xs"
               >
-                <span className="inline-flex h-7 items-center rounded-lg bg-[#FDF2F8] px-2.5 text-xs font-extrabold text-[#BE185D]">
+                <span className="inline-flex h-7 items-center rounded-lg bg-brand-selected-bg px-2.5 text-xs font-extrabold text-brand-primary">
                   {step.num}
                 </span>
                 <h3 className="mt-3 text-base font-bold text-[#18152B]">{step.title}</h3>
@@ -408,7 +408,7 @@ export function LandingHero<T extends StartTemplate>({
                   aria-label={`Use the ${template.name} template`}
                   className="group flex flex-col gap-2.5 text-left focus:outline-hidden cursor-pointer"
                 >
-                  <span className="relative block rounded-[16px] bg-white border border-[#ECE7E4] p-2.5 transition-all duration-200 group-hover:-translate-y-1 group-hover:border-[#BE185D]/60 group-hover:shadow-lg group-focus-visible:ring-2 group-focus-visible:ring-[#BE185D]">
+                  <span className="relative block rounded-[16px] bg-white border border-[#ECE7E4] p-2.5 transition-all duration-200 group-hover:-translate-y-1 group-hover:border-brand-primary/60 group-hover:shadow-lg group-focus-visible:ring-2 group-focus-visible:ring-brand-primary">
                     <span className="block overflow-hidden rounded-[10px] shadow-[0_2px_10px_rgba(24,21,43,0.08)] ring-1 ring-black/5">
                       <ScaledPage>{renderPreview(template)}</ScaledPage>
                     </span>
@@ -435,7 +435,7 @@ export function LandingHero<T extends StartTemplate>({
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
             {/* Left Copy */}
             <div className="lg:col-span-5 space-y-5">
-              <div className="inline-flex items-center gap-2 rounded-full border border-[#BE185D]/20 bg-[#FDF2F8] px-3 py-1 text-xs font-semibold text-[#BE185D]">
+              <div className="inline-flex items-center gap-2 rounded-full border border-brand-primary/20 bg-brand-selected-bg px-3 py-1 text-xs font-semibold text-brand-primary">
                 <Kanban className="w-3.5 h-3.5" />
                 <span>Integrated Job Tracker</span>
               </div>
@@ -465,7 +465,7 @@ export function LandingHero<T extends StartTemplate>({
                   },
                 ].map(({ icon: Icon, text }) => (
                   <li key={text} className="flex items-start gap-2.5">
-                    <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-[#FDF2F8] text-[#BE185D]">
+                    <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-brand-selected-bg text-brand-primary">
                       <Icon className="w-3.5 h-3.5" />
                     </span>
                     <span className="font-medium leading-snug">{text}</span>
@@ -490,7 +490,7 @@ export function LandingHero<T extends StartTemplate>({
               <div className="rounded-3xl border border-[#ECE7E4] bg-white p-4 sm:p-5 shadow-[0_14px_38px_rgba(24,21,43,0.08)]">
                 <div className="flex flex-wrap items-center justify-between gap-2 pb-3.5 border-b border-[#ECE7E4]">
                   <div className="flex items-center gap-2">
-                    <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[#FDF2F8] text-[#BE185D]">
+                    <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-brand-selected-bg text-brand-primary">
                       <Kanban className="w-4 h-4" />
                     </span>
                     <div>
@@ -520,7 +520,7 @@ export function LandingHero<T extends StartTemplate>({
                       <p className="text-xs font-bold text-[#18152B]">Senior Product Analyst</p>
                       <p className="text-[11px] text-[#4A4658]">Stripe · Hybrid</p>
                       <span className="inline-flex items-center gap-1 rounded-md bg-[#F3F2F7] px-2 py-0.5 text-[10px] font-semibold text-[#18152B]">
-                        <FileText className="w-2.5 h-2.5 text-[#BE185D]" />
+                        <FileText className="w-2.5 h-2.5 text-brand-primary" />
                         PM Resume v2
                       </span>
                     </div>
@@ -528,7 +528,7 @@ export function LandingHero<T extends StartTemplate>({
                       <p className="text-xs font-bold text-[#18152B]">Business Analyst</p>
                       <p className="text-[11px] text-[#4A4658]">Atlassian · Remote</p>
                       <span className="inline-flex items-center gap-1 rounded-md bg-[#F3F2F7] px-2 py-0.5 text-[10px] font-semibold text-[#18152B]">
-                        <FileText className="w-2.5 h-2.5 text-[#BE185D]" />
+                        <FileText className="w-2.5 h-2.5 text-brand-primary" />
                         BA Resume v1
                       </span>
                     </div>
@@ -538,12 +538,12 @@ export function LandingHero<T extends StartTemplate>({
                   <div className="rounded-2xl bg-[#FBF8F6] border border-[#ECE7E4] p-3 space-y-2.5">
                     <div className="flex items-center justify-between">
                       <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-slate-600">
-                        <span className="h-2 w-2 rounded-full bg-[#BE185D]" />
+                        <span className="h-2 w-2 rounded-full bg-brand-primary" />
                         Interview
                       </span>
                       <span className="text-[11px] font-bold text-slate-500">1</span>
                     </div>
-                    <div className="rounded-xl border border-[#BE185D]/35 bg-white p-2.5 shadow-xs space-y-2">
+                    <div className="rounded-xl border border-brand-primary/35 bg-white p-2.5 shadow-xs space-y-2">
                       <div className="flex items-start justify-between gap-1">
                         <div>
                           <p className="text-xs font-bold text-[#18152B]">Lead Business Analyst</p>
@@ -551,7 +551,7 @@ export function LandingHero<T extends StartTemplate>({
                         </div>
                       </div>
                       <div className="flex flex-wrap gap-1">
-                        <span className="inline-flex items-center gap-1 rounded-md bg-[#FDF2F8] px-2 py-0.5 text-[10px] font-bold text-[#BE185D]">
+                        <span className="inline-flex items-center gap-1 rounded-md bg-brand-selected-bg px-2 py-0.5 text-[10px] font-bold text-brand-primary">
                           <FileCheck2 className="w-2.5 h-2.5" />
                           Snapshot v2
                         </span>
@@ -606,7 +606,7 @@ export function LandingHero<T extends StartTemplate>({
                   key={feat.title}
                   className="rounded-2xl border border-[#ECE7E4] bg-white p-5 shadow-2xs"
                 >
-                  <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#FDF2F8] text-[#BE185D]">
+                  <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-brand-selected-bg text-brand-primary">
                     <Icon className="w-5 h-5" />
                   </span>
                   <h3 className="mt-3.5 text-base font-bold text-[#18152B]">{feat.title}</h3>
@@ -651,7 +651,7 @@ export function LandingHero<T extends StartTemplate>({
                       </span>
                       <ChevronDown
                         className={`w-4 h-4 shrink-0 text-[#4A4658] transition-transform duration-200 ${
-                          isOpen ? "rotate-180 text-[#BE185D]" : ""
+                          isOpen ? "rotate-180 text-brand-primary" : ""
                         }`}
                       />
                     </button>
@@ -710,11 +710,11 @@ export function LandingHero<T extends StartTemplate>({
             <button
               type="button"
               onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
-              className="flex items-center gap-2 cursor-pointer rounded-lg focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#BE185D]"
+              className="flex items-center gap-2 cursor-pointer rounded-lg focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-primary"
             >
               <BrandMark className="h-7 w-7" />
               <span className="font-bold text-[#18152B] font-display">
-                Resume <span className="text-[#BE185D]">Typeset</span>
+                Resume <span className="text-brand-primary">Typeset</span>
               </span>
             </button>
             <div className="flex flex-wrap items-center justify-center gap-5 font-medium">
@@ -787,7 +787,7 @@ export function LandingHero<T extends StartTemplate>({
           >
             <div className="flex items-start justify-between gap-3">
               <div>
-                <span className="inline-flex items-center rounded-full bg-[#FDF2F8] px-2.5 py-0.5 text-[11px] font-semibold text-[#BE185D]">
+                <span className="inline-flex items-center rounded-full bg-brand-selected-bg px-2.5 py-0.5 text-[11px] font-semibold text-brand-primary">
                   {FOOTER_INFO_CONTENT[footerModal].badge}
                 </span>
                 <h3

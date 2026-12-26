@@ -6,7 +6,7 @@ interface SectionHeadingStylePickerProps {
 }
 
 function HeadingThumbnail({ id, active }: { id: number; active: boolean }) {
-  const accent = active ? "#BE185D" : "#475569";
+  const accent = active ? "var(--brand-primary)" : "#475569";
   const textBar = active ? "#4C35F0" : "#64748B";
   const softLine = active ? "#C7BFFF" : "#CBD5E1";
 
@@ -170,9 +170,9 @@ export function SectionHeadingStylePicker({ value, onChange }: SectionHeadingSty
               aria-label={style.name}
               title={`${style.name} — ${style.description}`}
               onClick={() => onChange(style.id)}
-              className={`h-12 px-2.5 py-2 rounded-xl border-2 flex items-center justify-center transition cursor-pointer focus:outline-hidden focus-visible:ring-2 focus-visible:ring-[#BE185D] ${
+              className={`h-12 px-2.5 py-2 rounded-xl border-2 flex items-center justify-center transition cursor-pointer focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-primary ${
                 isSelected
-                  ? "border-[#BE185D] bg-[#FDF2F8] shadow-2xs"
+                  ? "border-brand-primary bg-brand-selected-bg shadow-2xs"
                   : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/70"
               }`}
             >

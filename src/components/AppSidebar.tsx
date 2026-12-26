@@ -54,7 +54,7 @@ export function AppSidebar({
         >
           <BrandMark className="h-9 w-9" />
           <span className="hidden sm:inline whitespace-nowrap text-[17px] font-bold tracking-tight text-[#18152B] font-display">
-            Resume <span className="text-[#BE185D]">Typeset</span>
+            Resume <span className="text-brand-primary">Typeset</span>
           </span>
         </Link>
 
@@ -100,7 +100,7 @@ export function AppSidebar({
               onClick={onOpenSettings}
               title="Account settings"
               aria-label="Account settings"
-              className="touch-target flex min-w-0 flex-1 items-center gap-2.5 rounded-lg px-1.5 py-1 text-left transition hover:bg-white/70 cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#BE185D]"
+              className="touch-target flex min-w-0 flex-1 items-center gap-2.5 rounded-lg px-1.5 py-1 text-left transition hover:bg-white/70 cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-primary"
             >
               <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[7px] bg-[#18152B] text-xs font-bold uppercase text-white">
                 {(user.name || user.email).charAt(0) || <DarkAccountIcon className="h-3.5 w-3.5" />}

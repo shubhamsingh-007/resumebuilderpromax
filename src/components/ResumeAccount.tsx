@@ -6,6 +6,8 @@ import {
   Check,
   KeyRound,
   Mail,
+  Palette,
+  RotateCcw,
   Settings,
   ShieldCheck,
   Trash2,
@@ -34,6 +36,15 @@ import { useModalHistory } from "@/hooks/use-modal-history";
 import type { AccountStatus, AccountUser } from "@/hooks/use-resume-account";
 import { supabase } from "@/integrations/supabase/client";
 import { deleteAccount } from "@/lib/account.functions";
+import {
+  APP_ACCENT_EVENT,
+  APP_ACCENT_PRESETS,
+  DEFAULT_APP_ACCENT_ID,
+  normalizeAppAccentId,
+  readStoredAppAccent,
+  setLocalAppAccent,
+  type AppAccentId,
+} from "@/lib/app-accent";
 import { DEV_TEST_USER, isDevTestAuthEnabled, signInDevTestUser } from "@/lib/dev-test-auth";
 
 type Mode = "login" | "signup" | "forgot";
@@ -321,6 +332,7 @@ export function AccountSettingsDialog({
   const [deleteConfirmText, setDeleteConfirmText] = useState("");
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [deleteError, setDeleteError] = useState("");
+  const [activeAccent, setActiveAccent] = useState<AppAccentId>(() => readStoredAppAccent());
 
   useEffect(() => {
     if (open && user) {
@@ -335,8 +347,18 @@ export function AccountSettingsDialog({
       setDeleteOpen(false);
       setDeleteConfirmText("");
       setDeleteError("");
+      setActiveAccent(readStoredAppAccent());
     }
   }, [open, user]);
+
+  useEffect(() => {
+    const onAccentChange = (event: Event) => {
+      const detail = (event as CustomEvent<AppAccentId>).detail;
+      setActiveAccent(normalizeAppAccentId(detail));
+    };
+    window.addEventListener(APP_ACCENT_EVENT, onAccentChange);
+    return () => window.removeEventListener(APP_ACCENT_EVENT, onAccentChange);
+  }, []);
 
   if (!user) return null;
 
@@ -426,6 +448,14 @@ export function AccountSettingsDialog({
     }
   };
 
+  const handleSelectAccent = (nextId: AppAccentId) => {
+    setActiveAccent(nextId);
+    setLocalAppAccent(nextId);
+    if (!user.isDevTest) {
+      void supabase.auth.updateUser({ data: { app_accent: nextId } }).catch(() => {});
+    }
+  };
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="w-[calc(100%-1.5rem)] sm:max-w-lg max-h-[90dvh] overflow-y-auto rounded-[18px] border-[#ECE7E4]">
@@ -434,7 +464,7 @@ export function AccountSettingsDialog({
             Account settings
           </DialogTitle>
           <DialogDescription>
-            Manage your profile details, sign-in method, password, and account data.
+            Manage your profile, app appearance, sign-in method, and account data.
           </DialogDescription>
         </DialogHeader>
 
@@ -458,7 +488,7 @@ export function AccountSettingsDialog({
 
             <div className="flex flex-wrap items-center gap-2 pt-1 text-xs">
               <span className="inline-flex items-center gap-1.5 rounded-full border border-[#ECE7E4] bg-white px-2.5 py-1 font-semibold text-[#18152B]">
-                <ShieldCheck className="w-3.5 h-3.5 text-[#BE185D]" />
+                <ShieldCheck className="w-3.5 h-3.5 text-brand-primary" />
                 {providerInfo.hasGoogle
                   ? `Signed in with Google (${user.email})`
                   : providerInfo.label}
@@ -517,6 +547,64 @@ export function AccountSettingsDialog({
                 </p>
               )}
             </form>
+          </section>
+
+          {/* APPEARANCE */}
+          <section
+            className="space-y-2.5 border-t border-[#ECE7E4] pt-4"
+            data-testid="account-appearance-section"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+                <Palette className="w-3.5 h-3.5" /> Appearance
+              </h3>
+              {activeAccent !== DEFAULT_APP_ACCENT_ID && (
+                <button
+                  type="button"
+                  onClick={() => handleSelectAccent(DEFAULT_APP_ACCENT_ID)}
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-600 hover:text-brand-primary transition-colors cursor-pointer"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  Reset to default
+                </button>
+              )}
+            </div>
+            <p className="text-xs text-slate-600">
+              Choose an accent color for the app interface. Your resume colors stay unchanged.
+            </p>
+            <div
+              role="radiogroup"
+              aria-label="App accent color"
+              className="grid grid-cols-2 sm:grid-cols-3 gap-2"
+            >
+              {APP_ACCENT_PRESETS.map((preset) => {
+                const selected = activeAccent === preset.id;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    data-testid={`app-accent-${preset.id}`}
+                    onClick={() => handleSelectAccent(preset.id)}
+                    className={`flex items-center gap-2.5 rounded-xl border px-3 py-2 text-left transition-colors cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-primary ${
+                      selected
+                        ? "border-brand-primary bg-brand-selected-bg text-brand-selected-text"
+                        : "border-[#ECE7E4] bg-white text-[#18152B] hover:border-slate-300 hover:bg-[#FBF8F6]"
+                    }`}
+                  >
+                    <span
+                      className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full shadow-2xs ring-1 ring-black/10"
+                      style={{ backgroundColor: preset.primary }}
+                      aria-hidden="true"
+                    >
+                      {selected && <Check className="w-3 h-3 text-white stroke-[3]" />}
+                    </span>
+                    <span className="truncate text-xs font-semibold">{preset.name}</span>
+                  </button>
+                );
+              })}
+            </div>
           </section>
 
           {/* PASSWORD & SECURITY */}
@@ -735,7 +823,7 @@ export function AccountButton({
         type="button"
         onClick={onLogin}
         aria-label="Log in"
-        className="h-9 px-3 shrink-0 rounded-[10px] border border-slate-200 bg-white hover:bg-[#F3F2F7] flex items-center gap-2 text-sm font-semibold text-[#18152B] shadow-xs transition-colors cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#BE185D]"
+        className="h-9 px-3 shrink-0 rounded-[10px] border border-slate-200 bg-white hover:bg-[#F3F2F7] flex items-center gap-2 text-sm font-semibold text-[#18152B] shadow-xs transition-colors cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-primary"
       >
         <DarkAccountIcon className="w-4 h-4 text-[#18152B]" />
         <span className="hidden lg:inline">Log in</span>
@@ -748,7 +836,7 @@ export function AccountButton({
         <button
           type="button"
           aria-label="Account"
-          className="h-9 shrink-0 rounded-[10px] border border-slate-200 bg-white hover:bg-[#F3F2F7] pl-1.5 pr-1.5 lg:pr-3 flex items-center gap-2 text-sm font-semibold text-[#18152B] shadow-xs transition-colors cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#BE185D]"
+          className="h-9 shrink-0 rounded-[10px] border border-slate-200 bg-white hover:bg-[#F3F2F7] pl-1.5 pr-1.5 lg:pr-3 flex items-center gap-2 text-sm font-semibold text-[#18152B] shadow-xs transition-colors cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-primary"
         >
           <span className="w-6 h-6 rounded-[7px] bg-[#18152B] text-white text-xs font-bold uppercase flex items-center justify-center">
             {(user.name || user.email).charAt(0) || "?"}

@@ -5,10 +5,22 @@
  * Zero developer keys or server-side AI credits are ever used.
  */
 
-export type ByokProvider =
-  "gemini" | "openai" | "anthropic" | "openrouter" | "cloudflare" | "custom";
+import {
+  BUNDLED_AI_MODEL_CATALOG,
+  getActiveModelCatalog,
+  triggerBackgroundModelCatalogRefresh,
+  type AiModelOption,
+} from "@/lib/ai-model-catalog";
 
-export interface ByokConfig {
+export type ByokProvider =
+  | "gemini"
+  | "openai"
+  | "anthropic"
+  | "openrouter"
+  | "cloudflare"
+  | "custom";
+
+export interface ByokEndpointConfig {
   provider: ByokProvider;
   apiKey: string;
   model: string;
@@ -18,12 +30,32 @@ export interface ByokConfig {
   baseUrl: string;
 }
 
+export interface ByokConfig extends ByokEndpointConfig {
+  /** Automatically step down to a lower-cost sibling model on the same key when busy (default true). */
+  autoModelFallback?: boolean;
+  /** Optional backup provider/key used automatically when the primary hits rate limits, high demand, or transient outages. */
+  fallback?: ByokEndpointConfig | null;
+}
+
+export interface ByokFallbackEventDetail {
+  kind: "model" | "key" | "deprecated";
+  primaryProvider: ByokProvider;
+  primaryLabel: string;
+  primaryModel: string;
+  fallbackProvider: ByokProvider;
+  fallbackLabel: string;
+  fallbackModel: string;
+  reason: string;
+}
+
+export const BYOK_FALLBACK_EVENT = "resumeflow:byok-fallback-used";
+
 export interface ProviderPreset {
   id: ByokProvider;
   label: string;
   shortLabel: string;
   defaultModel: string;
-  models: { value: string; label: string }[];
+  models: AiModelOption[];
   keyPlaceholder: string;
   keyLabel: string;
   keyRequired: boolean;
@@ -35,19 +67,26 @@ export interface ProviderPreset {
   helpText: string;
 }
 
-export const BYOK_PROVIDERS: ProviderPreset[] = [
+interface ProviderStaticMeta {
+  id: ByokProvider;
+  label: string;
+  shortLabel: string;
+  keyPlaceholder: string;
+  keyLabel: string;
+  keyRequired: boolean;
+  keyUrl?: string;
+  needsAccountId?: boolean;
+  needsBaseUrl?: boolean;
+  optionalBaseUrl?: boolean;
+  baseUrlPlaceholder?: string;
+  helpText: string;
+}
+
+const PROVIDER_STATIC_META: ProviderStaticMeta[] = [
   {
     id: "gemini",
     label: "Google Gemini",
     shortLabel: "Gemini",
-    defaultModel: "gemini-helium",
-    models: [
-      { value: "gemini-helium", label: "gemini-helium (Recommended)" },
-      { value: "gemini-3.5-flash-lite", label: "gemini-3.5-flash-lite (Fast & Lowest Cost)" },
-      { value: "gemini-3.8-flash", label: "gemini-3.8-flash (Fast)" },
-      { value: "gemini-4-carbon", label: "gemini-4-carbon (Flagship)" },
-      { value: "gemini-4-neon", label: "gemini-4-neon (Deep Reasoning)" },
-    ],
     keyPlaceholder: "AIzaSy...",
     keyLabel: "Gemini API Key",
     keyRequired: true,
@@ -58,13 +97,6 @@ export const BYOK_PROVIDERS: ProviderPreset[] = [
     id: "openai",
     label: "OpenAI (GPT)",
     shortLabel: "OpenAI",
-    defaultModel: "gpt-6-luna",
-    models: [
-      { value: "gpt-6-luna", label: "gpt-6-luna (Fast & Affordable)" },
-      { value: "gpt-6.1-terra", label: "gpt-6.1-terra (Balanced)" },
-      { value: "gpt-6.2-sol", label: "gpt-6.2-sol (Flagship)" },
-      { value: "gpt-6.2-astra", label: "gpt-6.2-astra (Deep Reasoning)" },
-    ],
     keyPlaceholder: "sk-...",
     keyLabel: "OpenAI API Key",
     keyRequired: true,
@@ -75,13 +107,6 @@ export const BYOK_PROVIDERS: ProviderPreset[] = [
     id: "anthropic",
     label: "Anthropic (Claude)",
     shortLabel: "Claude",
-    defaultModel: "claude-haiku-5-5",
-    models: [
-      { value: "claude-haiku-5-5", label: "claude-haiku-5-5 (Fast)" },
-      { value: "claude-sonnet-5-5", label: "claude-sonnet-5-5 (Balanced)" },
-      { value: "claude-opus-5-5", label: "claude-opus-5-5 (Flagship)" },
-      { value: "claude-fable-5-2", label: "claude-fable-5-2 (Deep Reasoning)" },
-    ],
     keyPlaceholder: "sk-ant-...",
     keyLabel: "Anthropic API Key",
     keyRequired: true,
@@ -92,14 +117,6 @@ export const BYOK_PROVIDERS: ProviderPreset[] = [
     id: "openrouter",
     label: "OpenRouter",
     shortLabel: "OpenRouter",
-    defaultModel: "google/gemini-3.7-flash",
-    models: [
-      { value: "google/gemini-3.7-flash", label: "google/gemini-3.7-flash (Recommended)" },
-      { value: "openai/gpt-6-luna", label: "openai/gpt-6-luna" },
-      { value: "anthropic/claude-sonnet-5", label: "anthropic/claude-sonnet-5" },
-      { value: "anthropic/claude-opus-5", label: "anthropic/claude-opus-5" },
-      { value: "openrouter/free", label: "openrouter/free (Free Models Router)" },
-    ],
     keyPlaceholder: "sk-or-v1-...",
     keyLabel: "OpenRouter API Key",
     keyRequired: true,
@@ -110,16 +127,6 @@ export const BYOK_PROVIDERS: ProviderPreset[] = [
     id: "cloudflare",
     label: "Cloudflare Workers AI",
     shortLabel: "Cloudflare AI",
-    defaultModel: "@cf/meta/llama-4-scout-17b-16e-instruct",
-    models: [
-      {
-        value: "@cf/meta/llama-4-scout-17b-16e-instruct",
-        label: "Llama 4 Scout 17B 16E (Recommended)",
-      },
-      { value: "@cf/qwen/qwen3.8-27b", label: "Qwen 3.8 27B" },
-      { value: "@cf/meta/llama-3.3-70b-instruct-fp8-fast", label: "Llama 3.3 70B Instruct (Fast)" },
-      { value: "@cf/mistralai/mistral-small-3.1-24b-instruct", label: "Mistral Small 3.1 24B" },
-    ],
     keyPlaceholder: "Cloudflare API Token (optional for custom Worker)",
     keyLabel: "API Token",
     keyRequired: false,
@@ -134,13 +141,6 @@ export const BYOK_PROVIDERS: ProviderPreset[] = [
     id: "custom",
     label: "Custom OpenAI-Compatible",
     shortLabel: "Custom AI",
-    defaultModel: "llama-3.3-70b-versatile",
-    models: [
-      { value: "llama-3.3-70b-versatile", label: "Groq: llama-3.3-70b-versatile" },
-      { value: "mistral-small-latest", label: "Mistral: mistral-small-latest" },
-      { value: "mistral-large-latest", label: "Mistral: mistral-large-latest" },
-      { value: "llama3.2", label: "Ollama: llama3.2" },
-    ],
     keyPlaceholder: "API key (leave blank for local Ollama)",
     keyLabel: "API Key (Optional)",
     keyRequired: false,
@@ -150,45 +150,53 @@ export const BYOK_PROVIDERS: ProviderPreset[] = [
   },
 ];
 
-const DEPRECATED_MODEL_MIGRATIONS: Record<ByokProvider, Record<string, string>> = {
-  gemini: {
-    "gemini-2.5-pro": "gemini-4-carbon",
-    "gemini-2.5-flash": "gemini-helium",
-    "gemini-2.5-flash-lite": "gemini-3.5-flash-lite",
-    "gemini-3-flash-preview": "gemini-3.8-flash",
-    "gemini-2.0-flash": "gemini-helium",
-    "gemini-1.5-pro": "gemini-4-carbon",
-    "gemini-1.5-flash": "gemini-helium",
-  },
-  openai: {
-    "gpt-4o-mini": "gpt-6-luna",
-    "gpt-4o": "gpt-6.2-sol",
-    "gpt-4.1-mini": "gpt-6-luna",
-    "gpt-4.1": "gpt-6.2-sol",
-  },
-  anthropic: {
-    "claude-3-5-haiku-latest": "claude-haiku-5-5",
-    "claude-3-7-sonnet-latest": "claude-sonnet-5-5",
-    "claude-sonnet-4-20250514": "claude-sonnet-5-5",
-  },
-  openrouter: {
-    "google/gemini-2.5-flash": "google/gemini-3.7-flash",
-    "openai/gpt-4o-mini": "openai/gpt-6-luna",
-    "anthropic/claude-3.5-haiku": "anthropic/claude-sonnet-5",
-    "meta-llama/llama-3.3-70b-instruct:free": "openrouter/free",
-  },
-  cloudflare: {
-    "@cf/meta/llama-3.1-8b-instruct": "@cf/meta/llama-4-scout-17b-16e-instruct",
-    "@cf/qwen/qwen2.5-coder-32b-instruct": "@cf/qwen/qwen3.8-27b",
-    "@cf/qwen/qwen3-30b-a3b-fp8": "@cf/qwen/qwen3.8-27b",
-  },
-  custom: {},
-};
+function buildProviderPreset(
+  meta: ProviderStaticMeta,
+  catalog = getActiveModelCatalog(),
+): ProviderPreset {
+  const entry = catalog.providers[meta.id] ?? BUNDLED_AI_MODEL_CATALOG.providers[meta.id];
+  return {
+    ...meta,
+    defaultModel: entry.defaultModel,
+    models: entry.models,
+  };
+}
+
+/** Static bundled snapshot exported for backwards compatibility. Prefer `getByokProviders()` for live catalog updates. */
+export const BYOK_PROVIDERS: ProviderPreset[] = PROVIDER_STATIC_META.map((meta) =>
+  buildProviderPreset(meta, BUNDLED_AI_MODEL_CATALOG),
+);
+
+/** Returns provider presets hydrated from the active (cached/remote or bundled) model catalog. */
+export function getByokProviders(): ProviderPreset[] {
+  const catalog = getActiveModelCatalog();
+  return PROVIDER_STATIC_META.map((meta) => buildProviderPreset(meta, catalog));
+}
+
+export function getProviderPreset(provider: ByokProvider): ProviderPreset {
+  const meta =
+    PROVIDER_STATIC_META.find((p) => p.id === provider) ?? PROVIDER_STATIC_META[0]!;
+  return buildProviderPreset(meta, getActiveModelCatalog());
+}
+
+/**
+ * Returns the cost-safe same-key step-down models for a provider/model pair (max 2 hops).
+ * Always empty for `custom` endpoints or models already at the lowest tier.
+ */
+export function getModelFallbackChain(provider: ByokProvider, model: string): string[] {
+  if (provider === "custom") return [];
+  const trimmed = model.trim();
+  if (!trimmed) return [];
+  const entry = getActiveModelCatalog().providers[provider];
+  const hops = entry?.fallbackChains[trimmed] ?? [];
+  return hops.filter((m) => m && m !== trimmed).slice(0, 2);
+}
 
 export function migrateDeprecatedModel(provider: ByokProvider, model: string): string {
   const trimmed = model.trim();
   if (!trimmed) return getProviderPreset(provider).defaultModel;
-  const replacement = DEPRECATED_MODEL_MIGRATIONS[provider]?.[trimmed.toLowerCase()];
+  const migrations = getActiveModelCatalog().providers[provider]?.migrations;
+  const replacement = migrations?.[trimmed.toLowerCase()];
   return replacement ?? trimmed;
 }
 
@@ -196,11 +204,7 @@ export const BYOK_STORAGE_KEY = "resumeflow_byok_config_v2";
 const LEGACY_KEY_STORAGE = "resumeflow_byok_key_v1";
 const LEGACY_MODEL_STORAGE = "resumeflow_byok_model_v1";
 
-export function getProviderPreset(provider: ByokProvider): ProviderPreset {
-  return BYOK_PROVIDERS.find((p) => p.id === provider) ?? BYOK_PROVIDERS[0]!;
-}
-
-export function defaultByokConfig(provider: ByokProvider = "gemini"): ByokConfig {
+export function defaultByokEndpoint(provider: ByokProvider = "gemini"): ByokEndpointConfig {
   const preset = getProviderPreset(provider);
   return {
     provider: preset.id,
@@ -211,30 +215,61 @@ export function defaultByokConfig(provider: ByokProvider = "gemini"): ByokConfig
   };
 }
 
+export function defaultByokConfig(provider: ByokProvider = "gemini"): ByokConfig {
+  return {
+    ...defaultByokEndpoint(provider),
+    autoModelFallback: true,
+  };
+}
+
+function normalizeByokEndpoint(
+  raw: Partial<ByokEndpointConfig> | null | undefined,
+  defaultProvider: ByokProvider = "gemini",
+): ByokEndpointConfig {
+  const provider: ByokProvider = PROVIDER_STATIC_META.some((p) => p.id === raw?.provider)
+    ? (raw!.provider as ByokProvider)
+    : defaultProvider;
+  const preset = getProviderPreset(provider);
+  const savedModel =
+    typeof raw?.model === "string" && raw.model.trim() ? raw.model.trim() : preset.defaultModel;
+  return {
+    provider,
+    apiKey: typeof raw?.apiKey === "string" ? raw.apiKey : "",
+    model: migrateDeprecatedModel(provider, savedModel),
+    accountId: typeof raw?.accountId === "string" ? raw.accountId : "",
+    baseUrl: typeof raw?.baseUrl === "string" ? raw.baseUrl : "",
+  };
+}
+
+function sanitizeByokEndpoint(endpoint: ByokEndpointConfig): ByokEndpointConfig {
+  return {
+    provider: endpoint.provider,
+    apiKey: endpoint.apiKey.trim(),
+    model: endpoint.model.trim() || getProviderPreset(endpoint.provider).defaultModel,
+    accountId: endpoint.accountId.trim(),
+    baseUrl: endpoint.baseUrl.trim(),
+  };
+}
+
 export function loadByokConfig(): ByokConfig {
   try {
     const raw = localStorage.getItem(BYOK_STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<ByokConfig>;
-      const provider: ByokProvider = BYOK_PROVIDERS.some((p) => p.id === parsed.provider)
-        ? (parsed.provider as ByokProvider)
-        : "gemini";
-      const preset = getProviderPreset(provider);
-      const savedModel =
-        typeof parsed.model === "string" && parsed.model.trim()
-          ? parsed.model.trim()
-          : preset.defaultModel;
-      return {
-        provider,
-        apiKey: typeof parsed.apiKey === "string" ? parsed.apiKey : "",
-        model: migrateDeprecatedModel(provider, savedModel),
-        accountId: typeof parsed.accountId === "string" ? parsed.accountId : "",
-        baseUrl: typeof parsed.baseUrl === "string" ? parsed.baseUrl : "",
-      };
+      const primary = normalizeByokEndpoint(parsed, "gemini");
+      const autoModelFallback = parsed.autoModelFallback !== false;
+      const fallback =
+        parsed.fallback && typeof parsed.fallback === "object"
+          ? normalizeByokEndpoint(parsed.fallback, "openrouter")
+          : null;
+      return fallback && isByokConfigured(fallback)
+        ? { ...primary, autoModelFallback, fallback }
+        : { ...primary, autoModelFallback };
     }
     // Migrate legacy Gemini-only localStorage settings if present
     const legacyKey = localStorage.getItem(LEGACY_KEY_STORAGE) || "";
-    const legacyModel = localStorage.getItem(LEGACY_MODEL_STORAGE) || "gemini-helium";
+    const legacyModel =
+      localStorage.getItem(LEGACY_MODEL_STORAGE) || getProviderPreset("gemini").defaultModel;
     if (legacyKey) {
       return {
         provider: "gemini",
@@ -242,6 +277,7 @@ export function loadByokConfig(): ByokConfig {
         model: migrateDeprecatedModel("gemini", legacyModel),
         accountId: "",
         baseUrl: "",
+        autoModelFallback: true,
       };
     }
   } catch {
@@ -252,13 +288,13 @@ export function loadByokConfig(): ByokConfig {
 
 export function saveByokConfig(config: ByokConfig): void {
   try {
-    const clean: ByokConfig = {
-      provider: config.provider,
-      apiKey: config.apiKey.trim(),
-      model: config.model.trim() || getProviderPreset(config.provider).defaultModel,
-      accountId: config.accountId.trim(),
-      baseUrl: config.baseUrl.trim(),
-    };
+    const cleanPrimary = sanitizeByokEndpoint(config);
+    const autoModelFallback = config.autoModelFallback !== false;
+    const cleanFallback = config.fallback ? sanitizeByokEndpoint(config.fallback) : null;
+    const clean: ByokConfig =
+      cleanFallback && isByokConfigured(cleanFallback)
+        ? { ...cleanPrimary, autoModelFallback, fallback: cleanFallback }
+        : { ...cleanPrimary, autoModelFallback };
     localStorage.setItem(BYOK_STORAGE_KEY, JSON.stringify(clean));
   } catch {
     // ignore storage errors
@@ -275,7 +311,7 @@ export function clearByokConfig(): void {
   }
 }
 
-export function isByokConfigured(config: ByokConfig): boolean {
+export function isByokConfigured(config: ByokEndpointConfig): boolean {
   const key = config.apiKey.trim();
   const baseUrl = config.baseUrl.trim();
   const accountId = config.accountId.trim();
@@ -284,6 +320,10 @@ export function isByokConfigured(config: ByokConfig): boolean {
     return Boolean(baseUrl) || (Boolean(accountId) && Boolean(key));
   }
   return Boolean(key);
+}
+
+export function hasByokFallback(config: ByokConfig): boolean {
+  return Boolean(config.fallback && isByokConfigured(config.fallback));
 }
 
 /** Extracts valid JSON even if a model wrapped it in ```json ... ``` fences. */
@@ -369,6 +409,60 @@ export function formatProviderApiError(
   return `${providerLabel} API error (${status}): ${detail || "Request failed"}`;
 }
 
+export class ByokApiError extends Error {
+  readonly status: number | undefined;
+  readonly providerLabel: string;
+
+  constructor(message: string, providerLabel: string, status?: number) {
+    super(message);
+    this.name = "ByokApiError";
+    this.providerLabel = providerLabel;
+    this.status = status;
+  }
+}
+
+const FALLBACK_HTTP_STATUSES = new Set([402, 429, 500, 502, 503, 504, 529]);
+const FALLBACK_MESSAGE_PATTERN =
+  /high demand|rate[\s_-]?limit|too many requests|quota|overloaded|capacity|temporarily unavailable|resource[\s_-]?exhausted|busy|try again later|timed out|credit balance|insufficient[\s_-]?quota|failed to fetch|networkerror/i;
+
+const ACCOUNT_WIDE_QUOTA_PATTERN =
+  /credit balance|insufficient[\s_-]?quota|payment required|billing|exceeded your current quota/i;
+
+const MODEL_DEPRECATED_OR_NOT_FOUND_PATTERN =
+  /model[\s\S]{0,40}(not found|does not exist|deprecated|decommissioned|retired|no longer available|not supported for generatecontent)/i;
+
+/**
+ * Determines whether a primary provider error should automatically trigger fallback
+ * (rate limits, high demand, quota, transient server outages, timeouts, or network drops).
+ */
+export function shouldTriggerByokFallback(error: unknown): boolean {
+  if (error instanceof ByokApiError && error.status !== undefined) {
+    if (FALLBACK_HTTP_STATUSES.has(error.status)) return true;
+  }
+  const message = error instanceof Error ? error.message : String(error ?? "");
+  return FALLBACK_MESSAGE_PATTERN.test(message);
+}
+
+/**
+ * Detects account-wide billing/credit exhaustion errors where trying a sibling model on the
+ * same API key would also fail, so we should jump straight to Tier 2 (fallback API key).
+ */
+export function isAccountWideQuotaError(error: unknown): boolean {
+  if (error instanceof ByokApiError && error.status === 402) return true;
+  const message = error instanceof Error ? error.message : String(error ?? "");
+  return ACCOUNT_WIDE_QUOTA_PATTERN.test(message);
+}
+
+/**
+ * Detects retired or non-existent model errors (HTTP 404 or provider deprecation messages)
+ * so we can self-heal once to the provider's migrated or recommended model on the same key.
+ */
+export function isModelDeprecatedOrNotFoundError(error: unknown): boolean {
+  if (error instanceof ByokApiError && error.status === 404) return true;
+  const message = error instanceof Error ? error.message : String(error ?? "");
+  return MODEL_DEPRECATED_OR_NOT_FOUND_PATTERN.test(message);
+}
+
 export const BYOK_DEFAULT_TIMEOUT_MS = 30_000;
 
 export interface CallByokAIOptions {
@@ -381,6 +475,38 @@ export interface CallByokAIOptions {
   fetchImpl?: typeof fetch;
   /** Request timeout in milliseconds (defaults to 30s). */
   timeoutMs?: number;
+  /** Set false to disable automatic failover (used when testing an individual key). */
+  allowFallback?: boolean;
+  /** Optional hook invoked whenever a request automatically succeeds via a backup model or fallback key. */
+  onFallbackUsed?: (detail: ByokFallbackEventDetail) => void;
+}
+
+function emitFallbackEvent(
+  detail: ByokFallbackEventDetail,
+  onFallbackUsed?: (detail: ByokFallbackEventDetail) => void,
+): void {
+  onFallbackUsed?.(detail);
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent<ByokFallbackEventDetail>(BYOK_FALLBACK_EVENT, { detail }));
+  }
+}
+
+function persistAutoMigratedModel(
+  provider: ByokProvider,
+  oldModel: string,
+  newModel: string,
+): void {
+  try {
+    if (typeof localStorage === "undefined") return;
+    const raw = localStorage.getItem(BYOK_STORAGE_KEY);
+    if (!raw) return;
+    const saved = loadByokConfig();
+    if (saved.provider === provider && saved.model === oldModel) {
+      saveByokConfig({ ...saved, model: newModel });
+    }
+  } catch {
+    // ignore storage errors
+  }
 }
 
 async function fetchWithTimeout(
@@ -396,8 +522,9 @@ async function fetchWithTimeout(
     return await fetchImpl(url, { ...init, signal: controller.signal });
   } catch (err) {
     if (controller.signal.aborted || (err instanceof Error && err.name === "AbortError")) {
-      throw new Error(
+      throw new ByokApiError(
         `${providerLabel} request timed out after ${Math.max(1, Math.round(timeoutMs / 1000))}s. Please try again.`,
+        providerLabel,
       );
     }
     throw err;
@@ -406,29 +533,33 @@ async function fetchWithTimeout(
   }
 }
 
-export async function callByokAI({
-  config,
-  systemPrompt = "",
+async function callSingleByokEndpoint({
+  endpoint,
+  systemPrompt,
   prompt,
   jsonSchema,
-  expectJson = Boolean(jsonSchema),
-  fetchImpl = fetch,
-  timeoutMs = BYOK_DEFAULT_TIMEOUT_MS,
-}: CallByokAIOptions): Promise<unknown> {
-  if (!isByokConfigured(config)) {
-    throw new Error("Add your own API key in AI Tools → API Settings (BYOK) to use AI features.");
-  }
-
-  const preset = getProviderPreset(config.provider);
-  const model = config.model.trim() || preset.defaultModel;
-  const apiKey = config.apiKey.trim();
+  expectJson,
+  fetchImpl,
+  timeoutMs,
+}: {
+  endpoint: ByokEndpointConfig;
+  systemPrompt: string;
+  prompt: string;
+  jsonSchema?: Record<string, unknown> | undefined;
+  expectJson: boolean;
+  fetchImpl: typeof fetch;
+  timeoutMs: number;
+}): Promise<unknown> {
+  const preset = getProviderPreset(endpoint.provider);
+  const model = endpoint.model.trim() || preset.defaultModel;
+  const apiKey = endpoint.apiKey.trim();
 
   const jsonInstruction = expectJson
     ? `${systemPrompt ? `${systemPrompt}\n\n` : ""}Return ONLY valid JSON with no markdown fences or extra commentary.`
     : systemPrompt;
 
   // 1. Google Gemini (send API key via x-goog-api-key header, never in the URL query string)
-  if (config.provider === "gemini") {
+  if (endpoint.provider === "gemini") {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
     const payload = {
       contents: [{ parts: [{ text: prompt }] }],
@@ -459,7 +590,11 @@ export async function callByokAI({
     );
     if (!response.ok) {
       const errText = await response.text().catch(() => "");
-      throw new Error(formatProviderApiError("Gemini", response.status, errText));
+      throw new ByokApiError(
+        formatProviderApiError("Gemini", response.status, errText),
+        "Gemini",
+        response.status,
+      );
     }
     const data = (await response.json()) as {
       candidates?: { content?: { parts?: { text?: string }[] } }[];
@@ -470,7 +605,7 @@ export async function callByokAI({
   }
 
   // 2. Anthropic Claude (Direct browser access)
-  if (config.provider === "anthropic") {
+  if (endpoint.provider === "anthropic") {
     const response = await fetchWithTimeout(
       fetchImpl,
       "https://api.anthropic.com/v1/messages",
@@ -494,7 +629,11 @@ export async function callByokAI({
     );
     if (!response.ok) {
       const errText = await response.text().catch(() => "");
-      throw new Error(formatProviderApiError("Anthropic", response.status, errText));
+      throw new ByokApiError(
+        formatProviderApiError("Anthropic", response.status, errText),
+        "Anthropic",
+        response.status,
+      );
     }
     const data = (await response.json()) as {
       content?: { type?: string; text?: string }[];
@@ -505,32 +644,32 @@ export async function callByokAI({
   }
 
   // 3. OpenAI, OpenRouter, Cloudflare Workers AI, and Custom OpenAI-Compatible
-  let endpoint: string;
+  let url: string;
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
   };
 
-  if (config.provider === "openai") {
-    endpoint = "https://api.openai.com/v1/chat/completions";
+  if (endpoint.provider === "openai") {
+    url = "https://api.openai.com/v1/chat/completions";
     headers["Authorization"] = `Bearer ${apiKey}`;
-  } else if (config.provider === "openrouter") {
-    endpoint = "https://openrouter.ai/api/v1/chat/completions";
+  } else if (endpoint.provider === "openrouter") {
+    url = "https://openrouter.ai/api/v1/chat/completions";
     headers["Authorization"] = `Bearer ${apiKey}`;
     headers["X-Title"] = "Resume Typeset";
-  } else if (config.provider === "cloudflare") {
-    if (config.baseUrl.trim()) {
-      endpoint = buildChatCompletionsUrl(config.baseUrl.trim());
+  } else if (endpoint.provider === "cloudflare") {
+    if (endpoint.baseUrl.trim()) {
+      url = buildChatCompletionsUrl(endpoint.baseUrl.trim());
     } else {
-      const acct = config.accountId.trim();
+      const acct = endpoint.accountId.trim();
       if (!acct) throw new Error("Enter your Cloudflare Account ID or a custom Worker URL.");
-      endpoint = `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(acct)}/ai/v1/chat/completions`;
+      url = `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(acct)}/ai/v1/chat/completions`;
     }
     if (apiKey) headers["Authorization"] = `Bearer ${apiKey}`;
   } else {
     // custom OpenAI-compatible
-    const base = config.baseUrl.trim();
+    const base = endpoint.baseUrl.trim();
     if (!base) throw new Error("Enter a Base URL for your custom OpenAI-compatible endpoint.");
-    endpoint = buildChatCompletionsUrl(base);
+    url = buildChatCompletionsUrl(base);
     if (apiKey) headers["Authorization"] = `Bearer ${apiKey}`;
   }
 
@@ -541,14 +680,14 @@ export async function callByokAI({
   const body: Record<string, unknown> = {
     model,
     messages,
-    ...(expectJson && (config.provider === "openai" || config.provider === "openrouter")
+    ...(expectJson && (endpoint.provider === "openai" || endpoint.provider === "openrouter")
       ? { response_format: { type: "json_object" } }
       : {}),
   };
 
   const response = await fetchWithTimeout(
     fetchImpl,
-    endpoint,
+    url,
     {
       method: "POST",
       headers,
@@ -559,7 +698,11 @@ export async function callByokAI({
   );
   if (!response.ok) {
     const errText = await response.text().catch(() => "");
-    throw new Error(formatProviderApiError(preset.shortLabel, response.status, errText));
+    throw new ByokApiError(
+      formatProviderApiError(preset.shortLabel, response.status, errText),
+      preset.shortLabel,
+      response.status,
+    );
   }
   const data = (await response.json()) as {
     choices?: { message?: { content?: string } }[];
@@ -570,6 +713,175 @@ export async function callByokAI({
   return expectJson ? parseJsonFromModelText(text) : text;
 }
 
+export async function callByokAI({
+  config,
+  systemPrompt = "",
+  prompt,
+  jsonSchema,
+  expectJson = Boolean(jsonSchema),
+  fetchImpl = fetch,
+  timeoutMs = BYOK_DEFAULT_TIMEOUT_MS,
+  allowFallback = true,
+  onFallbackUsed,
+}: CallByokAIOptions): Promise<unknown> {
+  if (!isByokConfigured(config)) {
+    throw new Error("Add your own API key in AI Tools → API Settings (BYOK) to use AI features.");
+  }
+
+  const primaryPreset = getProviderPreset(config.provider);
+  const primaryModel = config.model.trim() || primaryPreset.defaultModel;
+  const primaryLabel = primaryPreset.shortLabel;
+
+  try {
+    return await callSingleByokEndpoint({
+      endpoint: { ...config, model: primaryModel },
+      systemPrompt,
+      prompt,
+      jsonSchema,
+      expectJson,
+      fetchImpl,
+      timeoutMs,
+    });
+  } catch (primaryErr) {
+    const isFallbackError = shouldTriggerByokFallback(primaryErr);
+    const isDeprecatedError = isModelDeprecatedOrNotFoundError(primaryErr);
+
+    // Silently refresh the remote model catalog in the background on provider/model errors
+    // so subsequent requests have the latest defaults, chains, and migrations.
+    if (isFallbackError || isDeprecatedError) {
+      triggerBackgroundModelCatalogRefresh({ force: true });
+    }
+
+    if (!allowFallback) {
+      throw primaryErr;
+    }
+
+    const reason = primaryErr instanceof Error ? primaryErr.message : String(primaryErr);
+
+    // Path A: Self-healing 404 / retired model recovery on the same key
+    if (isDeprecatedError && config.provider !== "custom") {
+      const migrated = migrateDeprecatedModel(config.provider, primaryModel);
+      const replacementModel =
+        migrated !== primaryModel ? migrated : primaryPreset.defaultModel;
+
+      if (replacementModel && replacementModel !== primaryModel) {
+        try {
+          const recovered = await callSingleByokEndpoint({
+            endpoint: { ...config, model: replacementModel },
+            systemPrompt,
+            prompt,
+            jsonSchema,
+            expectJson,
+            fetchImpl,
+            timeoutMs,
+          });
+          persistAutoMigratedModel(config.provider, primaryModel, replacementModel);
+          emitFallbackEvent(
+            {
+              kind: "deprecated",
+              primaryProvider: config.provider,
+              primaryLabel,
+              primaryModel,
+              fallbackProvider: config.provider,
+              fallbackLabel: primaryLabel,
+              fallbackModel: replacementModel,
+              reason,
+            },
+            onFallbackUsed,
+          );
+          return recovered;
+        } catch {
+          // If recovery also fails, rethrow the original error
+        }
+      }
+      throw primaryErr;
+    }
+
+    if (!isFallbackError) {
+      throw primaryErr;
+    }
+
+    // Path B (Tier 1): Same-key cost-safe model step-down (skipped on account-wide billing/quota errors)
+    if (config.autoModelFallback !== false && !isAccountWideQuotaError(primaryErr)) {
+      const backupModels = getModelFallbackChain(config.provider, primaryModel);
+      for (const backupModel of backupModels) {
+        try {
+          const result = await callSingleByokEndpoint({
+            endpoint: { ...config, model: backupModel },
+            systemPrompt,
+            prompt,
+            jsonSchema,
+            expectJson,
+            fetchImpl,
+            timeoutMs,
+          });
+          emitFallbackEvent(
+            {
+              kind: "model",
+              primaryProvider: config.provider,
+              primaryLabel,
+              primaryModel,
+              fallbackProvider: config.provider,
+              fallbackLabel: primaryLabel,
+              fallbackModel: backupModel,
+              reason,
+            },
+            onFallbackUsed,
+          );
+          return result;
+        } catch (stepErr) {
+          // Stop stepping down if the key itself is rejected (e.g., 401)
+          if (!shouldTriggerByokFallback(stepErr) && !isModelDeprecatedOrNotFoundError(stepErr)) {
+            break;
+          }
+        }
+      }
+    }
+
+    // Path C (Tier 2): Secondary API key / provider fallback
+    if (!hasByokFallback(config)) {
+      throw primaryErr;
+    }
+
+    const fallback = config.fallback!;
+    const fallbackPreset = getProviderPreset(fallback.provider);
+    const fallbackLabel = fallbackPreset.shortLabel;
+    const fallbackModel = fallback.model.trim() || fallbackPreset.defaultModel;
+
+    try {
+      const result = await callSingleByokEndpoint({
+        endpoint: { ...fallback, model: fallbackModel },
+        systemPrompt,
+        prompt,
+        jsonSchema,
+        expectJson,
+        fetchImpl,
+        timeoutMs,
+      });
+
+      emitFallbackEvent(
+        {
+          kind: "key",
+          primaryProvider: config.provider,
+          primaryLabel,
+          primaryModel,
+          fallbackProvider: fallback.provider,
+          fallbackLabel,
+          fallbackModel,
+          reason,
+        },
+        onFallbackUsed,
+      );
+      return result;
+    } catch (fallbackErr) {
+      const fallbackMsg = fallbackErr instanceof Error ? fallbackErr.message : String(fallbackErr);
+      throw new Error(
+        `${primaryLabel} was unavailable (${reason}), and fallback ${fallbackLabel} also failed: ${fallbackMsg}`,
+      );
+    }
+  }
+}
+
 export interface ByokConnectionTestResult {
   ok: true;
   provider: ByokProvider;
@@ -577,6 +889,29 @@ export interface ByokConnectionTestResult {
   model: string;
   reply: string;
   message: string;
+  fallbackTested?: boolean;
+  fallbackLabel?: string;
+}
+
+async function testSingleEndpointConnection(
+  endpoint: ByokEndpointConfig,
+  fetchImpl: typeof fetch,
+): Promise<{ providerLabel: string; model: string; reply: string }> {
+  const preset = getProviderPreset(endpoint.provider);
+  const model = endpoint.model.trim() || preset.defaultModel;
+  const raw = await callByokAI({
+    config: { ...endpoint, model, autoModelFallback: false, fallback: null },
+    systemPrompt: "You are a connectivity check. Reply briefly.",
+    prompt: "Reply with OK.",
+    expectJson: false,
+    fetchImpl,
+    allowFallback: false,
+  });
+  const reply = typeof raw === "string" ? raw.trim() : "";
+  if (!reply) {
+    throw new Error(`${preset.shortLabel} did not return a valid reply.`);
+  }
+  return { providerLabel: preset.shortLabel, model, reply };
 }
 
 export async function testByokConnection(
@@ -586,26 +921,37 @@ export async function testByokConnection(
   if (!isByokConfigured(config)) {
     throw new Error("Please enter your API key (or endpoint URL) before saving.");
   }
-  const preset = getProviderPreset(config.provider);
-  const model = config.model.trim() || preset.defaultModel;
-  const raw = await callByokAI({
-    config: { ...config, model },
-    systemPrompt: "You are a connectivity check. Reply briefly.",
-    prompt: "Reply with OK.",
-    expectJson: false,
-    fetchImpl,
-  });
-  const reply = typeof raw === "string" ? raw.trim() : "";
-  if (!reply) {
-    throw new Error(`${preset.shortLabel} did not return a valid reply.`);
+
+  const primary = await testSingleEndpointConnection(config, fetchImpl);
+
+  if (hasByokFallback(config)) {
+    const fallback = config.fallback!;
+    const fallbackPreset = getProviderPreset(fallback.provider);
+    try {
+      await testSingleEndpointConnection(fallback, fetchImpl);
+    } catch (err) {
+      const detail = err instanceof Error ? err.message : String(err);
+      throw new Error(`Fallback (${fallbackPreset.shortLabel}) check failed: ${detail}`);
+    }
+    return {
+      ok: true,
+      provider: config.provider,
+      providerLabel: primary.providerLabel,
+      model: primary.model,
+      reply: primary.reply,
+      fallbackTested: true,
+      fallbackLabel: fallbackPreset.shortLabel,
+      message: `API Settings Configured — ${primary.providerLabel} Active (Fallback: ${fallbackPreset.shortLabel})`,
+    };
   }
+
   return {
     ok: true,
     provider: config.provider,
-    providerLabel: preset.shortLabel,
-    model,
-    reply,
-    message: `API Settings Configured — ${preset.shortLabel} Active`,
+    providerLabel: primary.providerLabel,
+    model: primary.model,
+    reply: primary.reply,
+    message: `API Settings Configured — ${primary.providerLabel} Active`,
   };
 }
 

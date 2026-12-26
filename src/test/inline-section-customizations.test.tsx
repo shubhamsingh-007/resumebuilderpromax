@@ -171,7 +171,7 @@ describe("InlineSectionCustomizations component", () => {
     expect(screen.getByText("Name")).toBeInTheDocument();
     expect(screen.getByText("Professional Title")).toBeInTheDocument();
     expect(screen.getByText("Photo")).toBeInTheDocument();
-    expect(screen.getByText("Links")).toBeInTheDocument();
+    expect(screen.getByText("Link Styling")).toBeInTheDocument();
     expect(document.getElementById("cust-header")).toBeNull();
     expect(document.getElementById("cust-photo")).toBeNull();
 

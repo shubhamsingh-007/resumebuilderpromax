@@ -307,7 +307,7 @@ export function AddJobDialog({
           <TabsContent value="manual" className="pt-3">
             <form onSubmit={handleSubmit} className="space-y-3.5">
               {scrapeNotice && (
-                <div className="p-3 rounded-xl bg-[#FDF2F8] border border-[#BE185D]/20 text-xs text-[#31238A]">
+                <div className="p-3 rounded-xl bg-brand-selected-bg border border-brand-primary/20 text-xs text-[#31238A]">
                   {scrapeNotice}
                 </div>
               )}

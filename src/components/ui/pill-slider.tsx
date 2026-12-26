@@ -198,12 +198,12 @@ export function PillSlider({
   const thumbLeft = `calc(${TRACK_PADDING_PX}px + ${ratio} * (100% - ${TRACK_PADDING_PX * 2 + THUMB_WIDTH_PX}px))`;
 
   const thumbShadow = dragging
-    ? "0 0 0 9px rgba(190, 24, 93, 0.22), 0 2px 6px rgba(190, 24, 93, 0.35)"
+    ? "0 0 0 9px rgba(var(--brand-primary-rgb), 0.22), 0 2px 6px rgba(var(--brand-primary-rgb), 0.35)"
     : focused
-      ? "0 0 0 2px #ffffff, 0 0 0 4px #BE185D, 0 1px 3px rgba(190, 24, 93, 0.3)"
+      ? "0 0 0 2px #ffffff, 0 0 0 4px var(--brand-primary), 0 1px 3px rgba(var(--brand-primary-rgb), 0.3)"
       : hovered
-        ? "0 0 0 5px rgba(190, 24, 93, 0.14), 0 1px 4px rgba(190, 24, 93, 0.35)"
-        : "0 1px 3px rgba(190, 24, 93, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.22)";
+        ? "0 0 0 5px rgba(var(--brand-primary-rgb), 0.14), 0 1px 4px rgba(var(--brand-primary-rgb), 0.35)"
+        : "0 1px 3px rgba(var(--brand-primary-rgb), 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.22)";
 
   return (
     <div className={`space-y-1.5 ${disabled ? "opacity-50 pointer-events-none" : ""}`}>
@@ -223,13 +223,13 @@ export function PillSlider({
               onClick={() => onChange(safeDefault)}
               aria-label={`Reset ${label} to default (${defaultFormatted})`}
               title={`Reset to default (${defaultFormatted})`}
-              className="w-9 h-9 lg:w-6 lg:h-6 rounded-[7px] inline-flex items-center justify-center text-slate-600 hover:text-[#BE185D] hover:bg-[#FDF2F8] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#BE185D]"
+              className="w-9 h-9 lg:w-6 lg:h-6 rounded-[7px] inline-flex items-center justify-center text-slate-600 hover:text-brand-primary hover:bg-brand-selected-bg transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
             >
               <RotateCcw className="w-3.5 h-3.5 lg:w-3 lg:h-3" />
             </button>
           )}
 
-          <div className="inline-flex items-center rounded-[7px] border border-transparent hover:border-slate-300 focus-within:border-[#BE185D] focus-within:ring-2 focus-within:ring-[#BE185D]/15 bg-transparent focus-within:bg-white px-1.5 h-9 lg:h-6 transition-colors">
+          <div className="inline-flex items-center rounded-[7px] border border-transparent hover:border-slate-300 focus-within:border-brand-primary focus-within:ring-2 focus-within:ring-brand-primary/15 bg-transparent focus-within:bg-white px-1.5 h-9 lg:h-6 transition-colors">
             <input
               id={inputId}
               type="text"
@@ -273,7 +273,7 @@ export function PillSlider({
           onClick={dec}
           disabled={disabled || safeValue <= min}
           aria-label={`Decrease ${label}`}
-          className="touch-target w-11 h-11 lg:w-7 lg:h-7 rounded-[10px] lg:rounded-[8px] inline-flex items-center justify-center text-slate-600 lg:text-slate-600 bg-slate-50 lg:bg-transparent hover:text-[#18152B] hover:bg-slate-100 active:scale-95 disabled:opacity-35 disabled:pointer-events-none transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#BE185D]"
+          className="touch-target w-11 h-11 lg:w-7 lg:h-7 rounded-[10px] lg:rounded-[8px] inline-flex items-center justify-center text-slate-600 lg:text-slate-600 bg-slate-50 lg:bg-transparent hover:text-[#18152B] hover:bg-slate-100 active:scale-95 disabled:opacity-35 disabled:pointer-events-none transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
         >
           <Minus className="w-4 h-4 lg:w-3.5 lg:h-3.5" />
         </button>
@@ -319,7 +319,7 @@ export function PillSlider({
                 ? "box-shadow 120ms ease-out"
                 : "left 120ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 120ms ease-out",
             }}
-            className="pointer-events-none absolute top-1/2 -translate-y-1/2 h-6 rounded-[7px] bg-[#BE185D] motion-reduce:transition-none"
+            className="pointer-events-none absolute top-1/2 -translate-y-1/2 h-6 rounded-[7px] bg-brand-primary motion-reduce:transition-none"
           />
         </div>
 
@@ -328,7 +328,7 @@ export function PillSlider({
           onClick={inc}
           disabled={disabled || safeValue >= max}
           aria-label={`Increase ${label}`}
-          className="touch-target w-11 h-11 lg:w-7 lg:h-7 rounded-[10px] lg:rounded-[8px] inline-flex items-center justify-center text-slate-600 lg:text-slate-600 bg-slate-50 lg:bg-transparent hover:text-[#18152B] hover:bg-slate-100 active:scale-95 disabled:opacity-35 disabled:pointer-events-none transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#BE185D]"
+          className="touch-target w-11 h-11 lg:w-7 lg:h-7 rounded-[10px] lg:rounded-[8px] inline-flex items-center justify-center text-slate-600 lg:text-slate-600 bg-slate-50 lg:bg-transparent hover:text-[#18152B] hover:bg-slate-100 active:scale-95 disabled:opacity-35 disabled:pointer-events-none transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
         >
           <Plus className="w-4 h-4 lg:w-3.5 lg:h-3.5" />
         </button>

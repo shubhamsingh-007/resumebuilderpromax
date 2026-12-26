@@ -77,7 +77,7 @@ export function FontPicker({
         style={{ fontFamily: fontStack(family) }}
         className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-left text-sm transition ${
           selected
-            ? "bg-[#FDF2F8] text-[#BE185D]"
+            ? "bg-brand-selected-bg text-brand-primary"
             : "text-[#18152B] hover:bg-slate-50 focus:bg-slate-50"
         } focus:outline-hidden`}
       >
@@ -96,7 +96,7 @@ export function FontPicker({
         aria-expanded={open}
         aria-controls={listId}
         onClick={() => setOpen((current) => !current)}
-        className="w-full flex items-center justify-between gap-2 pl-3.5 pr-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm text-[#18152B] text-left hover:border-slate-300 transition-colors focus:outline-hidden focus:border-[#BE185D] focus:ring-2 focus:ring-[#BE185D]/15"
+        className="w-full flex items-center justify-between gap-2 pl-3.5 pr-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm text-[#18152B] text-left hover:border-slate-300 transition-colors focus:outline-hidden focus:border-brand-primary focus:ring-2 focus:ring-brand-primary/15"
       >
         <span className="truncate" style={{ fontFamily: fontStack(shownFont) }}>
           {shownName}

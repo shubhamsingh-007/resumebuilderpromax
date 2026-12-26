@@ -46,6 +46,7 @@
   - `resumeflow_account_owner` — Last signed-in Supabase user UUID (prevents cross-account data leaks on shared browsers).
   - `resumeflow_account_synced` — Per-resume sync revisions & content hashes for conflict detection.
   - `resumeflow_byok_config_v2` — User's BYOK AI provider config and API key (plus migration cleanup of legacy keys).
+  - `resumeflow_ai_model_catalog_v1` — 24-hour cached copy of the public read-only AI model catalog fetched from Supabase (`ai_model_catalog`, non-PII).
   - Supabase Auth session key (`sb-<project-ref>-auth-token`) — Managed by `@supabase/supabase-js`.
   - Dev-only Job Tracker local storage key (`src/lib/job-tracker/dev-local-board.ts`) — Active only in `import.meta.env.DEV`.
 - **`sessionStorage` keys:**

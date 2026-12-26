@@ -20,6 +20,7 @@ import {
   type EntryLayoutConfig,
 } from "@/lib/entry-layout";
 import type { NormalizedHeaderConfig } from "@/lib/header-style";
+import type { ResumeLinksConfig } from "@/lib/link-footer-style";
 import { normalizeLayoutConfig } from "@/lib/resume-content";
 import { resolveSectionOptions, type SectionOptions } from "@/lib/resume-section-options";
 import {
@@ -42,15 +43,13 @@ interface InlineSectionCustomizationsProps {
     font: { body: string; name: string };
     header: Record<string, unknown>;
     photo: { size: number; shape: string; grayscale: boolean };
-    links: { clickable: boolean; hideHttps: boolean; showIcons: boolean };
+    links: Partial<ResumeLinksConfig>;
     sections: { skillsFormat?: string | undefined; bulletStyle: string };
   };
   defaultPhotoSize: number;
   onPatchHeader: (patch: Partial<NormalizedHeaderConfig>) => void;
   onPatchPhoto: (patch: Partial<{ size: number; shape: string; grayscale: boolean }>) => void;
-  onPatchLinks: (
-    patch: Partial<{ clickable: boolean; hideHttps: boolean; showIcons: boolean }>,
-  ) => void;
+  onPatchLinks: (patch: Partial<ResumeLinksConfig>) => void;
   onPatchEntries: (patch: Partial<EntryLayoutConfig>) => void;
   onPatchHeadings: (
     patch: Partial<{ style: number; capitalization: string; icons: string }>,
@@ -127,7 +126,7 @@ export function InlineSectionCustomizations({
         className="w-full min-h-[44px] px-4 py-3 rounded-2xl border border-[#ECE7E4] bg-white/80 hover:bg-white text-[#18152B] flex items-center justify-between gap-3 text-left transition cursor-pointer shadow-2xs"
       >
         <span className="flex items-center gap-2.5 text-xs sm:text-[13px] font-bold">
-          <SlidersHorizontal className="w-4 h-4 shrink-0 text-[#BE185D]" />
+          <SlidersHorizontal className="w-4 h-4 shrink-0 text-brand-primary" />
           <span>
             {open ? "Hide customizations for this section" : "Show customizations for this section"}
           </span>
@@ -149,7 +148,7 @@ export function InlineSectionCustomizations({
                     key={card.id}
                     id={null}
                     header={customize.header}
-                    linksShowIcons={customize.links.showIcons}
+                    linksShowIcons={customize.links.showIcons ?? true}
                     advancedOpen={false}
                     hideAdvancedSettings
                     scopeBadge={<CustomizationScopeBadge scope={card.scope} />}
@@ -266,7 +265,7 @@ export function InlineSectionCustomizations({
             <button
               type="button"
               onClick={() => onOpenCustomizeAnchor(customizeAnchor)}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-[#BE185D] transition cursor-pointer py-1.5 px-3 rounded-xl hover:bg-white/70"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-brand-primary transition cursor-pointer py-1.5 px-3 rounded-xl hover:bg-white/70"
             >
               <span>Need fonts, colors, or margins? Open Customize</span>
               <ArrowRight className="w-3.5 h-3.5" />
