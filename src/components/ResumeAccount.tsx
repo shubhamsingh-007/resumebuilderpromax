@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import {
   AlertTriangle,
+  BarChart3,
   Calendar,
   Check,
   KeyRound,
@@ -46,6 +47,7 @@ import {
   type AppAccentId,
 } from "@/lib/app-accent";
 import { DEV_TEST_USER, isDevTestAuthEnabled, signInDevTestUser } from "@/lib/dev-test-auth";
+import { checkIsTelemetryAdmin, trackEvent } from "@/lib/telemetry";
 
 type Mode = "login" | "signup" | "forgot";
 
@@ -140,6 +142,7 @@ export function AccountDialog({
           password,
         });
         if (failure) throw failure;
+        trackEvent("auth_completed", { method: "email", action: "login" });
         setPassword("");
         onOpenChange(false);
       } else if (mode === "signup") {
@@ -152,6 +155,7 @@ export function AccountDialog({
           },
         });
         if (failure) throw failure;
+        trackEvent("auth_completed", { method: "email", action: "signup" });
         setPassword("");
         if (data.session) onOpenChange(false);
         else
@@ -333,6 +337,21 @@ export function AccountSettingsDialog({
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [deleteError, setDeleteError] = useState("");
   const [activeAccent, setActiveAccent] = useState<AppAccentId>(() => readStoredAppAccent());
+  const [isAdmin, setIsAdmin] = useState(false);
+
+  useEffect(() => {
+    if (!open || !user || user.isDevTest) {
+      setIsAdmin(false);
+      return;
+    }
+    let cancelled = false;
+    void checkIsTelemetryAdmin().then((allowed) => {
+      if (!cancelled) setIsAdmin(allowed);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, user]);
 
   useEffect(() => {
     if (open && user) {
@@ -451,6 +470,7 @@ export function AccountSettingsDialog({
   const handleSelectAccent = (nextId: AppAccentId) => {
     setActiveAccent(nextId);
     setLocalAppAccent(nextId);
+    trackEvent("app_accent_changed", { accent_id: nextId });
     if (!user.isDevTest) {
       void supabase.auth.updateUser({ data: { app_accent: nextId } }).catch(() => {});
     }
@@ -779,6 +799,22 @@ export function AccountSettingsDialog({
             )}
           </section>
 
+          {isAdmin && (
+            <section className="space-y-2 border-t border-[#ECE7E4] pt-4">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+                <BarChart3 className="w-3.5 h-3.5" /> Founder tools
+              </h3>
+              <a
+                href="/admin/analytics"
+                onClick={() => onOpenChange(false)}
+                className="inline-flex items-center gap-2 rounded-xl border border-[#ECE7E4] bg-[#FBF8F6] px-3.5 py-2 text-xs font-semibold text-[#18152B] hover:border-brand-primary hover:bg-brand-selected-bg transition-colors"
+              >
+                <BarChart3 className="w-3.5 h-3.5 text-brand-primary" />
+                Open Founder Analytics
+              </a>
+            </section>
+          )}
+
           {/* FOOTER ACTIONS */}
           <div className="flex items-center justify-between gap-2 border-t border-[#ECE7E4] pt-4">
             <Button
@@ -817,6 +853,22 @@ export function AccountButton({
   onLogout: () => void;
   onOpenSettings?: () => void;
 }) {
+  const [isAdmin, setIsAdmin] = useState(false);
+
+  useEffect(() => {
+    if (!user || user.isDevTest) {
+      setIsAdmin(false);
+      return;
+    }
+    let cancelled = false;
+    void checkIsTelemetryAdmin().then((allowed) => {
+      if (!cancelled) setIsAdmin(allowed);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [user]);
+
   if (!user) {
     return (
       <button
@@ -858,6 +910,13 @@ export function AccountButton({
         {onOpenSettings && (
           <DropdownMenuItem onSelect={onOpenSettings}>
             <Settings className="w-4 h-4 text-[#18152B]" /> Account settings
+          </DropdownMenuItem>
+        )}
+        {isAdmin && (
+          <DropdownMenuItem asChild>
+            <a href="/admin/analytics">
+              <BarChart3 className="w-4 h-4 text-[#18152B]" /> Founder analytics
+            </a>
           </DropdownMenuItem>
         )}
         <DropdownMenuItem onSelect={onLogout}>

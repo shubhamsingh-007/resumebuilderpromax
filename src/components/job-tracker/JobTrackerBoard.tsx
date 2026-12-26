@@ -130,6 +130,8 @@ import {
   type JobStage,
 } from "@/lib/job-tracker/types";
 
+import { trackEvent } from "@/lib/telemetry";
+
 import { AddJobDialog, type NewJobPayload } from "./AddJobDialog";
 import { JobDetailSheet } from "./JobDetailSheet";
 import { ResumeOutcomesView } from "./ResumeOutcomesView";
@@ -723,6 +725,9 @@ export function JobTrackerBoard() {
 
     try {
       await runMoveJob({ data: { jobId, targetStageId, targetIndex } });
+      if (movingJob.stage_id !== targetStageId) {
+        trackEvent("job_stage_moved", { has_snapshot: Boolean(movingJob.latest_snapshot) });
+      }
       // Prompt to attach a resume snapshot when entering an Applied stage without one
       if (
         targetStage?.is_applied_stage &&
@@ -792,6 +797,7 @@ export function JobTrackerBoard() {
       return;
     }
     const created = await runCreateJob({ data: payload });
+    trackEvent("job_added", { method: payload.source_url?.trim() ? "url_scrape" : "manual" });
     setJobs((prev) => [...prev, created]);
     showToast(`Added "${created.title}" at ${created.company}`);
     const stage = stages.find((s) => s.id === created.stage_id);

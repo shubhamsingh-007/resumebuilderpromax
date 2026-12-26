@@ -51,7 +51,7 @@ resumebuilderpromax/
 │   ├── lib/
 │   │   ├── job-tracker/         # Server functions, URL scraper, types, guest preview, dev local board
 │   │   └── *.ts                 # BYOK AI, resume AI, DOCX/import/pagination/cloud sync/fonts/photo
-│   ├── routes/                  # __root.tsx, index.tsx (/), jobs.tsx (/jobs), reset-password.tsx
+│   ├── routes/                  # __root.tsx, index.tsx (/), jobs.tsx (/jobs), reset-password.tsx, admin.analytics.tsx
 │   ├── router.tsx               # TanStack Router setup + Zod jitless config
 │   ├── server.ts                # Custom SSR fetch handler with CSP & HTTP security headers
 │   ├── start.ts                 # TanStack Start request middleware registration
@@ -129,7 +129,7 @@ flowchart TB
 
 ## 4. Routing, Rendering & State Management
 
-- **Routing (`src/routes/`):** File-based TanStack Router generates `src/routeTree.gen.ts` automatically. Three active routes exist: `/` (`index.tsx`), `/jobs` (`jobs.tsx`), and `/reset-password` (`reset-password.tsx`).
+- **Routing (`src/routes/`):** File-based TanStack Router generates `src/routeTree.gen.ts` automatically. Four active routes exist: `/` (`index.tsx`), `/jobs` (`jobs.tsx`), `/reset-password` (`reset-password.tsx`), and the private founder-only `/admin/analytics` (`admin.analytics.tsx`, `noindex`).
 - **SSR & Security Wrapper (`src/server.ts`):** Wraps the TanStack Start handler to attach strict security headers on every response: `Content-Security-Policy` (restricting `script-src`, `style-src`, `font-src`, `connect-src`, `frame-ancestors 'none'`), `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`, and `Strict-Transport-Security`.
 - **State Management:**
   - **Resume Builder (`/`):** Uses React state inside `ResumeFlowStudio.tsx` with an in-memory undo/redo stack, persisted automatically to `localStorage` (`resumeflow_studio_v1`), synchronized across open browser tabs via the `storage` event, and synced to Supabase Postgres via `use-resume-account.ts` when signed in.

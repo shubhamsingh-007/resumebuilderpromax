@@ -47,11 +47,13 @@
   - `resumeflow_account_synced` — Per-resume sync revisions & content hashes for conflict detection.
   - `resumeflow_byok_config_v2` — User's BYOK AI provider config and API key (plus migration cleanup of legacy keys).
   - `resumeflow_ai_model_catalog_v1` — 24-hour cached copy of the public read-only AI model catalog fetched from Supabase (`ai_model_catalog`, non-PII).
+  - `resumeflow_visitor_id_v1` — Random anonymous visitor identifier for first-party zero-PII product telemetry (`F-044`); contains no email, name, or user ID.
   - Supabase Auth session key (`sb-<project-ref>-auth-token`) — Managed by `@supabase/supabase-js`.
   - Dev-only Job Tracker local storage key (`src/lib/job-tracker/dev-local-board.ts`) — Active only in `import.meta.env.DEV`.
 - **`sessionStorage` keys:**
   - `resumeflow_studio_nav_v1` — Active builder tab across reload.
   - `resumeflow_entered_studio_v1` — Tracks whether the user has passed the Landing Hero in the current tab.
+  - `resumeflow_session_id_v1`, `resumeflow_session_started_v1`, `resumeflow_session_active_sec_v1`, `resumeflow_session_dedupe_v1` — Per-tab anonymous telemetry session ID, cumulative visible active seconds, and session deduplication set (`F-044`, zero PII).
   - `resumeflow_dev_test_user` / `resumeflow_dev_test_name` — Dev-only Quick Test Login toggle and display name (`import.meta.env.DEV` only).
 
 ---

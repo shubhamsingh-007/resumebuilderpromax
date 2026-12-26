@@ -128,6 +128,7 @@ import {
   type AiToolBadgeInfo,
 } from "@/components/AiToolsHub";
 import { usePagedLayout } from "@/lib/resume-pagination";
+import { trackEvent, trackEventOncePerSession } from "@/lib/telemetry";
 import { AppSidebar } from "@/components/AppSidebar";
 import { LandingHero } from "@/components/LandingHero";
 import { AddContentDialog, ScaledPage, SectionIcon, StartScreen } from "@/components/ResumeStart";
@@ -1453,19 +1454,38 @@ async function callGeminiAPI({
   prompt,
   jsonSchema,
   byokConfig,
+  tool = "other",
 }: {
   systemPrompt: string;
   prompt: string;
   jsonSchema?: Record<string, unknown>;
   byokConfig: ByokConfig;
+  tool?: string;
 }) {
-  return callByokAI({
-    config: byokConfig,
-    systemPrompt,
-    prompt,
-    ...(jsonSchema !== undefined ? { jsonSchema } : {}),
-    expectJson: Boolean(jsonSchema),
-  });
+  try {
+    const result = await callByokAI({
+      config: byokConfig,
+      systemPrompt,
+      prompt,
+      ...(jsonSchema !== undefined ? { jsonSchema } : {}),
+      expectJson: Boolean(jsonSchema),
+    });
+    trackEvent("ai_tool_run", {
+      tool,
+      provider: byokConfig.provider,
+      model: byokConfig.model,
+      status: "success",
+    });
+    return result;
+  } catch (err) {
+    trackEvent("ai_tool_run", {
+      tool,
+      provider: byokConfig.provider,
+      model: byokConfig.model,
+      status: "error",
+    });
+    throw err;
+  }
 }
 
 // ============================================================================
@@ -3588,6 +3608,17 @@ function ResumeFlowStudio() {
     };
   }, []);
 
+  useEffect(() => {
+    if (!editingSectionId) return;
+    const sectionType =
+      editingSectionId === "personal"
+        ? "personal"
+        : (activeResume?.sections?.find((s) => s.id === editingSectionId)?.kind ?? "custom");
+    trackEventOncePerSession(`section:${sectionType}`, "section_edited", {
+      section_type: sectionType,
+    });
+  }, [editingSectionId, activeResume?.sections]);
+
   // Account: while signed in, the resume list is saved to and loaded from the person's account.
   const [accountOpen, setAccountOpen] = useState(false);
   const [accountSettingsOpen, setAccountSettingsOpen] = useState(false);
@@ -3607,26 +3638,39 @@ function ResumeFlowStudio() {
     notify: showToast,
   });
 
-  const requireLoginForDownload = useCallback(() => {
-    if (account.user) return true;
-    setMobilePreviewOpen(false);
-    setAccountMode("login");
-    setAccountPrompt("Log in or create a free account to download your resume.");
-    setAccountOpen(true);
-    return false;
-  }, [account.user]);
+  const requireLoginForDownload = useCallback(
+    (format: "pdf" | "docx") => {
+      if (account.user) return true;
+      trackEvent("download_gate_shown", { format });
+      setMobilePreviewOpen(false);
+      setAccountMode("login");
+      setAccountPrompt("Log in or create a free account to download your resume.");
+      setAccountOpen(true);
+      return false;
+    },
+    [account.user],
+  );
 
   const handleDownloadPdf = useCallback(() => {
-    if (!requireLoginForDownload()) return;
+    if (!requireLoginForDownload("pdf")) return;
+    trackEvent("export_completed", {
+      format: "pdf",
+      page_format: activeResume?.customize?.document?.pageFormat ?? "A4",
+    });
     if (isDesktop || mobilePreviewOpen) {
       window.print();
       return;
     }
     setMobilePrintPending(true);
-  }, [requireLoginForDownload, isDesktop, mobilePreviewOpen]);
+  }, [
+    requireLoginForDownload,
+    isDesktop,
+    mobilePreviewOpen,
+    activeResume?.customize?.document?.pageFormat,
+  ]);
 
   const handleDownloadDocx = useCallback(() => {
-    if (!requireLoginForDownload()) return;
+    if (!requireLoginForDownload("docx")) return;
     try {
       const fileName = buildResumeFileName(
         activeResume?.personal?.fullName,
@@ -3639,6 +3683,10 @@ function ResumeFlowStudio() {
         fileName,
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
       );
+      trackEvent("export_completed", {
+        format: "docx",
+        page_format: activeResume?.customize?.document?.pageFormat ?? "A4",
+      });
       showToast(`Downloaded ${fileName}`);
     } catch (err) {
       console.error("DOCX export failed:", err);
@@ -3702,6 +3750,7 @@ function ResumeFlowStudio() {
 
   const startFromTemplate = (template: DesignTemplate) => {
     addOwnResume((id, name) => createBlankResume(id, name, true, template));
+    trackEvent("resume_started", { method: "template", template_id: template.id });
     showToast(`Started a blank resume with ${template.name}`);
   };
 
@@ -3783,6 +3832,8 @@ function ResumeFlowStudio() {
         usedAi: usedAiFallback,
       });
       setAddSectionOpen(false);
+      const isDocxImport = /\.docx$/i.test(file.name);
+      trackEvent("resume_started", { method: isDocxImport ? "import_docx" : "import_pdf" });
       showToast(
         usedAiFallback
           ? "Resume imported using your BYOK AI key."
@@ -4065,6 +4116,10 @@ function ResumeFlowStudio() {
     a.click();
     URL.revokeObjectURL(url);
     setMoreMenuOpen(false);
+    trackEvent("export_completed", {
+      format: "json",
+      page_format: activeResume?.customize?.document?.pageFormat ?? "A4",
+    });
     showToast("Exported JSON backup");
   };
 
@@ -4088,6 +4143,7 @@ function ResumeFlowStudio() {
         setActiveId(imported.id);
         setView("content");
         setEditingSectionId(null);
+        trackEvent("resume_started", { method: "import_json" });
         showToast(`Imported "${imported.name}"`);
       } catch {
         showToast("Could not parse JSON file");
@@ -4119,6 +4175,7 @@ function ResumeFlowStudio() {
 
   const scrollToCustomize = (id: string) => {
     setActiveCustomizeNav(id);
+    trackEventOncePerSession(`customize:${id}`, "customize_used", { panel: id });
     const el = document.getElementById(`cust-${id}`);
     if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
   };
@@ -4126,6 +4183,7 @@ function ResumeFlowStudio() {
   const openCustomizeAt = (id: string) => {
     setView("customize");
     setActiveCustomizeNav(id);
+    trackEventOncePerSession(`customize:${id}`, "customize_used", { panel: id });
     if (typeof requestAnimationFrame !== "undefined") {
       requestAnimationFrame(() => {
         const el = document.getElementById(`cust-${id}`);
@@ -4321,6 +4379,7 @@ function ResumeFlowStudio() {
         prompt: `RESUME:\n${serializeResumeForAI(activeResume)}\n\nJOB DESCRIPTION:\n${jdText}\n\nReturn an ATS match score (0-100), up to 10 matched keywords, up to 10 missing high-impact keywords, and exactly 4 concise tailoring recommendations.`,
         jsonSchema: schema,
         byokConfig,
+        tool: "jd_matcher",
       });
       setJdResult(res as JdMatchResult);
     } catch (err) {
@@ -4393,6 +4452,7 @@ function ResumeFlowStudio() {
           'You are an executive resume writer. Rewrite resume bullets using strong action verbs, quantified impact, and **bold** markdown around key metrics. Return ONLY bullet lines starting with "• ".',
         prompt: `Role: ${entry.role} at ${entry.org}\nTone: ${bulletTone}\n${bulletTargetRole ? `Target Role: ${bulletTargetRole}\n` : ""}\nOriginal Bullets:\n${entry.description}`,
         byokConfig,
+        tool: "bullet_polisher",
       });
       setBulletResult(String(text).trim());
       setBulletUndoSnapshot(null);
@@ -4466,6 +4526,7 @@ function ResumeFlowStudio() {
         prompt: `RESUME:\n${serializeResumeForAI(activeResume)}\n${summaryFocus ? `\nTarget Role / Focus: ${summaryFocus}` : ""}\n\nReturn 3 variations as a JSON array of { "style": string, "text": string }.`,
         jsonSchema: schema,
         byokConfig,
+        tool: "summary_generator",
       });
       setSummaryResults(Array.isArray(res) ? (res as SummaryVariation[]) : []);
     } catch (err) {
@@ -4526,6 +4587,7 @@ function ResumeFlowStudio() {
         prompt: `Audit this resume:\n${serializeResumeForAI(activeResume)}\n\nReturn a JSON object with keys: grade, verdict (1-2 sentences), strengths (3-4 strings), and fixes (4-5 strings).`,
         jsonSchema: schema,
         byokConfig,
+        tool: "resume_audit",
       });
       setAuditResult(res as AuditResult);
     } catch (err) {
@@ -4552,6 +4614,7 @@ function ResumeFlowStudio() {
         systemPrompt: `You are a career coach. ${modeInstruction}`,
         prompt: `RESUME:\n${serializeResumeForAI(activeResume)}\n\nCOMPANY: ${coverCompany || "Target Company"}\nJD:\n${coverJd || "Not provided"}`,
         byokConfig,
+        tool: "cover_letter",
       });
       setCoverResult(String(text).trim());
     } catch (err) {
@@ -4587,6 +4650,7 @@ function ResumeFlowStudio() {
             : 'Improve these resume bullets with strong action verbs and **bold** around key metrics. Return ONLY bullet lines starting with "• ".',
           prompt: `Context: ${contextLabel}\n\nOriginal:\n${sourceText}`,
           byokConfig,
+          tool: "inline_polish",
         }),
       ).trim();
       updateActiveResume((r) => ({
@@ -4729,20 +4793,26 @@ function ResumeFlowStudio() {
           templates={DESIGN_TEMPLATES}
           renderPreview={(tpl) => <ResumePreview resume={templateSample(tpl)} printable={false} />}
           onStartResume={() => {
+            trackEvent("landing_cta_clicked", {
+              cta: onlyPlaceholder ? "start_free" : "open_resumes",
+            });
             markEnteredStudio();
             setShowLanding(false);
           }}
           onBrowseTemplates={() => {
+            trackEvent("landing_cta_clicked", { cta: "browse_templates" });
             markEnteredStudio();
             setShowLanding(false);
             setStartOpen(true);
           }}
           onPickTemplate={(tpl) => {
+            trackEvent("landing_cta_clicked", { cta: "browse_templates" });
             markEnteredStudio();
             setShowLanding(false);
             startFromTemplate(tpl);
           }}
           onImportResume={() => {
+            trackEvent("landing_cta_clicked", { cta: "import" });
             pickImportFile(false);
             markEnteredStudio();
             setShowLanding(false);

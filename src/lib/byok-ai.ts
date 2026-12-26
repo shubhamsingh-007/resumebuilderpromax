@@ -11,6 +11,7 @@ import {
   triggerBackgroundModelCatalogRefresh,
   type AiModelOption,
 } from "@/lib/ai-model-catalog";
+import { isLikelyFreeTierProvider, trackEvent } from "@/lib/telemetry";
 
 export type ByokProvider =
   | "gemini"
@@ -463,6 +464,42 @@ export function isModelDeprecatedOrNotFoundError(error: unknown): boolean {
   return MODEL_DEPRECATED_OR_NOT_FOUND_PATTERN.test(message);
 }
 
+export type AiRateLimitErrorType = "rate_limit_429" | "high_demand_503" | "quota_402" | "timeout";
+
+export function classifyRateLimitErrorType(error: unknown): AiRateLimitErrorType | null {
+  if (error instanceof ByokApiError && error.status !== undefined) {
+    if (error.status === 429) return "rate_limit_429";
+    if (error.status === 503 || error.status === 529) return "high_demand_503";
+    if (error.status === 402) return "quota_402";
+  }
+  const message = (error instanceof Error ? error.message : String(error ?? "")).toLowerCase();
+  if (message.includes("timed out")) return "timeout";
+  if (
+    message.includes("rate limit") ||
+    message.includes("rate_limit") ||
+    message.includes("too many requests") ||
+    message.includes("resource_exhausted")
+  ) {
+    return "rate_limit_429";
+  }
+  if (
+    message.includes("high demand") ||
+    message.includes("overloaded") ||
+    message.includes("capacity") ||
+    message.includes("busy")
+  ) {
+    return "high_demand_503";
+  }
+  if (
+    message.includes("quota") ||
+    message.includes("credit balance") ||
+    message.includes("billing")
+  ) {
+    return "quota_402";
+  }
+  return null;
+}
+
 export const BYOK_DEFAULT_TIMEOUT_MS = 30_000;
 
 export interface CallByokAIOptions {
@@ -745,6 +782,21 @@ export async function callByokAI({
   } catch (primaryErr) {
     const isFallbackError = shouldTriggerByokFallback(primaryErr);
     const isDeprecatedError = isModelDeprecatedOrNotFoundError(primaryErr);
+    const rateLimitErrorType = classifyRateLimitErrorType(primaryErr);
+    const likelyFreeTier = isLikelyFreeTierProvider(config.provider, primaryModel);
+
+    const trackRateLimitOutcome = (
+      outcome: "recovered_same_key_model" | "recovered_fallback_key" | "shown_to_user",
+    ) => {
+      if (!rateLimitErrorType) return;
+      trackEvent("ai_rate_limit_hit", {
+        provider: config.provider,
+        model: primaryModel,
+        error_type: rateLimitErrorType,
+        likely_free_tier: likelyFreeTier,
+        outcome,
+      });
+    };
 
     // Silently refresh the remote model catalog in the background on provider/model errors
     // so subsequent requests have the latest defaults, chains, and migrations.
@@ -776,6 +828,11 @@ export async function callByokAI({
             timeoutMs,
           });
           persistAutoMigratedModel(config.provider, primaryModel, replacementModel);
+          trackEvent("ai_fallback_used", {
+            kind: "deprecated",
+            primary_model: primaryModel,
+            fallback_model: replacementModel,
+          });
           emitFallbackEvent(
             {
               kind: "deprecated",
@@ -798,6 +855,7 @@ export async function callByokAI({
     }
 
     if (!isFallbackError) {
+      trackRateLimitOutcome("shown_to_user");
       throw primaryErr;
     }
 
@@ -814,6 +872,12 @@ export async function callByokAI({
             expectJson,
             fetchImpl,
             timeoutMs,
+          });
+          trackRateLimitOutcome("recovered_same_key_model");
+          trackEvent("ai_fallback_used", {
+            kind: "model",
+            primary_model: primaryModel,
+            fallback_model: backupModel,
           });
           emitFallbackEvent(
             {
@@ -840,6 +904,7 @@ export async function callByokAI({
 
     // Path C (Tier 2): Secondary API key / provider fallback
     if (!hasByokFallback(config)) {
+      trackRateLimitOutcome("shown_to_user");
       throw primaryErr;
     }
 
@@ -859,6 +924,12 @@ export async function callByokAI({
         timeoutMs,
       });
 
+      trackRateLimitOutcome("recovered_fallback_key");
+      trackEvent("ai_fallback_used", {
+        kind: "key",
+        primary_model: primaryModel,
+        fallback_model: fallbackModel,
+      });
       emitFallbackEvent(
         {
           kind: "key",
@@ -874,6 +945,7 @@ export async function callByokAI({
       );
       return result;
     } catch (fallbackErr) {
+      trackRateLimitOutcome("shown_to_user");
       const fallbackMsg = fallbackErr instanceof Error ? fallbackErr.message : String(fallbackErr);
       throw new Error(
         `${primaryLabel} was unavailable (${reason}), and fallback ${fallbackLabel} also failed: ${fallbackMsg}`,

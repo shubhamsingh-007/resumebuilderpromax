@@ -15,6 +15,7 @@ import { triggerBackgroundModelCatalogRefresh } from "../lib/ai-model-catalog";
 import { initAppAccentSync } from "../lib/app-accent";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { bundledFontsStylesheetUrl } from "../lib/resume-fonts";
+import { initTelemetrySession } from "../lib/telemetry";
 
 function NotFoundComponent() {
   return (
@@ -137,8 +138,12 @@ function RootComponent() {
 
   useEffect(() => {
     const cleanupAccent = initAppAccentSync();
+    const cleanupTelemetry = initTelemetrySession();
     triggerBackgroundModelCatalogRefresh();
-    return cleanupAccent;
+    return () => {
+      cleanupAccent();
+      cleanupTelemetry();
+    };
   }, []);
 
   return (
