@@ -7,7 +7,7 @@ import type { ImportedEntry, ImportedResume, ImportedSection } from "./resume-im
 const EMAIL_RE = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/;
 const LINKEDIN_RE = /(?:https?:\/\/)?(?:www\.)?linkedin\.com\/in\/[a-zA-Z0-9\-_%]+/i;
 const URL_RE =
-  /(?:https?:\/\/)?(?:www\.)?(?:github\.com\/[a-zA-Z0-9\-_]+|[a-zA-Z0-9-]+\.(?:com|io|dev|org|net|co|in|me)(?:\/[^\s|,•]*)?)/i;
+  /(?:https?:\/\/)?(?:www\.)?(?:github\.com\/[a-zA-Z0-9\-_]+|[a-zA-Z0-9-]+\.(?:com|io|dev|org|net|co|in|me)(?:\/[^\s|,•)]*)?)/i;
 const PHONE_RE = /(?:\+?\d{1,3}[\s.-]?)?(?:\(?\d{2,4}\)?[\s.-]?)?\d{3,5}[\s.-]?\d{4,5}\b/;
 
 const MONTHS: Record<string, string> = {
@@ -39,11 +39,17 @@ const MONTHS: Record<string, string> = {
 
 const MONTH_PATTERN =
   "(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)";
-const SINGLE_DATE = `(?:${MONTH_PATTERN}[.,]?\\s+\\d{4}|\\d{1,2}\\/\\d{4}|\\d{4})`;
+const YEAR_TOKEN = "(?:\\d{4}|['’]\\d{2})";
+const SINGLE_DATE = `(?:${MONTH_PATTERN}[.,]?\\s+${YEAR_TOKEN}|\\d{1,2}\\/\\d{4}|\\d{4})`;
 const END_DATE = `(?:Present|Current|Ongoing|Now|Till\\s+Date|${SINGLE_DATE})`;
 const DATE_RANGE_RE = new RegExp(`(${SINGLE_DATE})\\s*(?:[-–—~]|\\bto\\b)\\s*(${END_DATE})`, "i");
+const SINGLE_MONTH_YEAR_RE = new RegExp(`\\b(${MONTH_PATTERN}[.,]?\\s+${YEAR_TOKEN})\\b`, "i");
 
 const BULLET_PREFIX_RE = /^(?:[•●▪▫▸►‣◦·*-]|\d+[.)])\s+/;
+const EDUCATION_DETAIL_RE =
+  /^(?:cgpa|gpa|percentage|grade|score|relevant\s+coursework|coursework|honors?|distinction|minor|major|thesis|dissertation)\b/i;
+const CONTINUATION_START_RE =
+  /^(?:[a-z]|(?:and|or|with|to|for|of|in|on|at|by|from|across|using|via|including|resulting|enabling|improving|reducing|saving)\b)/;
 
 const SECTION_HEADING_RULES: { kind: string; patterns: RegExp[] }[] = [
   {
@@ -122,13 +128,26 @@ const SECTION_HEADING_RULES: { kind: string; patterns: RegExp[] }[] = [
 ];
 
 const LIST_KINDS = new Set(["skills", "languages", "interests"]);
+const SINGLE_DATE_KINDS = new Set(["certifications", "awards", "courses", "publications"]);
+
+function normalizeYearToken(rawYear: string): string {
+  const digits = rawYear.replace(/[^0-9]/g, "");
+  if (digits.length === 4) return digits;
+  if (digits.length === 2) {
+    const n = Number(digits);
+    return n >= 50 ? `19${digits}` : `20${digits}`;
+  }
+  return "";
+}
 
 function parseSingleDate(token: string): string {
   const clean = token.trim().replace(/[.,]/g, "");
-  const mYear = clean.match(/^([a-zA-Z]+)\s+(\d{4})$/);
+  const mYear = clean.match(/^([a-zA-Z]+)\s+(['’]?\d{2,4})$/);
   if (mYear) {
     const mm = MONTHS[mYear[1]!.toLowerCase()];
-    return mm ? `${mYear[2]}-${mm}` : mYear[2]!;
+    const yyyy = normalizeYearToken(mYear[2]!);
+    if (!yyyy) return "";
+    return mm ? `${yyyy}-${mm}` : yyyy;
   }
   const slash = clean.match(/^(\d{1,2})\/(\d{4})$/);
   if (slash) {
@@ -139,7 +158,10 @@ function parseSingleDate(token: string): string {
   return yr ? yr[1]! : "";
 }
 
-function extractDateRange(line: string): {
+function extractDateRange(
+  line: string,
+  allowSingleDate = false,
+): {
   startDate: string;
   endDate: string;
   current: boolean;
@@ -147,20 +169,40 @@ function extractDateRange(line: string): {
   afterDate: string;
 } | null {
   const match = DATE_RANGE_RE.exec(line);
-  if (!match) return null;
-  const startDate = parseSingleDate(match[1]!);
-  const rawEnd = match[2]!.trim();
-  const current = /^(?:present|current|ongoing|now|till\s+date)$/i.test(rawEnd);
-  const endDate = current ? "" : parseSingleDate(rawEnd);
-  const before = line
-    .slice(0, match.index)
-    .replace(/[|,–—-]\s*$/, "")
-    .trim();
-  const after = line
-    .slice(match.index + match[0].length)
-    .replace(/^\s*[|,–—-]\s*/, "")
-    .trim();
-  return { startDate, endDate, current, remainder: before, afterDate: after };
+  if (match) {
+    const startDate = parseSingleDate(match[1]!);
+    const rawEnd = match[2]!.trim();
+    const current = /^(?:present|current|ongoing|now|till\s+date)$/i.test(rawEnd);
+    const endDate = current ? "" : parseSingleDate(rawEnd);
+    const before = line
+      .slice(0, match.index)
+      .replace(/[|,–—-]\s*$/, "")
+      .trim();
+    const after = line
+      .slice(match.index + match[0].length)
+      .replace(/^\s*[|,–—-]\s*/, "")
+      .trim();
+    return { startDate, endDate, current, remainder: before, afterDate: after };
+  }
+
+  if (allowSingleDate) {
+    const single = SINGLE_MONTH_YEAR_RE.exec(line);
+    if (single?.[1]) {
+      const startDate = parseSingleDate(single[1]);
+      if (startDate) {
+        const before = line
+          .slice(0, single.index)
+          .replace(/[|,–—-]\s*$/, "")
+          .trim();
+        const after = line
+          .slice(single.index + single[0].length)
+          .replace(/^\s*[|,–—-]\s*/, "")
+          .trim();
+        return { startDate, endDate: "", current: false, remainder: before, afterDate: after };
+      }
+    }
+  }
+  return null;
 }
 
 function detectSectionHeading(line: string): { kind: string; title: string } | null {
@@ -222,10 +264,9 @@ function parseHeaderBlock(lines: string[]) {
     const line = rawLine.trim();
     if (!line) continue;
     if (isContactLine(line)) {
-      // Check pipe/bullet separated tokens inside contact line for location (e.g. "Gurgaon, HR")
       const tokens = line
         .split(/\s*[|•·]\s*/)
-        .map((t) => t.trim())
+        .map((t) => t.replace(/\([^)]*https?:\/\/[^)]*\)/gi, "").trim())
         .filter(Boolean);
       for (const tok of tokens) {
         if (
@@ -234,6 +275,7 @@ function parseHeaderBlock(lines: string[]) {
           !LINKEDIN_RE.test(tok) &&
           !URL_RE.test(tok) &&
           !(phone && tok.includes(phone)) &&
+          !/^(?:linkedin|github|portfolio|website)$/i.test(tok) &&
           tok.length <= 45 &&
           /[A-Za-z]{2,}/.test(tok)
         ) {
@@ -246,7 +288,6 @@ function parseHeaderBlock(lines: string[]) {
     if (!fullName && line.length <= 60 && !BULLET_PREFIX_RE.test(line)) {
       fullName = line;
     } else if (!title && line.length <= 80 && !BULLET_PREFIX_RE.test(line)) {
-      // Distinguish location like "Gurgaon, HR" from a job title
       if (/^[A-Za-z\s]+,\s*[A-Za-z]{2,20}$/.test(line) && !location) {
         location = line;
       } else {
@@ -294,7 +335,6 @@ function splitHeadingAndSubheading(text: string): {
   const clean = text.trim();
   if (!clean) return { heading: "", subheading: "", location: "" };
 
-  // Pattern: "Role | Company | Location" or "Company | Role"
   if (clean.includes(" | ")) {
     const parts = clean
       .split(/\s*\|\s*/)
@@ -306,7 +346,6 @@ function splitHeadingAndSubheading(text: string): {
       location: parts[2] ?? "",
     };
   }
-  // Pattern: "Role — Company" or "Role - Company"
   const dashSplit = clean.split(/\s+[–—-]\s+/);
   if (dashSplit.length >= 2) {
     return {
@@ -315,7 +354,6 @@ function splitHeadingAndSubheading(text: string): {
       location: dashSplit[2]?.trim() ?? "",
     };
   }
-  // Pattern: "Company, Role" or "MBA, Indian Institute of Management"
   const commaIdx = clean.indexOf(",");
   if (commaIdx > 1 && commaIdx < clean.length - 2) {
     return {
@@ -327,10 +365,21 @@ function splitHeadingAndSubheading(text: string): {
   return { heading: clean, subheading: "", location: "" };
 }
 
+function isLikelyBulletContinuation(line: string, prevBullet: string): boolean {
+  if (CONTINUATION_START_RE.test(line)) return true;
+  if (prevBullet && !/[.!?:;]$/.test(prevBullet.trim())) {
+    if (!line.includes(" | ") && !/\s+[–—-]\s+/.test(line)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 function parseEntrySection(kind: string, title: string, lines: string[]): ImportedSection {
   const entries: ImportedEntry[] = [];
   let current: ImportedEntry | null = null;
   const bullets: string[] = [];
+  const allowSingleDate = SINGLE_DATE_KINDS.has(kind);
 
   const flush = () => {
     if (!current) return;
@@ -348,10 +397,9 @@ function parseEntrySection(kind: string, title: string, lines: string[]): Import
     if (!line) continue;
 
     const isBullet = BULLET_PREFIX_RE.test(line);
-    const dateInfo = !isBullet ? extractDateRange(line) : null;
+    const dateInfo = !isBullet ? extractDateRange(line, allowSingleDate) : null;
 
     if (dateInfo) {
-      // If the previous entry already has bullets or dates, start a new entry
       if (
         current &&
         (bullets.length > 0 || current.startDate || current.endDate || current.current)
@@ -370,7 +418,6 @@ function parseEntrySection(kind: string, title: string, lines: string[]): Import
           description: "",
         };
       } else {
-        // Attach date line to the header line that came just above it
         current.startDate = dateInfo.startDate;
         current.endDate = dateInfo.endDate;
         current.current = dateInfo.current;
@@ -402,6 +449,21 @@ function parseEntrySection(kind: string, title: string, lines: string[]): Import
       continue;
     }
 
+    // Education details like CGPA / Percentage / Coursework stay attached to the active entry
+    if (kind === "education" && current && EDUCATION_DETAIL_RE.test(line)) {
+      bullets.push(line);
+      continue;
+    }
+
+    // Merge wrapped bullet continuation lines instead of creating fake new entries
+    if (current && bullets.length > 0) {
+      const prev = bullets[bullets.length - 1]!;
+      if (isLikelyBulletContinuation(line, prev)) {
+        bullets[bullets.length - 1] = `${prev} ${line}`;
+        continue;
+      }
+    }
+
     // Non-bullet, non-date line
     if (!current) {
       const split = splitHeadingAndSubheading(line);
@@ -417,7 +479,6 @@ function parseEntrySection(kind: string, title: string, lines: string[]): Import
     } else if (bullets.length === 0 && !current.subheading && line.length <= 90) {
       current.subheading = line;
     } else if (bullets.length > 0 && line.length <= 85 && !/[.;]$/.test(line)) {
-      // Looks like a new entry title after a block of bullets
       flush();
       const split = splitHeadingAndSubheading(line);
       current = {
@@ -498,11 +559,32 @@ export function parseResumeTextLocally(text: string): ImportedResume {
   };
 }
 
-/** Returns true when offline parsing extracted too little structure and could benefit from an AI fallback. */
+/** Returns true when offline parsing extracted too little or mangled structure and could benefit from AI refinement. */
 export function isLocalParseWeak(parsed: ImportedResume): boolean {
   const totalItems = parsed.sections.reduce(
     (sum, s) => sum + s.entries.length + s.groups.length,
     0,
   );
-  return parsed.sections.length === 0 && !parsed.summary && totalItems === 0;
+  if (parsed.sections.length === 0 && !parsed.summary && totalItems === 0) {
+    return true;
+  }
+  if (!parsed.fullName && !parsed.email && parsed.sections.length <= 1) {
+    return true;
+  }
+  const hasGiantBlob = parsed.sections.some((s) =>
+    s.entries.some((e) => e.description.length > 1800),
+  );
+  if (hasGiantBlob) return true;
+
+  const exp = parsed.sections.find((s) => s.kind === "experience");
+  if (
+    exp &&
+    exp.entries.length >= 2 &&
+    exp.entries.every(
+      (e) => !e.startDate && !e.endDate && !e.current && !e.description.includes("•"),
+    )
+  ) {
+    return true;
+  }
+  return false;
 }

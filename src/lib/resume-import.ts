@@ -1,5 +1,5 @@
 // Importing an existing resume: read the text out of a PDF or Word file in the
-// browser, then turn the AI's structured reading of it into resume content.
+// browser, then turn the local or AI structured reading of it into resume content.
 import { blankPersonal, type StarterEntry, type StarterSection } from "./resume-starters";
 
 export const IMPORT_ACCEPT =
@@ -21,11 +21,48 @@ function decodeXml(text: string): string {
   });
 }
 
-/** Plain text of a Word document's main part, one line per paragraph. */
-export function docxXmlToText(xml: string): string {
+/** Extracts external HTTP(S) hyperlink targets keyed by relationship ID from a DOCX `.rels` XML file. */
+export function extractDocxHyperlinks(relsXml: string): Map<string, string> {
+  const map = new Map<string, string>();
+  const relRe = /<Relationship\b[^>]*>/gi;
+  let match: RegExpExecArray | null;
+  while ((match = relRe.exec(relsXml)) !== null) {
+    const tag = match[0];
+    const idMatch = /\bId="([^"]+)"/i.exec(tag);
+    const targetMatch = /\bTarget="([^"]+)"/i.exec(tag);
+    if (!idMatch?.[1] || !targetMatch?.[1]) continue;
+    const target = decodeXml(targetMatch[1]).trim();
+    if (/^https?:\/\//i.test(target) || /^mailto:/i.test(target)) {
+      map.set(idMatch[1], target.replace(/^mailto:/i, ""));
+    }
+  }
+  return map;
+}
+
+/** Plain text of a Word document part, one line per paragraph, preserving embedded hyperlink URLs. */
+export function docxXmlToText(xml: string, relsMap?: Map<string, string>): string {
   const lines: string[] = [];
   for (const paragraph of xml.split(/<\/w:p>/)) {
-    const text = paragraph
+    const withLinks =
+      relsMap && relsMap.size > 0
+        ? paragraph.replace(
+            /<w:hyperlink\b[^>]*r:id="([^"]+)"[^>]*>([\s\S]*?)<\/w:hyperlink>/gi,
+            (_whole, rId: string, inner: string) => {
+              const target = relsMap.get(rId);
+              if (!target) return inner;
+              const visible = inner
+                .replace(/<w:t\b[^>]*>([^<]*)<\/w:t>/g, "$1")
+                .replace(/<[^>]+>/g, "")
+                .trim();
+              if (!visible || visible.toLowerCase().includes(target.toLowerCase())) {
+                return inner;
+              }
+              return `${inner}<w:t> (${target})</w:t>`;
+            },
+          )
+        : paragraph;
+
+    const text = withLinks
       .replace(/<w:tab\b[^>]*\/>/g, "\t")
       .replace(/<w:(br|cr)\b[^>]*\/>/g, "\n")
       .replace(/<w:t\b[^>]*>([^<]*)<\/w:t>/g, (_whole, inner: string) => `\uE000${inner}\uE001`)
@@ -40,6 +77,121 @@ export function docxXmlToText(xml: string): string {
   return lines.join("\n");
 }
 
+export interface PdfTextItemLike {
+  str: string;
+  x: number;
+  y: number;
+  width?: number;
+  height?: number;
+}
+
+function groupItemsIntoLines(items: PdfTextItemLike[]): string[] {
+  if (items.length === 0) return [];
+  const sorted = [...items].sort((a, b) => (Math.abs(b.y - a.y) > 3 ? b.y - a.y : a.x - b.x));
+  const lines: string[] = [];
+  let currentY: number | null = null;
+  let currentLine: string[] = [];
+  for (const item of sorted) {
+    if (currentY === null || Math.abs(item.y - currentY) <= 3) {
+      currentLine.push(item.str);
+      if (currentY === null) currentY = item.y;
+    } else {
+      lines.push(currentLine.join(" ").replace(/\s+/g, " ").trim());
+      currentLine = [item.str];
+      currentY = item.y;
+    }
+  }
+  if (currentLine.length > 0) {
+    lines.push(currentLine.join(" ").replace(/\s+/g, " ").trim());
+  }
+  return lines.filter(Boolean);
+}
+
+/**
+ * Reconstructs reading-order lines for a single PDF page.
+ * Automatically detects two-column layouts (e.g., sidebar + main column) so left and right
+ * columns are read separately top-to-bottom instead of interleaving at the same Y coordinate.
+ */
+export function reconstructPdfPageLines(items: PdfTextItemLike[], pageWidth?: number): string[] {
+  const clean = items.filter((it) => it.str.trim().length > 0);
+  if (clean.length < 10) return groupItemsIntoLines(clean);
+
+  const xs = clean.map((it) => it.x);
+  const minX = Math.min(...xs);
+  const maxRight = Math.max(...clean.map((it) => it.x + (it.width ?? it.str.length * 4.5)));
+  const span = Math.max(pageWidth ?? 0, maxRight - minX);
+  if (span < 300) return groupItemsIntoLines(clean);
+
+  // Exclude top 14% of vertical span (often a full-width header/banner) when testing for a gutter
+  const ys = clean.map((it) => it.y);
+  const maxY = Math.max(...ys);
+  const minY = Math.min(...ys);
+  const bodyMaxY = maxY - (maxY - minY) * 0.14;
+  const bodyItems = clean.filter((it) => it.y <= bodyMaxY);
+  if (bodyItems.length < 8) return groupItemsIntoLines(clean);
+
+  let bestGutter: number | null = null;
+  let bestScore = -1;
+
+  for (let ratio = 0.28; ratio <= 0.62; ratio += 0.02) {
+    const gutterX = minX + span * ratio;
+    let leftCount = 0;
+    let rightCount = 0;
+    let crossingCount = 0;
+
+    for (const it of bodyItems) {
+      const estW = it.width && it.width > 0 ? it.width : it.str.length * 4.5;
+      const rightEdge = it.x + estW;
+      if (rightEdge <= gutterX + 4) {
+        leftCount += 1;
+      } else if (it.x >= gutterX - 4) {
+        rightCount += 1;
+      } else {
+        crossingCount += 1;
+      }
+    }
+
+    if (leftCount >= 4 && rightCount >= 4) {
+      const crossingRatio = crossingCount / bodyItems.length;
+      if (crossingRatio <= 0.08) {
+        const balance = Math.min(leftCount, rightCount) / Math.max(leftCount, rightCount);
+        const score = 1 - crossingRatio * 5 + balance * 0.5;
+        if (score > bestScore) {
+          bestScore = score;
+          bestGutter = gutterX;
+        }
+      }
+    }
+  }
+
+  if (bestGutter === null) {
+    return groupItemsIntoLines(clean);
+  }
+
+  const gutter = bestGutter;
+  const headerItems: PdfTextItemLike[] = [];
+  const leftCol: PdfTextItemLike[] = [];
+  const rightCol: PdfTextItemLike[] = [];
+
+  for (const it of clean) {
+    const estW = it.width && it.width > 0 ? it.width : it.str.length * 4.5;
+    const crossesGutter = it.x < gutter - 4 && it.x + estW > gutter + 4;
+    if (it.y > bodyMaxY || crossesGutter) {
+      headerItems.push(it);
+    } else if (it.x < gutter) {
+      leftCol.push(it);
+    } else {
+      rightCol.push(it);
+    }
+  }
+
+  return [
+    ...groupItemsIntoLines(headerItems),
+    ...groupItemsIntoLines(leftCol),
+    ...groupItemsIntoLines(rightCol),
+  ];
+}
+
 async function pdfText(data: ArrayBuffer): Promise<string> {
   const pdfjs = await import("pdfjs-dist");
   const worker = await import("pdfjs-dist/build/pdf.worker.min.mjs?url");
@@ -48,9 +200,9 @@ async function pdfText(data: ArrayBuffer): Promise<string> {
   const pages: string[] = [];
   for (let n = 1; n <= pdf.numPages; n += 1) {
     const page = await pdf.getPage(n);
+    const viewport = page.getViewport({ scale: 1 });
     const content = await page.getTextContent();
-    // Reconstruct visual lines using PDF text item coordinates (y desc, x asc)
-    const positioned: { str: string; x: number; y: number }[] = [];
+    const positioned: PdfTextItemLike[] = [];
     for (const item of content.items) {
       if (!("str" in item) || !item.str.trim()) continue;
       const transform = Array.isArray(item.transform) ? item.transform : [1, 0, 0, 1, 0, 0];
@@ -58,26 +210,12 @@ async function pdfText(data: ArrayBuffer): Promise<string> {
         str: item.str,
         x: Number(transform[4] ?? 0),
         y: Number(transform[5] ?? 0),
+        width: "width" in item ? Number(item.width ?? 0) : 0,
+        height: "height" in item ? Number(item.height ?? 0) : 0,
       });
     }
-    positioned.sort((a, b) => (Math.abs(b.y - a.y) > 3 ? b.y - a.y : a.x - b.x));
-    const lines: string[] = [];
-    let currentY: number | null = null;
-    let currentLine: string[] = [];
-    for (const item of positioned) {
-      if (currentY === null || Math.abs(item.y - currentY) <= 3) {
-        currentLine.push(item.str);
-        if (currentY === null) currentY = item.y;
-      } else {
-        lines.push(currentLine.join(" ").replace(/\s+/g, " ").trim());
-        currentLine = [item.str];
-        currentY = item.y;
-      }
-    }
-    if (currentLine.length > 0) {
-      lines.push(currentLine.join(" ").replace(/\s+/g, " ").trim());
-    }
-    pages.push(lines.filter(Boolean).join("\n"));
+    const lines = reconstructPdfPageLines(positioned, viewport.width);
+    pages.push(lines.join("\n"));
   }
   return pages.join("\n");
 }
@@ -85,14 +223,37 @@ async function pdfText(data: ArrayBuffer): Promise<string> {
 async function docxText(data: ArrayBuffer): Promise<string> {
   const { unzipSync, strFromU8 } = await import("fflate");
   const files = unzipSync(new Uint8Array(data), {
-    filter: (file) => file.name === "word/document.xml",
+    filter: (file) =>
+      file.name === "word/document.xml" ||
+      file.name === "word/_rels/document.xml.rels" ||
+      /^word\/header\d*\.xml$/i.test(file.name) ||
+      /^word\/_rels\/header\d*\.xml\.rels$/i.test(file.name),
   });
   const main = files["word/document.xml"];
   if (!main)
     throw new ResumeImportError(
       "This Word file could not be read. Save it as .docx or PDF and try again.",
     );
-  return docxXmlToText(strFromU8(main));
+
+  const mainRels = files["word/_rels/document.xml.rels"]
+    ? extractDocxHyperlinks(strFromU8(files["word/_rels/document.xml.rels"]!))
+    : undefined;
+
+  const headerParts: string[] = [];
+  const headerNames = Object.keys(files)
+    .filter((name) => /^word\/header\d*\.xml$/i.test(name))
+    .sort();
+  for (const headerName of headerNames) {
+    const relsName = headerName.replace("word/", "word/_rels/") + ".rels";
+    const headerRels = files[relsName]
+      ? extractDocxHyperlinks(strFromU8(files[relsName]!))
+      : mainRels;
+    const hText = docxXmlToText(strFromU8(files[headerName]!), headerRels);
+    if (hText.trim()) headerParts.push(hText);
+  }
+
+  const bodyText = docxXmlToText(strFromU8(main), mainRels);
+  return [...headerParts, bodyText].filter(Boolean).join("\n");
 }
 
 /** Reads the text of a PDF or .docx file. Runs only in the browser. */
@@ -183,7 +344,7 @@ function cleanDate(value: unknown): string {
     : (match[1] ?? "");
 }
 
-/** Turns the AI's reading of a resume file into the personal details and sections of a resume. */
+/** Turns the local or AI reading of a resume file into the personal details and sections of a resume. */
 export function importedToContent(raw: unknown, stamp: string) {
   const data = (raw && typeof raw === "object" ? raw : {}) as Partial<ImportedResume>;
   const personal = {
@@ -232,7 +393,6 @@ export function importedToContent(raw: unknown, stamp: string) {
           visible: true,
         }))
         .filter((group) => group.items);
-      // A list written as separate entries still ends up as one comma-separated group.
       const loose = entries
         .map((entry) => str(entry?.heading))
         .filter(Boolean)
