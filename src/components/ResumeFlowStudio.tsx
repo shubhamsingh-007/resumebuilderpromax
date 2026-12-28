@@ -132,6 +132,7 @@ import {
 } from "@/lib/byok-ai";
 import { ByokSettingsCard } from "@/components/ByokSettingsCard";
 import { FreeAtsCheckerCard } from "@/components/FreeAtsCheckerCard";
+import { replaceWeakPhraseInDescription } from "@/lib/free-ats-checker";
 import {
   AiToolsHub,
   AiToolHeaderBar,
@@ -2008,6 +2009,42 @@ function ResumeFlowStudio() {
         setConfirmState(null);
       },
     });
+  };
+
+  const handleJumpToSection = (secId: string) => {
+    setView("content");
+    setEditingSectionId(secId);
+  };
+
+  const handleSwapWeakPhrase = (
+    secId: string,
+    itemId: string,
+    bulletIndex: number,
+    weakPhrase: string,
+    replacementVerb: string,
+  ) => {
+    updateActiveResume((r) => ({
+      ...r,
+      sections: r.sections.map((s) => {
+        if (s.id !== secId || !s.items) return s;
+        return {
+          ...s,
+          items: s.items.map((item) => {
+            if (item.id !== itemId) return item;
+            return {
+              ...item,
+              description: replaceWeakPhraseInDescription(
+                item.description || "",
+                bulletIndex,
+                weakPhrase,
+                replacementVerb,
+              ),
+            };
+          }),
+        };
+      }),
+    }));
+    showToast(`Swapped "${weakPhrase}" → "${replacementVerb}"`);
   };
 
   const runBulletPolisher = async () => {
@@ -4781,6 +4818,8 @@ function ResumeFlowStudio() {
                   <FreeAtsCheckerCard
                     resume={activeResume}
                     onAddKeyword={addKeywordToSkills}
+                    onJumpToSection={handleJumpToSection}
+                    onSwapWeakPhrase={handleSwapWeakPhrase}
                   />
 
                   <ByokSettingsCard
