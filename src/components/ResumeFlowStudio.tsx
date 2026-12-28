@@ -4232,18 +4232,6 @@ function ResumeFlowStudio() {
                 </div>
               )}
 
-              {editingSectionId !== null && (
-                <div className="mt-3 bg-white rounded-2xl border border-[#ECE7E4] shadow-xs p-3.5 flex justify-center">
-                  <button
-                    type="button"
-                    onClick={closeCurrentEditor}
-                    className="w-full sm:w-auto sm:min-w-[200px] px-10 py-3 rounded-2xl bg-[#292524] hover:bg-[#1C1917] text-white font-bold text-sm shadow-sm flex items-center justify-center gap-2 transition active:scale-[0.98] cursor-pointer"
-                  >
-                    <Check className="w-4 h-4 stroke-[2.5]" /> Done
-                  </button>
-                </div>
-              )}
-
               {editingSectionId !== null &&
                 (editingSectionId === "personal" || (!headingEditorOpen && !editingSubheadingId)) &&
                 (() => {
