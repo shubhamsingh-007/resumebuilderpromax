@@ -1,10 +1,23 @@
 # Changelog — Resume Typeset
 
 - **Purpose:** Human-readable history of notable product, architecture, and security changes reconstructed from git history in [Keep a Changelog](https://keepachangelog.com/) format.
-- **Last updated:** 2026-12-25 (verified against commit `32fcf0e`, grouped by month since no git version tags exist).
+- **Last updated:** 2026-12-28 (verified against `feat/v2-funnel-overhaul` merged into `main`).
 - **Status:** Verified from `git log` and local working tree.
 
 ---
+
+## [Unreleased] — Funnel, SEO, PDF Export & BYOK Overhaul
+
+### Added
+
+- **Guided BYOK setup & strict key verification (`F-048`)** (`src/lib/byok-ai.ts`, `src/components/ByokSettingsCard.tsx`, `src/components/ResumeFlowStudio.tsx`, `src/test/byok-validation.test.ts`): Added a 3-step free Gemini API key walkthrough in `ByokSettingsCard`, persisted a verified endpoint fingerprint (`verifiedFingerprint`) only after `testByokConnection` succeeds, gated AI tools on `isByokVerified(byokConfig)` so untested or edited keys cannot unlock AI tools, and added automatic runtime auth-error (`401`/`403`/invalid key) invalidation (`BYOK_AUTH_INVALID_EVENT`) prompting re-verification.
+- **1-Tap server-side PDF export with Cloudflare Browser Run & print fallback (`F-026`)** (`src/lib/pdf-export.functions.ts`, `src/lib/client-pdf-export.ts`, `src/components/ResumeFlowStudio.tsx`, `src/test/pdf-export.test.ts`): Added a TanStack Start server function (`renderResumePdf`) calling the Cloudflare Browser Run REST API `/pdf` endpoint with HTML sanitization (stripping scripts, event handlers, iframes, and unsafe URLs) and strict `allowRequestPattern` network isolation (`data:`, Google Fonts only). Downloads a crisp `.pdf` file in 1 tap when `CF_ACCOUNT_ID` and `CF_BROWSER_RENDERING_API_TOKEN` are set, and seamlessly falls back to `window.print()` when unset or rate-limited.
+- **SEO template gallery, template detail pages, role guides & sitemap (`F-047`)** (`src/lib/seo-pages.ts`, `src/routes/templates.index.tsx`, `src/routes/templates.$slug.tsx`, `src/routes/resume-for.$role.tsx`, `src/routes/sitemap[.]txt.ts`, `src/components/LandingHero.tsx`, `src/components/ResumeFlowStudio.tsx`): Added SSR-friendly `/templates`, 12 `/templates/$slug` pages, 5 `/resume-for/$role` guides, plain-text `/sitemap.txt`, and `?template=<slug>` deep-link handoff launching the studio directly with the selected template applied.
+- **Free zero-key client-side ATS & Resume Quality Checker (`F-046`)** (`src/lib/free-ats-checker.ts`, `src/components/FreeAtsCheckerCard.tsx`, `src/components/ResumeFlowStudio.tsx`, `src/test/free-ats-checker.test.ts`): Added an offline, zero-API-key resume audit and deterministic JD keyword matcher inside the AI Tools tab.
+- **Customize tab quick-wins: Templates pinned at top & Compact/Balanced/Spacious density presets** (`src/components/ResumeFlowStudio.tsx`, `src/lib/resume-templates.ts`): Moved **Design Templates** to #1 at the top of Customize with 1-click template cards and added **Compact / Balanced / Spacious** density preset pills at the top of **Spacing**, while retaining all 14 Customize cards, the left nav rail, and `InlineSectionCustomizations` in the Content tab.
+- **AI anti-hallucination guardrails & review-before-apply** (`src/lib/resume-ai.ts`, `src/components/ResumeFlowStudio.tsx`): Updated AI prompts to use `[X%]`/`[$Y]` placeholders instead of inventing metrics, added a side-by-side Original vs. Suggested review modal for Inline Polish, and added a truthfulness confirmation dialog before 1-click adding missing JD Matcher skills.
+- **SSR LandingHero, open-source Privacy/Terms/Contact modals & telemetry opt-out** (`src/components/LandingHero.tsx`, `src/components/ResumeFlowStudio.tsx`, `src/lib/telemetry.ts`, `public/robots.txt`): Enabled SSR rendering of `LandingHero` on `/`, replaced footer placeholder dialogs with open-source hobby-project Privacy/Terms/Contact disclosures linking to GitHub Issues (no personal email), added `resumeflow_telemetry_opt_out_v1` with an opt-out toggle, and added `public/robots.txt`.
+- **Ungated guest PDF/DOCX downloads & honest Word label (`F-029`, `F-027`)** (`src/components/ResumeFlowStudio.tsx`, `src/components/DownloadMenu.tsx`, `src/components/MobilePreviewModal.tsx`, `src/components/LandingHero.tsx`): Removed the login wall before downloading PDF or Word `.docx`, added a non-blocking post-download modal to save/track/share, labeled Word export as `Word (.docx — ATS Single-Column)`, and exposed the Word export button inside `MobilePreviewModal`.
 
 ## [Unreleased] — Working Tree (Local Changes on Top of `32fcf0e`)
 

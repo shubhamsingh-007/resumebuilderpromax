@@ -1,7 +1,7 @@
 # Data & Privacy Notes — Resume Typeset
 
 - **Purpose:** Technical inventory of personal data collected, stored, transmitted, and protected by Resume Typeset, along with current privacy/compliance gaps and topics to cover in a Privacy Policy and Terms of Service.
-- **Last updated:** 2026-12-25 (verified against commit `32fcf0e` + uncommitted working-tree changes).
+- **Last updated:** 2026-12-28 (verified against final `feat/v2-funnel-overhaul` changes merged into `main`).
 - **Status:** Verified from codebase.
 
 > **Disclaimer:** This document is an engineering data inventory based on static inspection of the repository. **This is not legal advice.** Have a qualified privacy attorney draft and review your public Privacy Policy, Terms of Service, and regulatory compliance posture (e.g., GDPR, CCPA/CPRA, India DPDP Act).
@@ -33,6 +33,7 @@
 | **Google Fonts CDN** (`fonts.googleapis.com`, `fonts.gstatic.com`)                                                 | Visitor IP address and standard HTTP browser headers                                               | Initial page load (7 bundled fonts) + hovering/selecting any of 26 lazy-loaded body fonts or 20 Name Fonts | `src/routes/__root.tsx`, `src/lib/resume-fonts.ts`                                               |
 | **External Job Websites**                                                                                          | Server IP + `ResumeTypesetJobBot/1.0` User-Agent (no user PII)                                     | When a signed-in user pastes a URL into "Add Job"                                                          | `src/lib/job-tracker/url-scraper.server.ts`                                                      |
 | **Cloudflare DNS-over-HTTPS** (`1.1.1.1`)                                                                          | Hostname of pasted job posting URL (no user PII)                                                   | Edge runtime DNS lookup for SSRF prevention                                                                | `src/lib/job-tracker/url-scraper.server.ts`                                                      |
+| **Cloudflare Browser Run** (optional, when server PDF env vars are configured)                                      | Sanitized resume HTML for stateless PDF rendering (not persisted by Resume Typeset)                | Only when the user clicks **Download PDF** and server-side PDF export is enabled                           | `src/lib/pdf-export.functions.ts`, `src/lib/client-pdf-export.ts`                                |
 
 _No advertising SDKs, third-party product analytics (GA4/PostHog/Mixpanel), or payment processors receive user data._
 
@@ -48,6 +49,7 @@ _No advertising SDKs, third-party product analytics (GA4/PostHog/Mixpanel), or p
   - `resumeflow_byok_config_v2` — User's BYOK AI provider config and API key (plus migration cleanup of legacy keys).
   - `resumeflow_ai_model_catalog_v1` — 24-hour cached copy of the public read-only AI model catalog fetched from Supabase (`ai_model_catalog`, non-PII).
   - `resumeflow_visitor_id_v1` — Random anonymous visitor identifier for first-party zero-PII product telemetry (`F-044`); contains no email, name, or user ID.
+  - `resumeflow_telemetry_opt_out_v1` — User opt-out preference (`"1"`) disabling first-party product telemetry (`src/lib/telemetry.ts`).
   - Supabase Auth session key (`sb-<project-ref>-auth-token`) — Managed by `@supabase/supabase-js`.
   - Dev-only Job Tracker local storage key (`src/lib/job-tracker/dev-local-board.ts`) — Active only in `import.meta.env.DEV`.
 - **`sessionStorage` keys:**
