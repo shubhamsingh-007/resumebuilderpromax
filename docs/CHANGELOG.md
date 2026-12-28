@@ -6,10 +6,11 @@
 
 ---
 
-## [Unreleased] — Local Resume Parsing & Zero-Key ATS Upgrades (Phase A & Phase B)
+## [Unreleased] — Local Resume Parsing, Zero-Key ATS & Post-Download Modal Upgrades
 
 ### Improved
 
+- **Tailored Post-Download Modal for Guests vs. Signed-In Users** (`src/components/PostDownloadModal.tsx`, `src/components/ResumeFlowStudio.tsx`, `src/test/post-download-modal.test.tsx`): Replaced the generic post-download print-tip modal with distinct flows — Guests see a clean *"Export complete"* confirmation, a non-pushy account creation / login card (*"Don't lose this resume"*), and an explicit *"Like Resume Typeset? Share this free tool with a friend."* referral button; Signed-in users see a *"Saved to account"* badge, a primary **Open Job Tracker** card, **Check ATS & JD Match** and **Duplicate for another role** quick actions, and a *"Don't show after downloads"* toggle (`resumeflow_post_download_muted_v1`). The browser print tip is now a subtle collapsible hint shown only when `window.print()` fallback was used.
 - **Local Resume Import & Parser Upgrade (`F-028`)** (`src/lib/resume-import.ts`, `src/lib/resume-local-parser.ts`, `src/test/resume-import-fixtures.test.ts`): Added 2-column PDF gutter detection (`reconstructPdfPageLines`) that keeps full-width headers intact while reading left column then right column without merging across columns; added DOCX `word/header*.xml` and `.rels` hyperlink extraction (`extractDocxHyperlinks`) so contact details and LinkedIn/GitHub/portfolio URLs in Word headers survive import; added wrapped multi-line bullet continuation merging (`isLikelyBulletContinuation`), shorthand `'22` dates, single-date cert/award lines, Education CGPA/GPA/coursework attachment, and tighter `isLocalParseWeak()` thresholds with fixture unit tests.
 - **Local Zero-Key ATS Checker & Bullet Helper Upgrade (`F-046`)** (`src/lib/free-ats-checker.ts`, `src/components/FreeAtsCheckerCard.tsx`, `src/components/ResumeFlowStudio.tsx`, `src/test/free-ats-checker.test.ts`): Upgraded JD matching with a curated multi-word phrase and skill alias/synonym catalog (`Power BI`, `PostgreSQL`/`Postgres`, `React`/`React.js`, `Kubernetes`/`K8s`, `CI/CD`, `Stakeholder Management`, etc.); added exact `BulletDiagnostic` detection (`weak_phrase`, `too_long`, `too_short`, `repeated_verb`), 1-click local weak-phrase verb swaps (`replaceWeakPhraseInDescription`), Jump-to-section **Edit** links, Experience reverse-chronology & missing-date checks, and a collapsible **Plain-Text ATS Simulator** preview.
 
