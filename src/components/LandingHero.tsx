@@ -724,6 +724,9 @@ export function LandingHero<T extends StartTemplate>({
               >
                 Resume Builder
               </button>
+              <Link to="/templates" className="hover:text-[#18152B] transition-colors">
+                Templates
+              </Link>
               <Link to="/jobs" className="hover:text-[#18152B] transition-colors">
                 Job Tracker
               </Link>
