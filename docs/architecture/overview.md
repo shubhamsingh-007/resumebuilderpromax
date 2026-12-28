@@ -1,7 +1,7 @@
 # Architecture Overview — Resume Typeset
 
 - **Purpose:** Technical architecture reference covering tech stack, repository layout, routing, state, auth, database, storage, third-party services, export pipelines, environment variables, local development, diagrams, and technical debt.
-- **Last updated:** 2026-12-28 (verified against `feat/v2-funnel-overhaul` branch, PR 1–8).
+- **Last updated:** 2026-12-25 (verified against commit `32fcf0e` + uncommitted working-tree changes).
 - **Status:** Verified from codebase.
 
 ---
@@ -129,7 +129,7 @@ flowchart TB
 
 ## 4. Routing, Rendering & State Management
 
-- **Routing (`src/routes/`):** File-based TanStack Router generates `src/routeTree.gen.ts` automatically. Active routes include `/` (`index.tsx`), `/jobs` (`jobs.tsx`), `/templates` (`templates.index.tsx`), `/templates/$slug` (`templates.$slug.tsx`), `/resume-for/$role` (`resume-for.$role.tsx`), `/sitemap.txt` (`sitemap[.]txt.ts`), `/reset-password` (`reset-password.tsx`), and the private founder-only `/admin/analytics` (`admin.analytics.tsx`, `noindex`).
+- **Routing (`src/routes/`):** File-based TanStack Router generates `src/routeTree.gen.ts` automatically. Four active routes exist: `/` (`index.tsx`), `/jobs` (`jobs.tsx`), `/reset-password` (`reset-password.tsx`), and the private founder-only `/admin/analytics` (`admin.analytics.tsx`, `noindex`).
 - **SSR & Security Wrapper (`src/server.ts`):** Wraps the TanStack Start handler to attach strict security headers on every response: `Content-Security-Policy` (restricting `script-src`, `style-src`, `font-src`, `connect-src`, `frame-ancestors 'none'`), `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`, and `Strict-Transport-Security`.
 - **State Management:**
   - **Resume Builder (`/`):** Uses React state inside `ResumeFlowStudio.tsx` with an in-memory undo/redo stack, persisted automatically to `localStorage` (`resumeflow_studio_v1`), synchronized across open browser tabs via the `storage` event, and synced to Supabase Postgres via `use-resume-account.ts` when signed in.
@@ -264,11 +264,9 @@ _Names and purposes only; values are never documented._
 | `VITE_SUPABASE_URL`             | Client      | Yes (public URL)                  | Exposed to browser bundle by Vite for `src/integrations/supabase/client.ts`.                                                                                                               |
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | Client      | Yes (public anon/publishable key) | Exposed to browser bundle by Vite for Supabase Auth & RLS queries.                                                                                                                         |
 | `VITE_SUPABASE_PROJECT_ID`      | Client      | Yes (public ID)                   | Exposed to browser bundle by Vite for project reference.                                                                                                                                   |
-| `SUPABASE_SERVICE_ROLE_KEY`       | Server only | **No**                            | Used by `src/lib/account.functions.ts` (via `src/integrations/supabase/client.server.ts`) for self-serve account deletion (`deleteAccount`). Must NEVER be committed or exposed to client. |
-| `CF_ACCOUNT_ID`                   | Server only | **No**                            | Optional Cloudflare account ID used by `src/lib/pdf-export.functions.ts` for 1-tap server-side PDF rendering via Cloudflare Browser Run REST API `/pdf`. Falls back to `window.print()` when unset. |
-| `CF_BROWSER_RENDERING_API_TOKEN`  | Server only | **No**                            | Optional Cloudflare API token with `Browser Rendering - Edit` permission used by `src/lib/pdf-export.functions.ts` for 1-tap server-side PDF rendering. Must NEVER be committed or exposed to client. |
-| `LOVABLE_CRON_SECRET`             | Server only | **No**                            | Referenced only in unused `src/integrations/supabase/cron-auth.ts` for future scheduled job authentication.                                                                                |
-| `LOVABLE_CRON_SECRET_PREVIOUS`    | Server only | **No**                            | Optional rotation secret referenced in unused `src/integrations/supabase/cron-auth.ts`.                                                                                                    |
+| `SUPABASE_SERVICE_ROLE_KEY`     | Server only | **No**                            | Used by `src/lib/account.functions.ts` (via `src/integrations/supabase/client.server.ts`) for self-serve account deletion (`deleteAccount`). Must NEVER be committed or exposed to client. |
+| `LOVABLE_CRON_SECRET`           | Server only | **No**                            | Referenced only in unused `src/integrations/supabase/cron-auth.ts` for future scheduled job authentication.                                                                                |
+| `LOVABLE_CRON_SECRET_PREVIOUS`  | Server only | **No**                            | Optional rotation secret referenced in unused `src/integrations/supabase/cron-auth.ts`.                                                                                                    |
 
 > **Security check:** `.env` is intentionally tracked in git for Lovable Cloud publishing (`32fcf0e`) and contains **only** the 6 public client-safe Supabase variables above. No private secrets or service-role keys are committed in the repository.
 

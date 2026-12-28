@@ -54,8 +54,8 @@ export const PRESET_COLORS = [
 ];
 
 export const CUSTOMIZE_NAV = [
-  { id: "document", label: "Document" },
   { id: "templates", label: "Templates" },
+  { id: "document", label: "Document" },
   { id: "layout", label: "Layout" },
   { id: "font-size", label: "Font Size" },
   { id: "spacing", label: "Spacing" },

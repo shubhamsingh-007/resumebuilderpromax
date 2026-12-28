@@ -99,7 +99,7 @@ describe("ResumeFlowStudio direct tab switching from section editor", () => {
     expect(window.location.search).toContain("view=customize");
     expect(backSpy).not.toHaveBeenCalled();
     expect(goSpy).not.toHaveBeenCalled();
-    expect(screen.getByTestId("customize-panel")).toBeInTheDocument();
+    expect(screen.getByRole("navigation", { name: /Customize sections/i })).toBeInTheDocument();
 
     // Switch back to Content and confirm edits were auto-saved
     const contentBtns = screen.getAllByRole("button", { name: /^Content$/i });
