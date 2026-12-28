@@ -31,6 +31,8 @@ export interface ByokConfig extends ByokEndpointConfig {
   autoModelFallback?: boolean;
   /** Optional backup provider/key used automatically when the primary hits rate limits, high demand, or transient outages. */
   fallback?: ByokEndpointConfig | null;
+  /** Hash fingerprint recorded only after testByokConnection succeeds for the current endpoint config. */
+  verifiedFingerprint?: string;
 }
 
 export interface ByokFallbackEventDetail {
@@ -45,6 +47,7 @@ export interface ByokFallbackEventDetail {
 }
 
 export const BYOK_FALLBACK_EVENT = "resumeflow:byok-fallback-used";
+export const BYOK_AUTH_INVALID_EVENT = "resumeflow:byok-auth-invalid";
 
 export interface ProviderPreset {
   id: ByokProvider;
@@ -257,9 +260,16 @@ export function loadByokConfig(): ByokConfig {
         parsed.fallback && typeof parsed.fallback === "object"
           ? normalizeByokEndpoint(parsed.fallback, "openrouter")
           : null;
-      return fallback && isByokConfigured(fallback)
-        ? { ...primary, autoModelFallback, fallback }
-        : { ...primary, autoModelFallback };
+      const verifiedFingerprint =
+        typeof parsed.verifiedFingerprint === "string" && parsed.verifiedFingerprint.trim()
+          ? parsed.verifiedFingerprint.trim()
+          : undefined;
+      return {
+        ...primary,
+        autoModelFallback,
+        ...(fallback && isByokConfigured(fallback) ? { fallback } : {}),
+        ...(verifiedFingerprint ? { verifiedFingerprint } : {}),
+      };
     }
     // Migrate legacy Gemini-only localStorage settings if present
     const legacyKey = localStorage.getItem(LEGACY_KEY_STORAGE) || "";
@@ -286,10 +296,17 @@ export function saveByokConfig(config: ByokConfig): void {
     const cleanPrimary = sanitizeByokEndpoint(config);
     const autoModelFallback = config.autoModelFallback !== false;
     const cleanFallback = config.fallback ? sanitizeByokEndpoint(config.fallback) : null;
-    const clean: ByokConfig =
-      cleanFallback && isByokConfigured(cleanFallback)
-        ? { ...cleanPrimary, autoModelFallback, fallback: cleanFallback }
-        : { ...cleanPrimary, autoModelFallback };
+    const verifiedFingerprint =
+      config.verifiedFingerprint &&
+      config.verifiedFingerprint === computeByokFingerprint(cleanPrimary)
+        ? config.verifiedFingerprint
+        : undefined;
+    const clean: ByokConfig = {
+      ...cleanPrimary,
+      autoModelFallback,
+      ...(cleanFallback && isByokConfigured(cleanFallback) ? { fallback: cleanFallback } : {}),
+      ...(verifiedFingerprint ? { verifiedFingerprint } : {}),
+    };
     localStorage.setItem(BYOK_STORAGE_KEY, JSON.stringify(clean));
   } catch {
     // ignore storage errors
@@ -315,6 +332,36 @@ export function isByokConfigured(config: ByokEndpointConfig): boolean {
     return Boolean(baseUrl) || (Boolean(accountId) && Boolean(key));
   }
   return Boolean(key);
+}
+
+function fnv1aHex(input: string, seed: number): string {
+  let hash = seed >>> 0;
+  for (let i = 0; i < input.length; i += 1) {
+    hash ^= input.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return hash.toString(16).padStart(8, "0");
+}
+
+export function computeByokFingerprint(endpoint: ByokEndpointConfig): string {
+  const clean = sanitizeByokEndpoint(endpoint);
+  const canonical = `${clean.provider}|${clean.model}|${clean.accountId}|${clean.baseUrl}|${clean.apiKey}`;
+  return `v1:${fnv1aHex(canonical, 0x811c9dc5)}${fnv1aHex(canonical, 0x9e3779b1)}`;
+}
+
+export function markByokVerified(config: ByokConfig): ByokConfig {
+  const cleanPrimary = sanitizeByokEndpoint(config);
+  return {
+    ...config,
+    ...cleanPrimary,
+    verifiedFingerprint: computeByokFingerprint(cleanPrimary),
+  };
+}
+
+export function isByokVerified(config: ByokConfig): boolean {
+  if (!isByokConfigured(config)) return false;
+  if (!config.verifiedFingerprint) return false;
+  return config.verifiedFingerprint === computeByokFingerprint(config);
 }
 
 export function hasByokFallback(config: ByokConfig): boolean {
@@ -458,6 +505,17 @@ export function isModelDeprecatedOrNotFoundError(error: unknown): boolean {
   return MODEL_DEPRECATED_OR_NOT_FOUND_PATTERN.test(message);
 }
 
+const BYOK_AUTH_ERROR_PATTERN =
+  /invalid[\s_-]?api[\s_-]?key|api[\s_-]?key[\s_-]?(?:not\s+valid|invalid)|unauthorized|forbidden|authentication|invalid[\s_-]?x-api-key|permission[\s_-]?denied/i;
+
+export function isByokAuthError(error: unknown): boolean {
+  if (error instanceof ByokApiError && (error.status === 401 || error.status === 403)) {
+    return true;
+  }
+  const message = error instanceof Error ? error.message : String(error ?? "");
+  return BYOK_AUTH_ERROR_PATTERN.test(message);
+}
+
 export type AiRateLimitErrorType = "rate_limit_429" | "high_demand_503" | "quota_402" | "timeout";
 
 export function classifyRateLimitErrorType(error: unknown): AiRateLimitErrorType | null {
@@ -533,10 +591,32 @@ function persistAutoMigratedModel(
     if (!raw) return;
     const saved = loadByokConfig();
     if (saved.provider === provider && saved.model === oldModel) {
-      saveByokConfig({ ...saved, model: newModel });
+      const wasVerified = isByokVerified(saved);
+      const updated: ByokConfig = { ...saved, model: newModel };
+      saveByokConfig(wasVerified ? markByokVerified(updated) : updated);
     }
   } catch {
     // ignore storage errors
+  }
+}
+
+function invalidateSavedByokVerification(): void {
+  try {
+    if (typeof localStorage !== "undefined") {
+      const raw = localStorage.getItem(BYOK_STORAGE_KEY);
+      if (raw) {
+        const saved = loadByokConfig();
+        if (saved.verifiedFingerprint) {
+          const { verifiedFingerprint: _ignored, ...rest } = saved;
+          saveByokConfig(rest);
+        }
+      }
+    }
+  } catch {
+    // ignore storage errors
+  }
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent(BYOK_AUTH_INVALID_EVENT));
   }
 }
 
@@ -800,6 +880,10 @@ export async function callByokAI({
 
     if (!allowFallback) {
       throw primaryErr;
+    }
+
+    if (isByokAuthError(primaryErr)) {
+      invalidateSavedByokVerification();
     }
 
     const reason = primaryErr instanceof Error ? primaryErr.message : String(primaryErr);

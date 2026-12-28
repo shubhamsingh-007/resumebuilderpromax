@@ -7,6 +7,7 @@ import {
   generateResumeDocxBytes,
   triggerBlobDownload,
 } from "@/lib/resume-docx";
+import { tryServerPdfDownload } from "@/lib/client-pdf-export";
 import {
   persistResumesToStorage,
   processResumePhoto,
@@ -115,13 +116,15 @@ import {
 import { ConflictDialog, ResumeSyncBadge, SyncStatus } from "@/components/ResumeSync";
 import { RESUME_AI_MAX_PROMPT_CHARS } from "@/lib/resume-ai";
 import {
+  BYOK_AUTH_INVALID_EVENT,
   BYOK_FALLBACK_EVENT,
   BYOK_STORAGE_KEY,
   IMPORT_RESUME_AI_SYSTEM_PROMPT,
   callByokAI,
   defaultByokConfig,
-  isByokConfigured,
+  isByokVerified,
   loadByokConfig,
+  markByokVerified,
   saveByokConfig,
   testByokConnection,
   type ByokConfig,
@@ -1018,11 +1021,24 @@ function ResumeFlowStudio() {
         );
       }
     };
+    const handleByokAuthInvalid = () => {
+      const nextByok = loadByokConfig();
+      setByokConfig(nextByok);
+      setByokDraft(nextByok);
+      setAiHubScreen("home");
+      setByokOpen(true);
+      setByokTestStatus({
+        type: "error",
+        message: "Your API key was rejected by the provider. Please verify or update it.",
+      });
+    };
     window.addEventListener("storage", handleStorage);
     window.addEventListener(BYOK_FALLBACK_EVENT, handleByokFallback);
+    window.addEventListener(BYOK_AUTH_INVALID_EVENT, handleByokAuthInvalid);
     return () => {
       window.removeEventListener("storage", handleStorage);
       window.removeEventListener(BYOK_FALLBACK_EVENT, handleByokFallback);
+      window.removeEventListener(BYOK_AUTH_INVALID_EVENT, handleByokAuthInvalid);
     };
   }, [showToast]);
 
@@ -1057,11 +1073,42 @@ function ResumeFlowStudio() {
   });
 
   const [postDownloadFormat, setPostDownloadFormat] = useState<"pdf" | "docx" | null>(null);
+  const [pdfDownloading, setPdfDownloading] = useState(false);
 
-  const handleDownloadPdf = useCallback(() => {
+  const handleDownloadPdf = useCallback(async () => {
+    const pageFormat: "A4" | "Letter" =
+      activeResume?.customize?.document?.pageFormat === "Letter" ? "Letter" : "A4";
+    const fileName = buildResumeFileName(
+      activeResume?.personal?.fullName,
+      activeResume?.name,
+      "pdf",
+    );
+
+    // 1. Try 1-tap server-side PDF via Cloudflare Browser Run (when configured & print DOM is mounted).
+    if (!pdfDownloading && typeof document !== "undefined" && document.getElementById("resume-print-area")) {
+      setPdfDownloading(true);
+      try {
+        const downloaded = await tryServerPdfDownload({ fileName, pageFormat });
+        if (downloaded) {
+          trackEvent("export_completed", {
+            format: "pdf",
+            page_format: pageFormat,
+            mode: "server",
+          });
+          showToast(`Downloaded ${fileName}`);
+          setPostDownloadFormat("pdf");
+          return;
+        }
+      } finally {
+        setPdfDownloading(false);
+      }
+    }
+
+    // 2. Automatic graceful fallback to browser print dialog.
     trackEvent("export_completed", {
       format: "pdf",
-      page_format: activeResume?.customize?.document?.pageFormat ?? "A4",
+      page_format: pageFormat,
+      mode: "print",
     });
     const onAfterPrint = () => {
       window.removeEventListener("afterprint", onAfterPrint);
@@ -1073,7 +1120,15 @@ function ResumeFlowStudio() {
       return;
     }
     setMobilePrintPending(true);
-  }, [isDesktop, mobilePreviewOpen, activeResume?.customize?.document?.pageFormat]);
+  }, [
+    isDesktop,
+    mobilePreviewOpen,
+    pdfDownloading,
+    activeResume?.personal?.fullName,
+    activeResume?.name,
+    activeResume?.customize?.document?.pageFormat,
+    showToast,
+  ]);
 
   const handleDownloadDocx = useCallback(() => {
     try {
@@ -1126,13 +1181,48 @@ function ResumeFlowStudio() {
   }, [account.user, account.status, handleDownloadPdf, handleDownloadDocx]);
 
   // Landing hero page: shown on a fresh visit to / until the visitor enters the studio.
-  const [showLanding, setShowLanding] = useState<boolean>(() => !hasEnteredStudio());
+  const [showLanding, setShowLanding] = useState<boolean>(() => {
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      if (params.has("template")) return false;
+    }
+    return !hasEnteredStudio();
+  });
   const handleOpenLanding = useCallback(() => {
     clearEnteredStudio();
     setStartOpen(false);
     setEditingSectionId(null);
     setShowLanding(true);
   }, []);
+
+  // Deep-link handoff from SEO pages (/?template=<slug>): enter studio directly with that template.
+  const deepLinkedTemplateRef = useRef(false);
+  useEffect(() => {
+    if (deepLinkedTemplateRef.current || typeof window === "undefined") return;
+    const url = new URL(window.location.href);
+    const tplSlug = url.searchParams.get("template");
+    if (!tplSlug) return;
+    deepLinkedTemplateRef.current = true;
+    const matched = DESIGN_TEMPLATES.find((t) => t.id === tplSlug);
+    markEnteredStudio();
+    setShowLanding(false);
+    if (matched) {
+      const id = createUniqueId("resume");
+      setResumes((prev) => {
+        const kept = prev.filter((r) => !(r.id === "resume-new" && isUntouchedBlank(r)));
+        return [createBlankResume(id, `Resume ${kept.length + 1}`, true, matched), ...kept];
+      });
+      setActiveId(id);
+      setHistory({ past: [], future: [] });
+      setView("content");
+      setEditingSectionId(null);
+      setStartOpen(false);
+      trackEvent("resume_started", { method: "template", template_id: matched.id });
+      showToast(`Started a blank resume with ${matched.name}`);
+    }
+    url.searchParams.delete("template");
+    window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+  }, [showToast]);
 
   // Start screen: shown until a first-time visitor has a resume of their own, and when making a new one.
   const [startOpen, setStartOpen] = useState(false);
@@ -1200,7 +1290,7 @@ function ResumeFlowStudio() {
       const text = await extractResumeText(file);
       let parsed = parseResumeTextLocally(text);
       let usedAiFallback = false;
-      if (isLocalParseWeak(parsed) && isByokConfigured(byokConfig)) {
+      if (isLocalParseWeak(parsed) && isByokVerified(byokConfig)) {
         try {
           const aiParsed = await callByokAI({
             config: byokConfig,
@@ -1284,10 +1374,10 @@ function ResumeFlowStudio() {
 
   const handleReparseImportedWithAi = async () => {
     if (!lastImportedSource?.text || reparsingWithAi) return;
-    if (!isByokConfigured(byokConfig)) {
+    if (!isByokVerified(byokConfig)) {
       setView("ai");
       setByokOpen(true);
-      showToast("Add your own API key in API Settings (BYOK) to re-parse with AI.");
+      showToast("Test and verify your API key in API Settings (BYOK) to re-parse with AI.");
       return;
     }
     setReparsingWithAi(true);
@@ -1805,8 +1895,10 @@ function ResumeFlowStudio() {
     setByokTestStatus(null);
     try {
       const result = await testByokConnection(byokDraft);
-      saveByokConfig(byokDraft);
-      setByokConfig(byokDraft);
+      const verified = markByokVerified(byokDraft);
+      saveByokConfig(verified);
+      setByokConfig(verified);
+      setByokDraft(verified);
       setByokTestStatus({ type: "success", message: result.message });
       showToast(result.message);
       setByokOpen(false);
@@ -2929,7 +3021,7 @@ function ResumeFlowStudio() {
                           Imported offline from {lastImportedSource.fileName}
                         </div>
                         <div className="text-[11px] text-slate-600">
-                          {isByokConfigured(byokConfig)
+                          {isByokVerified(byokConfig)
                             ? "Want AI to refine complex sections using your BYOK key?"
                             : "Zero AI credits used. Connect your own API key if you want AI to refine formatting."}
                         </div>
@@ -4522,7 +4614,7 @@ function ResumeFlowStudio() {
           {/* AI TOOLS PANEL */}
           {view === "ai" &&
             (() => {
-              const byokReady = isByokConfigured(byokConfig);
+              const byokReady = isByokVerified(byokConfig);
               const selectedExpEntry =
                 experienceEntries.find((e) => e.key === selectedEntryKey) ?? null;
               const isBulletApplied = Boolean(

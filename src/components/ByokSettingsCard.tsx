@@ -22,6 +22,7 @@ import {
   getProviderPreset,
   hasByokFallback,
   isByokConfigured,
+  isByokVerified,
   type ByokConfig,
   type ByokEndpointConfig,
   type ByokProvider,
@@ -572,6 +573,65 @@ export function ByokSettingsCard({
                 in ~30 seconds.
               </span>
             </div>
+
+            {config.provider === "gemini" && (
+              <ol
+                data-testid="byok-guided-steps"
+                className="rounded-xl border border-[#ECE7E4] bg-[#FBF8F6] px-3.5 py-2.5 space-y-1.5 text-[11px] text-[#4A4658]"
+              >
+                <li className="flex items-start gap-2">
+                  <span className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#292524] text-[10px] font-bold text-white mt-0.5">
+                    1
+                  </span>
+                  <span>
+                    Open{" "}
+                    <a
+                      href="https://aistudio.google.com/apikey"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-bold text-brand-primary underline"
+                    >
+                      Google AI Studio
+                    </a>{" "}
+                    and sign in with your Google account (no credit card needed).
+                  </span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <span className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#292524] text-[10px] font-bold text-white mt-0.5">
+                    2
+                  </span>
+                  <span>
+                    Click <strong>Create API key</strong> and copy the key starting with{" "}
+                    <code className="px-1 py-0.5 rounded bg-white border border-slate-200 font-mono text-[10px]">
+                      AIza…
+                    </code>
+                    .
+                  </span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <span className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#292524] text-[10px] font-bold text-white mt-0.5">
+                    3
+                  </span>
+                  <span>
+                    Paste it below and click <strong>Test &amp; Connect Gemini</strong> — we verify
+                    it once before unlocking AI tools.
+                  </span>
+                </li>
+              </ol>
+            )}
+
+            {configured && !isByokVerified(config) && (
+              <div
+                data-testid="byok-unverified-notice"
+                className="px-3 py-2 rounded-xl border border-amber-200 bg-amber-50 text-amber-800 text-[11px] flex items-start gap-2"
+              >
+                <AlertCircle className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
+                <span>
+                  This API key hasn&apos;t passed a connection check yet. Click{" "}
+                  <strong>Test &amp; Connect</strong> below to verify it.
+                </span>
+              </div>
+            )}
 
             {formFields}
           </div>

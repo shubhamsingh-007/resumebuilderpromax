@@ -29,13 +29,13 @@ function makeStrongResume(): ResumeData {
             location: "Bengaluru",
             startDate: "2022-01",
             endDate: "",
-            current: true,
+            present: true,
             visible: true,
             description:
               "• Built automated SQL and Power BI dashboards reducing weekly reporting time by 45%.\n" +
               "• Led payment reconciliation rollout across 120,000 monthly transactions with 99.8% accuracy.\n" +
-              "• Partnered with engineering and product leads to ship 4 self-serve analytics modules.\n" +
-              "• Mentored 3 junior analysts on Jira backlog grooming, KPI modeling, and stakeholder demos.",
+              "• Partnered with 12 engineering and product leads to ship 4 self-serve analytics modules.\n" +
+              "• Mentored 3 people on Jira backlog grooming, KPI modeling, and stakeholder demos, saving 6 hours weekly.",
           },
         ],
       },
@@ -52,7 +52,7 @@ function makeStrongResume(): ResumeData {
             location: "Surathkal",
             startDate: "2016",
             endDate: "2020",
-            current: false,
+            present: false,
             visible: true,
             description: "Graduated with First Class Distinction. Relevant coursework in databases and statistics.",
           },
