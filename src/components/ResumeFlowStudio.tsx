@@ -128,6 +128,7 @@ import {
   type ByokFallbackEventDetail,
 } from "@/lib/byok-ai";
 import { ByokSettingsCard } from "@/components/ByokSettingsCard";
+import { FreeAtsCheckerCard } from "@/components/FreeAtsCheckerCard";
 import {
   AiToolsHub,
   AiToolHeaderBar,
@@ -4557,6 +4558,11 @@ function ResumeFlowStudio() {
               };
               return (
                 <aside className="editor-panel no-print w-full lg:w-[500px] xl:w-[540px] shrink-0 flex-1 lg:flex-none lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain thin-scroll p-4 sm:p-5 pb-mobile-bar lg:pb-5 space-y-4">
+                  <FreeAtsCheckerCard
+                    resume={activeResume}
+                    onAddKeyword={addKeywordToSkills}
+                  />
+
                   <ByokSettingsCard
                     mode={byokReady ? "pill" : "gate"}
                     config={byokDraft}
