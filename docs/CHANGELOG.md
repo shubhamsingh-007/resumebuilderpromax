@@ -1,10 +1,17 @@
 # Changelog — Resume Typeset
 
 - **Purpose:** Human-readable history of notable product, architecture, and security changes reconstructed from git history in [Keep a Changelog](https://keepachangelog.com/) format.
-- **Last updated:** 2026-12-28 (verified against `feat/v2-funnel-overhaul` merged into `main`).
+- **Last updated:** 2026-12-28 (verified against `main` including Phase A local parser & Phase B local ATS upgrades).
 - **Status:** Verified from `git log` and local working tree.
 
 ---
+
+## [Unreleased] — Local Resume Parsing & Zero-Key ATS Upgrades (Phase A & Phase B)
+
+### Improved
+
+- **Local Resume Import & Parser Upgrade (`F-028`)** (`src/lib/resume-import.ts`, `src/lib/resume-local-parser.ts`, `src/test/resume-import-fixtures.test.ts`): Added 2-column PDF gutter detection (`reconstructPdfPageLines`) that keeps full-width headers intact while reading left column then right column without merging across columns; added DOCX `word/header*.xml` and `.rels` hyperlink extraction (`extractDocxHyperlinks`) so contact details and LinkedIn/GitHub/portfolio URLs in Word headers survive import; added wrapped multi-line bullet continuation merging (`isLikelyBulletContinuation`), shorthand `'22` dates, single-date cert/award lines, Education CGPA/GPA/coursework attachment, and tighter `isLocalParseWeak()` thresholds with fixture unit tests.
+- **Local Zero-Key ATS Checker & Bullet Helper Upgrade (`F-046`)** (`src/lib/free-ats-checker.ts`, `src/components/FreeAtsCheckerCard.tsx`, `src/components/ResumeFlowStudio.tsx`, `src/test/free-ats-checker.test.ts`): Upgraded JD matching with a curated multi-word phrase and skill alias/synonym catalog (`Power BI`, `PostgreSQL`/`Postgres`, `React`/`React.js`, `Kubernetes`/`K8s`, `CI/CD`, `Stakeholder Management`, etc.); added exact `BulletDiagnostic` detection (`weak_phrase`, `too_long`, `too_short`, `repeated_verb`), 1-click local weak-phrase verb swaps (`replaceWeakPhraseInDescription`), Jump-to-section **Edit** links, Experience reverse-chronology & missing-date checks, and a collapsible **Plain-Text ATS Simulator** preview.
 
 ## [Unreleased] — Funnel, SEO, PDF Export & BYOK Overhaul
 
